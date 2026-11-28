@@ -57,13 +57,75 @@
 
 The Python ETL reads this file to compute scores and tags. A build step generates TypeScript types and constants from it for the frontend, the expression builder and the reports. Adding a metric means editing this file plus its ETL step, nothing else. A CI check fails if the generated TypeScript is out of date.
 
+**Tracker types and moving templates: `packages/shared/trackers.yaml` and `moving.yaml`.** These hold content, not metrics, so they're kept out of `metrics.yaml`. Types are generated from them the same way. Never hard-code a tracker type or a template task in TypeScript.
+
+```yaml
+# trackers.yaml: the predefined home tracker types (§1.2). Users can also add custom ones.
+mortgage_fixed_rate_end:
+  label: Fixed-rate mortgage ends
+  relationships: [owner, landlord]
+  repeat: none                  # none | monthly | yearly
+  notify_days: [90, 30]         # remind this many days before
+home_insurance:
+  label: Home insurance renewal
+  relationships: [owner, renter, landlord]
+  repeat: yearly
+  notify_days: [30, 7]
+gas_safety_check:
+  label: Gas safety check
+  relationships: [landlord]
+  repeat: yearly
+  notify_days: [30, 7]
+epc_expiry:
+  label: EPC expires
+  relationships: [owner, landlord]
+  repeat: none
+  notify_days: [180, 30]
+  source: epc                   # filled in automatically from the EPC register (phase 10b)
+# ... boiler service, electrical safety check (EICR), tenancy end, building/contents
+#     insurance, TV licence, broadband/energy contract end, chimney sweep, ...
+```
+
+```yaml
+# moving.yaml: moving plan templates (§1.3). Our own wording; reviewed before launch (D25).
+buying:
+  label: Buying a home
+  reviewed_on: "2026-11-28"
+  key_dates: [offer_accepted, exchange, completion]
+  tasks:
+    - id: instruct_conveyancer
+      title: Instruct a conveyancer or solicitor
+      stage: offer_accepted
+      due: { from: offer_accepted, days: 3 }
+    - id: book_survey
+      title: Choose and book a survey
+      stage: offer_accepted
+      due: { from: offer_accepted, days: 14 }
+    - id: buildings_insurance
+      title: Arrange buildings insurance from exchange
+      stage: before_exchange
+      due: { from: exchange, days: -7 }
+    - id: collect_keys
+      title: Pick up the keys
+      stage: completion
+      due: { from: completion, days: 0 }
+      completes_move: true      # ticking this hands the home over to My Home
+    # ...
+selling: { ... }
+renting: { ... }
+```
+
+CI checks that every tracker type has a label, relationships and notify days; that every template task has a unique ID, a stage and a due rule pointing at one of its template's key dates; that each template has exactly one `completes_move` task; and that each template has a `reviewed_on` date.
+
 **Repository layout (pnpm workspaces + Turborepo monorepo):**
 
 ```
 apps/web/              Next.js app (web, PWA, Capacitor target)
 services/pdf-worker/   Playwright PDF renderer (container)
 services/tiles-worker/ Protomaps PMTiles Cloudflare Worker
-packages/shared/       metrics.yaml, features.yaml, plans.yaml, generated types,
+services/alerts-worker/ My Home digests and alerts: Cloudflare Worker with Cron Triggers (phase 10)
+packages/shared/       metrics.yaml, features.yaml, plans.yaml, trackers.yaml,
+                       moving.yaml, council_links.yaml, generated types,
                        Criteria type, MapLibre expression builder,
                        entitlement resolver, API response types
 etl/                   Python ETL (uv-managed), reads packages/shared/metrics.yaml
@@ -80,15 +142,19 @@ docs/                  generated docs (features.md), written guides
 - **Vitest:** `packages/shared`, especially the expression builder (given criteria X and a feature with properties Y, the match score is Z) and URL serialisation of criteria.
 - **Vitest, entitlements:** the resolver (plan inheritance, overrides, expiry), the registry checks in §9.3, and table-driven tests asserting each tier's access to each feature.
 - **Integration:** the Stripe webhook handler (replayed fixture events, idempotency) and the `consume_quota` function (concurrent calls never exceed the quota).
-- **pytest:** ETL scoring, tag rules and percentile maths, run on small fixed fixture datasets.
+- **pytest:** ETL scoring, tag rules and percentile maths, run on small fixed fixture datasets. Also `home_events` derivation (a version diff on fixtures gives the expected events) and the My Home figures in §6.5: crime-trend minimum samples, HPI provisional months, value-estimate eligibility and range.
+- **Vitest, trackers and moving plans:** repeat roll-forward when a tracker is ticked off; due dates recalculated when a key date moves (user overrides kept); linked plans sharing key dates; the hand-over to My Home on completion.
+- **Vitest, My Home:** "areas like mine" (a home's percentiles give the expected `Criteria`), the cards-by-relationship mapping, the alert matcher (radius, alert types, entitlement re-check, no duplicate sends) and unsubscribe-token signing.
 - **Vitest, scoring agreement:** the map expression, the ranked list and "why this colour?" give the same match % for the same criteria and feature, in both "compare within" modes and with near-place pins.
 - **Playwright end-to-end tests:**
   - **The core journey:** search a postcode → set criteria (including a pin) → map recolours and the ranked list updates → open a list row → zoom in and tap a plot → open the property report → download the PDF. Run at mobile and desktop viewport sizes.
-  - **Accessibility:** automated checks with `@axe-core/playwright` on the map page, list, reports and pricing page.
+  - **The My Home journey:** open a property report → "this is my home" → home dashboard (browser-saved) → "areas like mine" fills in the criteria and the map recolours → sign in → the home moves to the account. Run at mobile and desktop viewport sizes.
+  - **Accessibility:** automated checks with `@axe-core/playwright` on the map page, list, reports, home dashboard and pricing page.
 - CI (GitHub Actions) runs lint, type-check, Vitest, pytest and the Playwright run on every pull request.
 
 **ETL data validation (publish gate):** each ETL run writes the new data to staging tables and a new tile version, then checks it before anything goes live:
 - Row counts are within ±10% of the previous version, per dataset.
+- UK HPI covers every local authority in the coverage area for the latest month.
 - No score column, national or regional, is empty, constant or out of its 0–100 range.
 - No median price or OA-level crime rate breaks the minimum-sample rules (§6.1).
 - Every OA has scores, and the national OA count matches.
@@ -98,9 +164,21 @@ Only if every check passes does it set `data_versions.is_current` and update `ti
 
 **PDF generation:** a **separate worker**, either a small container (Fly.io / Railway / Cloud Run) running Playwright, or Cloudflare Browser Rendering. It renders `/reports/print/...` to A4 and caches the result in Supabase Storage. Do not run Chromium inside serverless Next.js functions.
 
+**My Home events, digests and alerts** (phase 10):
+- **Events:** after the publish gate passes, an ETL step (`etl/home_events.py`) compares the new data version with the previous one and writes `home_events` (§5): new sales, new school inspections, crime-trend updates, a new UK HPI release. These are area-level events with no per-user work, so the ETL stays independent of the number of users.
+- **Alerts worker** (`services/alerts-worker/`, a Cloudflare Worker on the paid Workers plan, using Cron Triggers):
+  - **After each data version:** matches new events to `saved_homes` with PostGIS (`ST_DWithin` on the watch radius) and sends Premium instant alerts.
+  - **Monthly:** sends the digest to every home with `digest = true`.
+  - **Daily:** sends home tracker reminders and moving-plan task reminders that are due (`home_trackers`, `moving_tasks`), on their notify days.
+  - _(v1.5)_ **Every 15 minutes:** polls the EA Real-Time Flood Monitoring API, writes new warnings to `home_events` and alerts the homes inside each warning area.
+  - Before sending anything it re-checks entitlements (`home_alerts` / `home_digest`), and it records every send in `home_notifications`, so retries never send duplicates.
+  - Email goes through Resend. Push notifications in the apps come later (phase 11). Each run is capped, and failures go to Sentry.
+  - It reads the database through the pooler with a service-role connection that's only available to the worker.
+  - It only sends when `ALERTS_ENABLED=true` (§11.3). Staging sends to the allowlist only (see Environments below).
+
 **Accounts & payments:** Supabase Auth and Stripe, with feature gating driven by `features.yaml` / `plans.yaml`. See §9; for app-store rules see §8.
 
-**Scheduled refresh:** GitHub Actions runs a monthly ETL for Price Paid, police, schools, NaPTAN, OSM, flood and INSPIRE data. The national INSPIRE tile build may need a larger runner than GitHub's default. Each run writes a new `data_versions` row.
+**Scheduled refresh:** GitHub Actions runs a monthly ETL for Price Paid, UK HPI, police, schools, NaPTAN, OSM, flood and INSPIRE data. The national INSPIRE tile build may need a larger runner than GitHub's default. Each run writes a new `data_versions` row.
 
 **Environments:**
 
@@ -129,8 +207,9 @@ Only if every check passes does it set `data_versions.is_current` and update `ti
 | Vercel | Pro (1 seat) | ~£16 |
 | Cloudflare R2 + Workers | Paid Workers plan; R2 storage of tens of GB, no egress fees | ~£5–10 |
 | PDF worker | Small container, scales to zero | ~£0–10 |
+| Alerts worker (phase 10) | Runs on the same paid Workers plan | ~£0 extra |
 | Sentry, PostHog, Upstash | Free tiers | £0 |
-| Domain, email sending (e.g. Resend) | | ~£5 |
+| Domain, email sending (e.g. Resend) | Paid tier once digest volume needs it | ~£5–20 |
 
 - **Spend caps and alerts on every service:**
   - Vercel spend management with a hard limit.

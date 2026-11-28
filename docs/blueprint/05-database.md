@@ -106,6 +106,20 @@ CREATE INDEX ON property_sales USING GIST (geom);
 CREATE INDEX ON property_sales (postcode, paon, saon);
 CREATE INDEX ON property_sales (transfer_date);
 
+-- UK House Price Index (§2): local authority × month × property type. Small.
+-- Each release replaces the whole series, because recent months are revised.
+CREATE TABLE uk_hpi (
+    lad_code        VARCHAR(9) NOT NULL,
+    month           DATE NOT NULL,          -- first of month
+    property_type   CHAR(1) NOT NULL,       -- D, S, T, F, or 'A' for all types
+    index_value     REAL NOT NULL,          -- index, Jan 2015 = 100
+    average_price   INTEGER NOT NULL,
+    sales_volume    INTEGER,
+    provisional     BOOLEAN NOT NULL DEFAULT false,  -- latest months, still being revised
+    data_version_id INTEGER REFERENCES data_versions(id),
+    PRIMARY KEY (lad_code, month, property_type, data_version_id)
+);
+
 -- Crime is aggregated, never queried as raw points.
 CREATE TABLE crime_oa_month (
     oa_code       VARCHAR(9) REFERENCES output_areas(oa_code),
@@ -214,13 +228,128 @@ CREATE TABLE saved_searches (
 ```
 
 ```sql
+-- ---------- My Home (§1.2). Built in phase 10; not in Stage 0 ----------
+-- The Stage 0 preview and the Free tier keep the home in the browser only (§7).
+
+-- Account-saved homes. Personal data: collect only what features need (§9.9).
+CREATE TABLE saved_homes (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id         UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    label           VARCHAR(60),               -- "Home", "Mum's house"
+    relationship    VARCHAR(10) NOT NULL DEFAULT 'owner',  -- owner | renter | landlord | watching; picks the cards (§6.5)
+    postcode        VARCHAR(8) NOT NULL,
+    paon            VARCHAR(100),              -- house number/name; only needed by the value tracker
+    saon            VARCHAR(100),              -- flat; only needed by the value tracker
+    inspire_id      VARCHAR(20),               -- if saved from a plot
+    oa_code         VARCHAR(9) NOT NULL REFERENCES output_areas(oa_code),
+    location        GEOMETRY(Point, 4326) NOT NULL,  -- postcode centroid, not the exact door
+    moved_in_on     DATE,                      -- optional, for the "since you moved in" timeline
+    watch_radius_m  INTEGER NOT NULL DEFAULT 500,    -- default from metrics.yaml; custom on Premium
+    alert_types     TEXT[] NOT NULL DEFAULT '{}',    -- home event kinds to alert on (Premium)
+    digest          BOOLEAN NOT NULL DEFAULT false,  -- monthly email digest (Starter+)
+    read_only       BOOLEAN NOT NULL DEFAULT false,  -- set when over limit after a downgrade
+    last_viewed_at  TIMESTAMPTZ,               -- for "new since your last visit"
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ON saved_homes (user_id);
+CREATE INDEX ON saved_homes USING GIST (location);
+
+-- Things that happened near homes, derived from data and never per user.
+-- Written by the ETL after each data version is published (sales, inspections,
+-- crime updates, HPI releases) and, from v1.5, by the alerts worker (flood warnings).
+CREATE TABLE home_events (
+    id              BIGSERIAL PRIMARY KEY,
+    kind            VARCHAR(40) NOT NULL,     -- key in metrics.yaml home_events, e.g. 'sale', 'school_inspection'
+    occurred_on     DATE NOT NULL,
+    oa_code         VARCHAR(9),
+    lad_code        VARCHAR(9),
+    geom            GEOMETRY(Geometry, 4326), -- point or area; null for area-wide events (e.g. HPI release)
+    payload         JSONB NOT NULL,           -- what the card, digest or alert shows
+    source_ref      VARCHAR(100) NOT NULL,    -- e.g. Price Paid transaction ID, EA warning ID
+    data_version_id INTEGER REFERENCES data_versions(id),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (kind, source_ref)
+);
+CREATE INDEX ON home_events USING GIST (geom);
+CREATE INDEX ON home_events (kind, occurred_on);
+
+-- Which events have been sent to which home, so nothing is sent twice.
+-- 'in_app' rows are the in-app notification list; one is written for every digest item and alert.
+CREATE TABLE home_notifications (
+    home_id     UUID NOT NULL REFERENCES saved_homes(id) ON DELETE CASCADE,
+    event_id    BIGINT NOT NULL REFERENCES home_events(id) ON DELETE CASCADE,
+    channel     VARCHAR(10) NOT NULL,         -- 'digest' | 'alert' | 'push' | 'in_app'
+    sent_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    read_at     TIMESTAMPTZ,                  -- in_app only
+    PRIMARY KEY (home_id, event_id, channel)
+);
+
+-- Home trackers (§1.2): renewals and dates for a home. Predefined types come from
+-- trackers.yaml; type = 'custom' uses the user's own label. Deliberately no fields for
+-- amounts, policy or account numbers (§9.9).
+CREATE TABLE home_trackers (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    home_id       UUID NOT NULL REFERENCES saved_homes(id) ON DELETE CASCADE,
+    type          VARCHAR(40) NOT NULL,       -- key in trackers.yaml, or 'custom'
+    label         VARCHAR(60),                -- required for 'custom'; optional rename otherwise
+    provider      VARCHAR(60),                -- optional, e.g. the insurer's name
+    due_on        DATE NOT NULL,
+    repeat        VARCHAR(10) NOT NULL DEFAULT 'none',   -- none | monthly | yearly
+    notify_days   INTEGER[] NOT NULL,         -- defaults from trackers.yaml
+    note          VARCHAR(200),               -- never sent to analytics
+    source        VARCHAR(10) NOT NULL DEFAULT 'user',   -- user | epc | move (suggested at hand-over)
+    last_done_on  DATE,                       -- ticking off a repeating tracker rolls due_on forward
+    last_sent     DATE,
+    archived      BOOLEAN NOT NULL DEFAULT false,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ON home_trackers (due_on) WHERE NOT archived;
+
+-- Moving plans (§1.3), part of Find. Not tied to a saved home until the move completes.
+CREATE TABLE moving_plans (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    template      VARCHAR(20) NOT NULL,       -- buying | selling | renting (keys in moving.yaml)
+    label         VARCHAR(60),
+    postcode      VARCHAR(8),                 -- optional: the property being bought/rented/sold
+    paon          VARCHAR(100),
+    saon          VARCHAR(100),
+    key_dates     JSONB NOT NULL DEFAULT '{}', -- { "offer_accepted": "2027-02-01", "exchange": null, ... }
+    linked_plan_id UUID REFERENCES moving_plans(id) ON DELETE SET NULL, -- selling + buying share key dates
+    status        VARCHAR(10) NOT NULL DEFAULT 'active', -- active | completed | archived
+    home_id       UUID REFERENCES saved_homes(id) ON DELETE SET NULL,   -- set at hand-over
+    read_only     BOOLEAN NOT NULL DEFAULT false,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completed_at  TIMESTAMPTZ
+);
+CREATE INDEX ON moving_plans (user_id);
+
+CREATE TABLE moving_tasks (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    plan_id       UUID NOT NULL REFERENCES moving_plans(id) ON DELETE CASCADE,
+    template_task VARCHAR(50),                -- task ID in moving.yaml; null for custom tasks
+    title         VARCHAR(120) NOT NULL,
+    stage         VARCHAR(30) NOT NULL,
+    due_on        DATE,                       -- calculated from key dates unless overridden
+    due_overridden BOOLEAN NOT NULL DEFAULT false,
+    done_at       TIMESTAMPTZ,
+    note          VARCHAR(200),               -- never sent to analytics
+    sort_order    INTEGER NOT NULL,
+    remind        BOOLEAN NOT NULL DEFAULT true,
+    last_sent     DATE
+);
+CREATE INDEX ON moving_tasks (plan_id);
+CREATE INDEX ON moving_tasks (due_on) WHERE done_at IS NULL;
+```
+
+```sql
 -- "Report a data issue" submissions (§9.7). Anonymous allowed.
 CREATE TABLE data_issue_reports (
     id              SERIAL PRIMARY KEY,
     user_id         UUID REFERENCES auth.users(id) ON DELETE SET NULL,
     oa_code         VARCHAR(9),
     location        GEOMETRY(Point, 4326),
-    metric_id       VARCHAR(50),           -- key in metrics.yaml, or 'other'
+    metric_id       VARCHAR(50),           -- key in metrics.yaml (a metric or a home card), or 'other'
     message         VARCHAR(2000) NOT NULL,
     contact_email   VARCHAR(255),          -- optional, for anonymous reporters
     data_version_id INTEGER REFERENCES data_versions(id),
@@ -231,9 +360,11 @@ CREATE TABLE data_issue_reports (
 
 **Row-level security:**
 - Enable it on every user table.
-- Users can read their own `profiles`, `subscriptions`, `entitlement_overrides`, `usage_counters` and `saved_searches` rows.
-- Users can write only `profiles` and `saved_searches`; everything else is written by the service role (server and Stripe webhook).
+- Users can read their own `profiles`, `subscriptions`, `entitlement_overrides`, `usage_counters`, `saved_searches`, `saved_homes`, `home_notifications`, `home_trackers` (through their homes), `moving_plans` and `moving_tasks` (through their plans) rows.
+- Users can write only `profiles`, `saved_searches`, `saved_homes`, `home_trackers`, `moving_plans` and `moving_tasks`, plus `read_at` on their own `in_app` notifications; everything else is written by the service role (server, Stripe webhook, ETL and alerts worker). Creating a saved home, tracker or moving plan goes through the API so the `saved_homes`, `home_trackers` and `moving_plans` limits are checked (§9.4).
+- `home_events` holds no personal data and has no per-user rows; it's read by the server and the alerts worker only.
 - `data_issue_reports` is insert-only, through the API route (service role); there's no public read.
+- **Retention:** `home_events` older than the longest timeline window (set in `metrics.yaml`) are deleted by the ETL; `home_notifications` older than 13 months are deleted.
 - A trigger on `auth.users` insert creates the `profiles` row and a `subscriptions` row with `plan_id = 'free'`.
 
 INSPIRE property boundaries live only in `plots-{yyyymm}.pmtiles` in v1, with no Postgres table. Add a table (`inspire_id`, `area_m2`, `geom`) only when a feature needs server-side plot queries, such as "plots over 0.5 acres in this area".

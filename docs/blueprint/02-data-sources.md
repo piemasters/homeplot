@@ -7,6 +7,7 @@ All of these are free bulk downloads under the Open Government Licence (OGL) or 
 | Areas              | ONS Output Area / LSOA / MSOA 2021 boundaries (Open Geography Portal, generalised clipped) and OA population-weighted centroids     | GeoPackage / GeoJSON | Static     |
 | Postcodes & search | ONS Postcode Directory (ONSPD), plus postcodes.io for live geocoding                                                                | CSV / free API       | Quarterly  |
 | House prices       | HM Land Registry Price Paid Data, last ~10 years, category A (standard) sales only                                                  | CSV                  | Monthly    |
+| House price index  | HM Land Registry **UK House Price Index** (UK HPI): average price and index by local authority, month and property type            | CSV                  | Monthly    |
 | Crime              | data.police.uk bulk archive, rolling 24 months, aggregated to OA × month × category                                                 | CSV                  | Monthly    |
 | Schools            | DfE _Get Information About Schools_ (location, phase, type, status) plus the Ofsted monthly management-information CSV              | CSV                  | Monthly    |
 | Transport          | NaPTAN (rail, tube, tram/metro and bus stops)                                                                                       | CSV                  | Monthly    |
@@ -40,6 +41,12 @@ All of these are free bulk downloads under the Open Government Licence (OGL) or 
 - **Crime.** police.uk locations are anonymised and snapped to "on or near" points, and some forces have upload gaps. Show crime as rates relative to population, label it "recorded crime", and add a coverage warning wherever a force's data is missing.
 - **Transport.** The v1 score combines walking distance to the nearest rail, tube or tram stop with bus-stop density within 400 m. It stands in for commute time until isochrones arrive (§3).
 - **Distance.** Use straight-line distance in v1 and label it "as the crow flies". Walking-network distance is on the roadmap.
+- **UK House Price Index.**
+  - Published monthly by HM Land Registry with ONS, under OGL, at local authority level and above, split by property type (detached, semi, terraced, flat) and by new build / existing.
+  - It's a mix-adjusted official index, so it isn't subject to the §6.1 minimum-sample rules. Always label it with its geography, e.g. "Croydon average, UK House Price Index".
+  - Recent months are revised as late registrations arrive. Store the whole series from each release, and label the latest 2–3 months "provisional".
+  - It's used for the My Home price trend and value tracker (§6.5). It isn't used in Find scoring.
+  - It's tiny (a few MB nationally), so it has no effect on the Stage 0 database budget.
 - **Property boundaries (INSPIRE).**
   - **What the data is:** roughly 24M polygons for England & Wales.
     - Each polygon is the indicative extent of a _registered freehold_. They are "general boundaries", not legal ones.
@@ -86,3 +93,18 @@ inspire_polygons:
 - **Generated pages.** The **attribution page** (§9.9) and the source details on the **methodology page** (§9.7) are generated from the manifest, so licences and credits can't fall out of step with the data actually used.
 - **Licence checks.** CI fails if any source lacks `licence`, `licence_url` or `attribution`, or if a source marked `licence: unknown` is used.
 - **Updating a source** is a pull request that changes `version` (and the URL if needed). The ETL run fills in `sha256` and `downloaded_at`.
+
+## 2.2 My Home: which datasets feed which cards
+
+My Home (§1.2) adds only one new v1 dataset, the UK HPI. Everything else on the v1 home dashboard comes from data Find already loads, so it adds almost nothing to ETL work or database size.
+
+| Home dashboard card | Datasets | Changes |
+|---|---|---|
+| Recent sales nearby | Price Paid (+ ONSPD for location) | Monthly |
+| Local price trend | UK HPI | Monthly |
+| Value tracker (paid) | Price Paid (the home's last recorded sale) + UK HPI | Monthly |
+| Recorded-crime trend | data.police.uk | Monthly |
+| School inspections nearby | GIAS + Ofsted | Monthly |
+| Designations at the home | Conservation areas; flood zones and surface-water risk | Rarely |
+
+Datasets that add more cards later are listed in §3 with their targets: v1.5 for the easy ones, then v2 and v3.

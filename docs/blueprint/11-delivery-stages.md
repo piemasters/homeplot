@@ -13,7 +13,8 @@ The architecture is the **same in both stages**: same code, schema, map files an
   - area panel with "why this colour?"
   - street and property reports
   - methodology page
-  - pricing page showing the planned tiers
+  - a **barebones My Home preview** (§1.2): "this is my home" and an on-screen home dashboard, to show the concept
+  - pricing page showing the planned plans (Find, My Home, bundle) and tiers
 - Evidence for the pitch:
   - PostHog usage (sessions, criteria used, reports opened)
   - structured tester feedback
@@ -54,6 +55,7 @@ Everything that differs between stages is controlled by environment variables (�
 | `PAYMENTS_ENABLED` | `false` (pricing page shows "coming soon") | `true` |
 | `SIGNUP_MODE` | `invite` | `open` |
 | `RATE_LIMIT_ENABLED` | `false` or `true` | `true` |
+| `ALERTS_ENABLED` | `false` (no digests or alerts sent) | `true` once phase 10 is live |
 
 **Coverage behaviour:**
 - Outside `NEXT_PUBLIC_COVERAGE_BBOX` the map shows a light "not yet covered" mask.
@@ -63,7 +65,7 @@ Everything that differs between stages is controlled by environment variables (�
 ## 11.4 Stage 0 data plan
 - **National ranking, local hosting:** run the full ETL on **all of England** on the laptop (DuckDB handles it in minutes), so the national and regional percentiles are real. Then load **only the prototype coverage area** into Postgres and the map files. The demo's scores are genuine, and nothing is recomputed at launch.
 - **Database budget: ≤ 400 MB** (headroom under the 500 MB limit). Biggest consumers, in order:
-  1. Price Paid: keep 5 years in Stage 0, 10 at launch, and only the columns in the schema.
+  1. Price Paid: keep 5 years in Stage 0, 10 at launch, and only the columns in the schema. (My Home's dashboard reuses these rows; the UK HPI table is tiny.)
   2. OA geometries.
   3. Streets.
 - Crime is stored aggregated only. INSPIRE plots never go in Postgres (§5).
@@ -102,12 +104,12 @@ Steps are listed in order. Each one is a plan upgrade or a configuration change 
 5. **Protection:** turn on Upstash rate limiting, add Turnstile on data-issue reports, add bot protection on the host, and set spend alerts on every service (§4).
 6. **PDF worker:** deploy the container, set `PDF_MODE=worker`, and add the Storage cache.
 7. **Compliance:** complete the §9.9 checklist (ICO fee, terms, privacy notice, processor agreements, cookie banner, subscription-rules decision).
-8. **Payments:** create Stripe products and prices with lookup keys, the webhook and Stripe Tax; test end to end in test mode on staging, then set `PAYMENTS_ENABLED=true` (build phase 7).
+8. **Payments:** create the six Stripe products (§9.1) and their prices with lookup keys, the webhook and Stripe Tax; test end to end in test mode on staging, then set `PAYMENTS_ENABLED=true` (build phase 7).
 9. **Open the doors:**
    - Set `SIGNUP_MODE=open`.
    - Move tester overrides either to an expiry date or to permanent grandfathered Premium (`entitlement_overrides.reason = 'prototype tester'`).
    - Remove the "Preview" badge (`NEXT_PUBLIC_APP_STAGE=launch`).
-10. **Growth:** SEO stage 1 (§9.8), PWA (phase 8), then the Capacitor apps (phase 10).
+10. **Growth:** SEO stage 1 (§9.8), PWA (phase 8), then My Home in full (phase 10, which sets `ALERTS_ENABLED=true`), then the Capacitor apps (phase 11).
 
 Build phase 7 starts after steps 0–6.
 
@@ -128,7 +130,7 @@ Build phase 7 starts after steps 0–6.
 
 ## 11.7 Investor demo script (defines Stage 0 scope)
 
-The demo comes first; Stage 0 builds what it shows. It runs about 4 minutes on a phone, mirrored to a screen, with a desktop fallback.
+The demo comes first; Stage 0 builds what it shows. It runs about 5 minutes on a phone, mirrored to a screen, with a desktop fallback.
 
 1. **The problem** (spoken): "You're moving somewhere you don't know. Today that means 15 browser tabs."
 2. **Set criteria:** a family with a primary-age child, budget £550k for a semi, no flood risk, and a pin at "Work: East Croydon" within 5 km. The map recolours instantly and the ranked list updates.
@@ -137,7 +139,8 @@ The demo comes first; Stage 0 builds what it shows. It runs about 4 minutes on a
 5. **Zoom to a street:** plot boundaries appear; tap one to see its area.
 6. **Street report:** scroll it, then "Download PDF" (browser print).
 7. **Trust:** a quick look at the methodology page.
-8. **Business model:** the pricing page (Free / Starter / Premium), then the tester numbers from PostHog (§14).
+8. **After the move: My Home** (a preview). Tap the plot from step 5 again and choose "This is my home" on its plot card. The home dashboard shows recent sales nearby, the local price trend, the recorded-crime trend and school inspections. Spoken: "Most property tools lose you the day you move. This keeps you, and it mostly reuses data we already have." Then tap "Find areas like mine": the criteria fill in from the home's area and the map recolours. "When they're ready to move again, they're straight back in Find." Mention what's coming: alerts, the value tracker, home trackers (mortgage, insurance and so on), the moving plan, and live flood warnings.
+9. **Business model:** the pricing page (Find and My Home, each Free / Starter / Premium, plus the bundle), then the tester numbers from PostHog (§14).
 
 **Scope rule:** in Stage 0, only what the script shows is built in full. Everything else is built only as far as its code path or switch, so it can be finished in Stage 1 without rework.
 
@@ -148,7 +151,7 @@ The demo comes first; Stage 0 builds what it shows. It runs about 4 minutes on a
 | Plot boundaries and plot tap | Entitlements: resolver + overrides + gates; no account page beyond sign-out |
 | Street report + browser PDF | Accounts: email-code sign-in, invite-only |
 | Methodology page (generated) | Search: postcodes + places (streets in Stage 1) |
-| Pricing page (display only) + willingness-to-pay prompt (§14) | |
+| Pricing page (display only) + willingness-to-pay prompt (§14) | **My Home preview:** "this is my home" saved in the browser, and the home dashboard (`/api/home/summary`) with the v1 cards only: recent sales, price trend (UK HPI), crime trend, school inspections, designations, and the council planning link. "Areas like mine". Data-issue reporting on cards and the methodology page's My Home section. No relationship setting, "new since last visit", account-saved homes, notification list, home trackers, moving plan, value tracker, timeline, digests, alerts or home PDFs. These are registered in `features.yaml` as `planned` behind their feature gates, sending stays off with `ALERTS_ENABLED=false`, and they're built in phase 10 |
 
 Rehearse the script against the deployed prototype before every investor meeting, with Supabase confirmed awake.
 

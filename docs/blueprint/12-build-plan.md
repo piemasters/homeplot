@@ -5,7 +5,7 @@ Each phase ends with its checks passing and `PROGRESS.md` updated.
 **Stages:**
 - **Phases 0–6 are Stage 0 (prototype)**, built with the §11.3 switches set to `prototype` values.
 - Items marked _(Stage 1)_ are deferred until the §11.5 scale-up runbook.
-- **Phases 7–10 are Stage 1.**
+- **Phases 7–11 are Stage 1.**
 
 ## 12.1 Working process
 - **Every change goes through a branch and pull request.** Nothing is committed directly to `main`.
@@ -32,10 +32,11 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
 | **M1: Working slice** | 1a | ~1–2 weeks | Real sample-area data on a deployed map, coloured by one criterion |
 | **M2: Foundations + data core** | 1b, 2 | ~2 weeks | Registry, CI, monitoring, full ETL core with publish gate |
 | **M3: Demo-able match map** | 3, 4 | ~3–4 weeks | Styled map, criteria, pins, region toggle, ranked list |
-| **M4: Stage 0 complete** | 5, 6 | ~3–4 weeks | Demo script (§11.7) runs end to end on a phone; testers invited |
-| **Stage 0 total** | | **~10–13 focused weeks** | |
+| **M4: Stage 0 complete** | 5, 6a, 6b | ~3.5–4.5 weeks | Demo script (§11.7) runs end to end on a phone; testers invited |
+| **Stage 0 total** | | **~10.5–13.5 focused weeks** | |
 | **M5: Public launch** | Runbook + 7–9 | ~6–10 weeks after funding | Payments live, England-wide data, SEO stage 1 |
-| **M6: Apps** | 10 | ~3–4 weeks | Store builds approved |
+| **M6: My Home and moving plan** | 10a, 10b, 10c | ~5–7 weeks | Account-saved homes, value tracker, timeline, trackers, digests and alerts live (10a); v1.5 cards and flood alerts (10b); moving plan with the hand-over to My Home (10c) |
+| **M7: Apps** | 11 | ~3–4 weeks | Store builds approved |
 
 **When behind schedule:** cut scope using the demo script's "built minimally" column (§11.7) before moving dates. Don't skip tests or the publish gate.
 
@@ -108,9 +109,12 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
      - axe checks pass on the map page.
 5. **Remaining v1 data.**
    - Crime, schools (method per E6/D6), NaPTAN, OSM amenities, green space, IMD, conservation areas; full scoring and tags.
+   - UK House Price Index (§2) into `uk_hpi`, for the My Home preview in 6b.
    - INSPIRE plots for the coverage councils → `plots-{yyyymm}.pmtiles`, an outline layer from zoom 16 (or as set by E5), and tap-to-select a plot.
    - **Check:** score distributions look sensible (no empty or constant columns); plots render only at the chosen zoom and tapping one shows its area.
-6. **Reports.**
+6. **Reports and the My Home preview.**
+
+   **6a. Reports.**
    - Street and property report pages and `/reports/print/...` A4 print layouts. Every sampled figure shows its basis ("based on N sales").
    - With `PDF_MODE=browser`, a "Download PDF" button that opens the print layout and calls `window.print()`.
    - _(Stage 1)_ The PDF worker with versioned Storage caching (`PDF_MODE=worker`).
@@ -121,6 +125,24 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
    - **Check:**
      - Browser "Save as PDF" output looks right in Chrome and Safari for a sample street and a sample address.
      - The Playwright end-to-end journey (§4) passes on mobile and desktop.
+
+   **6b. My Home preview** (barebones, to show the concept; §11.7).
+   - Register the My Home features in `features.yaml` (§9.2): `home_local_save` and `home_dashboard` as `live`, the rest as `planned`.
+   - "This is my home" on the plot card and the property report, saved in the browser only (`home_local_save`).
+   - `GET /api/home/summary` (§7), CDN-cached, and a home dashboard page with the v1 cards: recent sales, price trend, crime trend, school inspections, designations. All figures follow §6.5 and show their basis.
+   - The council planning link on the dashboard, from `council_links.yaml` (coverage councils only in Stage 0), with a link check in CI.
+   - "Areas like mine" (§6.5): fills in Find criteria from the home's area and opens the map.
+   - "Report a data issue" on each card, and the methodology page's My Home section (§9.7).
+   - The first-visit explainer of the two parts, and a plain `/help` page with an FAQ and a support contact (§18).
+   - The `home` section of `metrics.yaml` (radius, crime-trend thresholds, HPI labelling).
+   - Pricing page shows Find, My Home and the bundle (display only).
+   - No relationship setting, "new since last visit", account-saved homes, value tracker, timeline, notification list, digests, alerts or home PDFs. `ALERTS_ENABLED=false`.
+   - **Check:**
+     - pytest covers the crime-trend minimum samples and HPI labelling.
+     - Vitest covers the "areas like mine" criteria and confirms the map, list and "why this colour?" agree on the result.
+     - Playwright covers "this is my home" → dashboard at mobile and desktop sizes.
+     - The dashboard sends only an OA code to the API (asserted in the test).
+     - axe checks pass on the dashboard.
    - **Stage 0 complete:** the investor demo script (§11.7) runs end to end on the deployed prototype on a phone; ready for tester invites.
 
 **→ Run the §11.5 scale-up runbook steps 0–6 before phase 7.**
@@ -130,12 +152,13 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
    - Account page with export and deletion.
    - Real entitlement enforcement: `consume_quota`, overrides, downgrade handling.
    - Saved searches.
-   - Stripe products/prices with lookup keys, Checkout, Customer Portal, webhook and Stripe Tax.
+   - The six Stripe products (Find, My Home, bundle × Starter, Premium) with lookup keys, Checkout, Customer Portal plan switching, webhook and Stripe Tax.
+   - Multi-plan inheritance in the entitlement resolver, for bundles (§9.4).
    - Pricing page generated from the registry.
    - Checkout consent for immediate digital content (§9.6); legal pages and the cookie banner (§9.9).
    - **Before going live with payments:** complete the §9.9 checklist (ICO fee, terms, privacy notice, processor agreements, and a decision on the subscription rules).
    - **Check:**
-     - Table-driven tests pass for every tier × feature.
+     - Table-driven tests pass for every plan × tier × feature, including both bundles.
      - Webhook replay tests pass.
      - A Playwright journey passes: free user → hits PDF gate → signs in → Stripe test checkout → downloads PDF → quota decrements.
      - CI confirms every Free feature is `cost: none`.
@@ -145,5 +168,47 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
    - Full England ETL (including all INSPIRE councils) with real national and regional percentiles, tile-size tuning, scheduled monthly refresh in GitHub Actions (staging, then production).
    - SEO stage 1: statically generated, CDN-cached **place pages only**, with sitemaps and Search Console. Street pages render for users but stay `noindex` until stage 2 (§9.8).
    - Review spend against the budget in §4.
-10. **Capacitor apps.**
-    - iOS/Android shells, push alerts, geolocation, share sheet; settle the in-app-purchase decision first.
+10. **My Home (full) and the moving plan.** _(Stage 1)_ Decide D19, D20 and D23 (§16) first, and D25 before 10c ships.
+
+    **10a. My Home on v1 data.**
+    - Account-saved homes (`saved_homes`, §5) with the limit check; move a browser-saved home to the account on sign-in.
+    - The relationship setting (own / rent / landlord / watching) and cards by relationship, in the browser and on the account (§6.5).
+    - "New since your last visit" highlights.
+    - Value tracker (§6.5), "since you moved in" timeline, watch settings.
+    - Home trackers (§1.2): `trackers.yaml`, the trackers area for each home (predefined types plus custom), tick-off with repeat roll-forward, the browser-only version for Free and email reminders for the account version.
+    - `etl/home_events.py` writing `home_events` after each publish (§4).
+    - The alerts worker: monthly digests (Starter+) and instant alerts (Premium), with one-click unsubscribe, and `ALERTS_ENABLED=true`.
+    - The in-app notification list (`home_inbox`), filled with every digest item and alert.
+    - Annual home report PDF (`home_reports` quota) and CSV export.
+    - Account export and deletion include saved homes and notification history (§9.5); privacy notice and data protection impact assessment updated (§9.9).
+    - Life-cycle prompts: offer My Home or the bundle when a Find subscriber saves a home (§9.1).
+    - **Check:**
+      - pytest passes for event derivation and the value-estimate rules.
+      - Vitest passes for the alert matcher and unsubscribe tokens.
+      - A Playwright journey passes: save a home → turn on the digest → a staging digest arrives at an allowlisted address → unsubscribe works.
+      - No alert is sent twice when a run is repeated.
+      - Tracker reminders are sent once on each notify day, never after a tracker is ticked off or deleted, and a repeating tracker rolls forward correctly.
+
+    **10b. My Home v1.5 data** (§3.1). One pull request per source, each added to `sources.yaml` with its licence checked:
+    - EA flood warnings (live card and 15-minute alert polling)
+    - FSA food hygiene
+    - STATS19
+    - the extra planning.data.gov.uk datasets
+    - police.uk neighbourhood
+    - ONS private rents
+    - EPC: the home's own certificate card and the new-certificate counts nearby
+    - the EPC expiry tracker, added automatically when the home's EPC is found
+
+    **Check:** the EPC expiry tracker is created once per certificate and updates when a new certificate appears; each card handles missing coverage ("not available for this council"); flood alerts reach a staging test home within 30 minutes of a test warning (§15).
+    **10c. Moving plan** (§1.3; can be built alongside 10b).
+    - `moving.yaml` with the buying, selling and renting templates; content reviewed (D25).
+    - The moving-plan screen: the timeline grouped by stage, key dates, custom tasks, tick-off, notes, and linked plans sharing key dates.
+    - The browser-only Free plan, moved to the account on sign-in; account plans with task reminders from the alerts worker and a calendar (`.ics`) export.
+    - The hand-over to My Home on completion (§7), with suggested trackers and the life-cycle prompt.
+    - "Start a moving plan" from a property report and from the area panel.
+    - **Check:**
+      - Vitest passes for due-date recalculation (overrides kept) and linked plans.
+      - A Playwright journey passes: start a buying plan from a property report → set the key dates → tick off "pick up the keys" → the home appears in My Home with suggested trackers.
+      - axe checks pass on the moving-plan and trackers screens.
+11. **Capacitor apps.**
+    - iOS/Android shells, push alerts (saved-search and My Home), geolocation, share sheet; settle the in-app-purchase decision first.
