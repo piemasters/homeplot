@@ -10,7 +10,7 @@ A mid-range Android phone on 4G: Lighthouse's default mobile throttling (simulat
 | What | Budget | How it's measured |
 |---|---|---|
 | Map page: first data layer visible | **≤ 3 s** | Playwright timing (map `idle` after first areas tile) under throttling |
-| Content pages (area, street, methodology, pricing): LCP | ≤ 2.5 s | Lighthouse CI |
+| Content pages (area, street, home dashboard, methodology, pricing): LCP | ≤ 2.5 s | Lighthouse CI |
 | Interaction responsiveness (INP) | ≤ 200 ms | Lighthouse CI / PostHog web vitals |
 | Layout shift (CLS) | ≤ 0.1 | Lighthouse CI |
 | Criteria change → map recoloured | ≤ 100 ms | Vitest benchmark of the expression builder + manual check |
@@ -20,7 +20,10 @@ A mid-range Android phone on 4G: Lighthouse's default mobile throttling (simulat
 | Areas map file: single tile | ≤ 200 KB max, ≤ 80 KB average | ETL publish gate (§4) |
 | Plots map file: single tile | ≤ 500 KB max | ETL publish gate |
 | API: area panel (CDN-cached) | p95 ≤ 300 ms | Sentry performance |
+| API: home dashboard (`/api/home/summary`, CDN-cached) | p95 ≤ 300 ms | Sentry performance |
 | API: polygon search, report data | p95 ≤ 1 s | Sentry performance |
+| My Home: value tracker and timeline | p95 ≤ 1 s | Sentry performance |
+| My Home: flood alert delivery _(v1.5)_ | ≤ 30 min from the EA publishing a warning to the email being sent | Alerts worker timing in Sentry |
 | PDF generation (worker, Stage 1) | p95 ≤ 8 s | Sentry performance |
 
 ## 15.3 How the budgets are kept
@@ -32,7 +35,7 @@ A mid-range Android phone on 4G: Lighthouse's default mobile throttling (simulat
 - **Fonts and images:** one variable font, self-hosted and subset. Images through Next's image handling.
 - **Map style:** a minimal set of background-map layers. Data layers use simple fills, with no per-feature images.
 - **CI gates:**
-  - Lighthouse CI runs on the map page, one place page and the pricing page.
+  - Lighthouse CI runs on the map page, one place page, the home dashboard and the pricing page.
   - `size-limit` checks bundle sizes.
   - The ETL publish gate checks tile sizes, using per-tile size statistics from `pmtiles` / `tippecanoe` output.
   - Failing any budget fails the build or the publish.

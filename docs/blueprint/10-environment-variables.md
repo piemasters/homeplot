@@ -13,6 +13,7 @@ PDF_MODE=browser                         # browser | worker
 PAYMENTS_ENABLED=false
 SIGNUP_MODE=invite                       # invite | open
 RATE_LIMIT_ENABLED=false
+ALERTS_ENABLED=false                     # My Home digests and alerts (phase 10)
 
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=
@@ -46,6 +47,15 @@ UPSTASH_REDIS_REST_TOKEN=
 # Bot protection (Cloudflare Turnstile) for data-issue reports
 NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 TURNSTILE_SECRET_KEY=
+
+# Email to users: My Home digests and alerts, saved-search alerts (server and alerts worker only)
+RESEND_API_KEY=
+EMAIL_FROM_ALERTS=
+EMAIL_TOKEN_SECRET=                      # signs one-click unsubscribe links
+ALERTS_ALLOWLIST=                        # staging only: comma-separated recipients allowed
+
+# Alerts worker (services/alerts-worker)
+ALERTS_WORKER_SECRET=                    # authenticates the worker's calls to the app
 
 # Notifications (new data-issue reports, ops alerts)
 OPS_NOTIFY_WEBHOOK_URL=

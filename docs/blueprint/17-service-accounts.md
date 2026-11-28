@@ -110,7 +110,8 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 - **Configure:**
   - Add a sending domain (e.g. `mail.<domain>`) and add its **SPF, DKIM and DMARC** DNS records in Cloudflare, then wait for verification.
   - Create SMTP credentials and enter them in Supabase Auth's SMTP settings. Sender: `HomePlot <no-reply@mail.<domain>>`.
-- **Produces:** SMTP host, port, user and password (stored in Supabase, not in the app). An API key is only needed later, for alert emails.
+- **Produces:** SMTP host, port, user and password (stored in Supabase, not in the app).
+- **Later (phase 10, My Home digests and alerts):** an API key (`RESEND_API_KEY`, server and alerts worker only), a separate sending address such as `HomePlot <alerts@mail.<domain>>`, and a check that the plan covers the expected digest volume.
 
 ### A7. Sentry
 - **Sign-up needs:** ops email. Choose the **EU data region** at sign-up; it can't be changed later.
@@ -192,8 +193,8 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
   - A statement descriptor (e.g. `HOMEPLOT`).
   - A support email and phone.
 - **Configure:**
-  - **Products:** Starter and Premium, each with monthly and yearly **Prices** in GBP, with **lookup keys** `starter_monthly`, `starter_yearly`, `premium_monthly`, `premium_yearly`. Set these up in **test mode first**, then live.
-  - **Customer Portal:** allow plan switching, cancellation (at period end), payment-method updates and invoice history.
+  - **Products:** the six paid plans in §9.1 (Find, My Home and the bundle, each at Starter and Premium), each with monthly and yearly **Prices** in GBP and **lookup keys** `{plan_id}_monthly` / `{plan_id}_yearly`, e.g. `find_starter_monthly`, `home_premium_yearly`, `bundle_starter_monthly`. Set these up in **test mode first**, then live.
+  - **Customer Portal:** allow switching between all six plans (with proration), cancellation (at period end), payment-method updates and invoice history.
   - **Stripe Tax:** turn it on and add the UK VAT registration once registered.
   - **Webhook endpoint** `https://<domain>/api/webhooks/stripe` with the events from §9.6, set up in both test and live mode.
   - Branding: logo and colours.
@@ -222,7 +223,7 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
   - A **Services ID** (the web client ID) with the domain and the Supabase callback URL as return URL.
   - A **Sign in with Apple key (.p8)**, plus the Key ID and Team ID.
   - Generate the client secret (a JWT) for Supabase. **It expires after at most 6 months.** Put a calendar reminder to rotate it, or sign-ins break.
-- **Later (phase 10):** App Store Connect app record, push notification key, in-app purchase products (if D11 is IAP), privacy "nutrition label", and an in-app account deletion flow (already built, §9.5).
+- **Later (phase 11):** App Store Connect app record, push notification key, in-app purchase products (if D11 is IAP), privacy "nutrition label", and an in-app account deletion flow (already built, §9.5).
 - **Produces:** Services ID, Team ID, Key ID and the .p8 key (in the password manager), entered in the Supabase Apple provider.
 
 ### B8. Google Search Console and Bing Webmaster Tools
@@ -237,15 +238,15 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 - **Configure:** upgrade to Pro (personal) or Team (organisation; consider creating a `homeplot` GitHub organisation and transferring the repo). Then re-check branch protection, Actions minutes and the hosting/Supabase GitHub app access. Free secret scanning stops for private repos; no paid add-on (§11.9).
 - **Produces:** nothing new; existing secrets carry over.
 
-## 17.4 Later (phase 10 and beyond)
+## 17.4 Later (phase 11 and beyond)
 
 | # | Service | When | Needs |
 |---|---|---|---|
-| C1 | **Google Play Console** | Phase 10 (Android app) | One-off ~US$25 fee. Identity verification; **organisation accounts need a D-U-N-S number**. Newer personal accounts must run a closed test with testers before going to production (check current rules). |
-| C2 | **App Store Connect** | Phase 10 | Comes with B7. App listing, screenshots, privacy details, review notes and a demo account for Apple reviewers. |
-| C3 | **RevenueCat** | Phase 10, only if D11 = in-app purchases | Free up to a revenue threshold. Connect App Store and Play credentials; set its webhook to update `subscriptions` (`source = app_store / play_store`). |
-| C4 | **EPC Register** (data) | v1.5 | Free registration with email; produces an API key (`EPC_API_KEY`). Read and follow the licence conditions. |
-| C5 | **Anthropic API** | Only if plain-English search is built (§3.1) | Console account, billing and a spend limit; produces `ANTHROPIC_API_KEY` (server only). |
+| C1 | **Google Play Console** | Phase 11 (Android app) | One-off ~US$25 fee. Identity verification; **organisation accounts need a D-U-N-S number**. Newer personal accounts must run a closed test with testers before going to production (check current rules). |
+| C2 | **App Store Connect** | Phase 11 | Comes with B7. App listing, screenshots, privacy details, review notes and a demo account for Apple reviewers. |
+| C3 | **RevenueCat** | Phase 11, only if D11 = in-app purchases | Free up to a revenue threshold. Connect App Store and Play credentials; set its webhook to update `subscriptions` (`source = app_store / play_store`). |
+| C4 | **EPC Register** (data) | v1.5 (Find property reports; My Home phase 10b) | Free registration with email; produces an API key (`EPC_API_KEY`). Read and follow the licence conditions. |
+| C5 | **Anthropic API** | Only if plain-English search is built (§3.2) | Console account, billing and a spend limit; produces `ANTHROPIC_API_KEY` (server only). |
 | C6 | **Routing / commute time** (TravelTime API, or self-hosted r5) | v2 isochrones | API key and plan, or a container host. |
 
 ## 17.5 Data sources: no accounts needed (v1)
@@ -266,8 +267,11 @@ These are downloaded directly, so there are no keys to manage. Record the **lice
 | Environment Agency flood data (Defra Data Services Platform) | OGL; some datasets have their own terms |
 | English Indices of Deprivation 2025 | OGL |
 | planning.data.gov.uk | OGL |
+| HM Land Registry UK House Price Index | OGL; attribution wording required (HM Land Registry and ONS) |
 | postcodes.io | Free public API, no key. Respect its fair use, or self-host. |
 | Protomaps background map builds | ODbL (OpenStreetMap-derived); credit required |
+
+**My Home v1.5 sources (phase 10b, §3.1):** the EA Real-Time Flood Monitoring API, the FSA Food Hygiene Rating Scheme API, DfT STATS19, the extra planning.data.gov.uk datasets, the data.police.uk neighbourhood API and the ONS Price Index of Private Rents. None of them needs an account or key; all are OGL. Check each API's fair-use terms and set a descriptive generic `User-Agent`.
 
 ## 17.6 Business & legal registrations
 

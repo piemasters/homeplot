@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-HomePlot (working name) is a mobile-first map for finding where to live in England. Users set criteria, the map and a ranked list show how well each area matches, and users open street and property reports. The full blueprint is in [docs/blueprint/](docs/blueprint/README.md); `§N.N` references point to its files (see the index there).
+HomePlot (working name) is a mobile-first map for finding where to live in England. Users set criteria, the map and a ranked list show how well each area matches, and users open street and property reports. A second part, **My Home**, shows what's going on around a user's saved home (§1.2), sold as its own plan with the same tiers plus a bundle (§9.1). The full blueprint is in [docs/blueprint/](docs/blueprint/README.md); `§N.N` references point to its files (see the index there).
 
 **Current stage:** set by `NEXT_PUBLIC_APP_STAGE`: `prototype` (Stage 0) or `launch` (Stage 1). See §11.
 

@@ -127,3 +127,62 @@ Tags are computed in the ETL and stored in `oa_metrics.tags`. Each tag's rule li
 
 - Ethnicity (`TS021`), religion (`TS030`) and country of birth (`TS012`) are **never** stored in tiles, used as criteria or tags, or used in scoring.
 - They are excluded from v1 entirely. If added later, they are neutral, report-only context, and that decision needs a deliberate review.
+
+## 6.5 My Home figures
+
+My Home (§1.2) shows change over time around a saved home. It doesn't score homes or areas; Find's scores are reused unchanged. All thresholds, windows, radii and event kinds below live in `packages/shared/metrics.yaml` (a `home` section), not in code.
+
+**Cards by relationship.** Each home's `relationship` (owner, renter, landlord, watching) chooses which cards the dashboard shows and in what order. The mapping lives in `metrics.yaml`. For example:
+- renters don't see the value tracker, and see the rent trend first (v1.5);
+- landlords see the rent trend, the EPC card and landlord tracker types (e.g. gas safety);
+- "watching" (a relative's home) leaves out trackers.
+
+No card's figures change with the relationship; only which cards appear.
+
+**New since your last visit.** Items dated after the last visit are highlighted. Free users get this from the data version and date stored in the browser. Account-saved homes use `saved_homes.last_viewed_at`.
+
+**Recent sales nearby (Price Paid):**
+- Individual sales are public records and are shown as they are in the area panel: date, price, type, street.
+- The default radius is 500 m from the home's postcode centroid; Premium users can change it within limits set in `metrics.yaml`.
+- Summary figures ("median semi sold nearby this year") follow the §6.1 minimum-sample and roll-up rules and show their basis.
+
+**Recorded-crime trend (data.police.uk):**
+- Compares the latest 12 months with the 12 months before, at the geography `crime_level` already uses for the home's OA (§6.1).
+- Shown only if **both** periods meet the minimum count. Otherwise roll up (LSOA, then MSOA), or say "not enough recorded crime to show a trend".
+- Shown as a rate per 1,000 residents and a direction ("about the same", "higher", "lower"), with a threshold for "about the same" so that noise isn't presented as change. Always labelled "recorded crime", with the force coverage warning where it applies (§2).
+- Categories are shown only as their totals for the area, never as points on the home's street.
+
+**Local price trend (UK HPI):** the local authority's index for the home's property type, labelled with its geography and source; the latest months are marked "provisional" (§2).
+
+**Value tracker (index-based estimate):**
+- **Method:** the home's last recorded sale price (Price Paid, matched on postcode + PAON + SAON) × (UK HPI now ÷ UK HPI in the month of that sale), using the local authority's index for the property type.
+- **Shown only when:**
+  - the address matches a category A sale, and
+  - that sale is within the maximum age set in `metrics.yaml` (e.g. 20 years).
+  Otherwise the tracker says why it can't estimate ("no recorded sale for this address" or "last sale too long ago").
+- **Shown as a rounded range, not a single figure.** The width is set in `metrics.yaml`.
+- **Always labelled:** "Index-based estimate from your last recorded sale and the local house price index. Not a valuation." It links to the methodology page. Never "your home is worth".
+- **Known limits, stated on the methodology page:**
+  - New-build premiums.
+  - Extensions and renovations since the sale.
+  - Local variation within a council area.
+- The exact wording and range rules are open decision D20 (§16).
+
+**Areas like mine (the bridge back into Find).**
+- From the dashboard, "Thinking of moving? Find areas like mine" turns the home's OA into ordinary Find `Criteria` (§6.2). It doesn't add a new scoring method.
+  - Each sub-score where the home's area does well becomes a weight: for example ≥ 80th percentile → essential (3), ≥ 70 → important (2), ≥ 60 → nice to have (1). The bands live in `metrics.yaml`.
+  - The home area's median price for its property type becomes an optional price filter, and its flood status becomes an optional flood filter.
+  - It uses the user's current "compare within" setting.
+- The user sees the criteria filled in and adjusts them before the map recolours, the same as any other criteria change. It then uses the one shared scoring function, so the map, ranked list and "why this colour?" all agree.
+- It runs in the browser (`cost: none`), so it's Free.
+
+**Home trackers and moving plans** aren't figures. They're defined in §1.2 and §1.3, with their types and templates in `trackers.yaml` and `moving.yaml` (§4). Tracker and task reminders are plain date reminders. They never include financial advice, product offers or referral links (see D24, §16).
+
+**Home events:** each kind (sale nearby, school inspection, crime-trend update, HPI release and, from v1.5, flood warning, new food business and so on) is defined in `metrics.yaml` with:
+- its source dataset
+- its default radius
+- whether it can trigger an instant alert (Premium) or only appear in the digest and timeline
+
+Events are derived once per data version (or per poll, for live sources) and stored in `home_events` (§5). They're never computed per user.
+
+**Protected characteristics:** §6.4 applies unchanged. The dashboard, digests and alerts never show ethnicity, religion or country of birth. Census context on the dashboard is the same non-protected set as in reports.
