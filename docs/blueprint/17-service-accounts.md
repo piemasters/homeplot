@@ -7,10 +7,10 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 ## 17.1 Before you start
 
 **Have these ready:**
-- **Final name and domain decided** (D1 in §16). Almost every account below asks for the product name, website URL and a support email.
+- **A name and domain** (D1 in §16). Almost every account below asks for the product name, website URL and a support email. In Stage 0 the accounts can use the working name; rename or migrate them if the final name differs. A domain and a data region are hard to change.
 - **A domain email address** for all service logins, e.g. `ops@<domain>`, plus `support@<domain>` for users. Decide the provider first (D12).
   - Use one shared ops address rather than a personal email, so accounts can be handed over to co-founders or staff later.
-- **A password manager**, e.g. Bitwarden or 1Password, with three vaults: `homeplot-stage0`, `homeplot-staging` and `homeplot-prod`.
+- **A password manager**, e.g. Bitwarden or 1Password, with three vaults: `whereroost-stage0`, `whereroost-staging` and `whereroost-prod`.
   - Every key and password listed below goes in it, never in chat, email or the repo.
 - **An authenticator app or hardware key:** turn on **two-factor authentication on every account**, and save the recovery codes in the password manager.
 - **A payment card.** Some free tiers still need a card on file (e.g. Cloudflare R2).
@@ -68,13 +68,13 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 
 ### A10. Figma (optional)
 - **Sign-up needs:** ops email.
-- **Configure:** a team or project `homeplot` on the free plan; export agreed wireframes to `docs/design/` (§18.4).
+- **Configure:** a team or project `whereroost` on the free plan; export agreed wireframes to `docs/design/` (§18.4).
 - **Produces:** nothing secret. Design files only.
 
 ### A4. Supabase
 - **Sign-up needs:** GitHub login or ops email.
 - **Configure:**
-  - **Organisation** `homeplot`; **project** `homeplot` in the **London (eu-west-2)** region.
+  - **Organisation** `whereroost`; **project** `whereroost` in the **London (eu-west-2)** region.
   - A strong **database password**, stored in the password manager.
   - Enable the **PostGIS** extension (the migration does this).
   - **Auth settings:**
@@ -109,9 +109,9 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 - **Sign-up needs:** ops email.
 - **Configure:**
   - Add a sending domain (e.g. `mail.<domain>`) and add its **SPF, DKIM and DMARC** DNS records in Cloudflare, then wait for verification.
-  - Create SMTP credentials and enter them in Supabase Auth's SMTP settings. Sender: `HomePlot <no-reply@mail.<domain>>`.
+  - Create SMTP credentials and enter them in Supabase Auth's SMTP settings. Sender: `WhereRoost <no-reply@mail.<domain>>`.
 - **Produces:** SMTP host, port, user and password (stored in Supabase, not in the app).
-- **Later (phase 10, My Home digests and alerts):** an API key (`RESEND_API_KEY`, server and alerts worker only), a separate sending address such as `HomePlot <alerts@mail.<domain>>`, and a check that the plan covers the expected digest volume.
+- **Later (phase 10, My Home digests and alerts):** an API key (`RESEND_API_KEY`, server and alerts worker only), a separate sending address such as `WhereRoost <alerts@mail.<domain>>`, and a check that the plan covers the expected digest volume.
 
 ### A7. Sentry
 - **Sign-up needs:** ops email. Choose the **EU data region** at sign-up; it can't be changed later.
@@ -124,7 +124,7 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 ### A8. PostHog
 - **Sign-up needs:** ops email. Choose **EU Cloud**.
 - **Configure:**
-  - Project `homeplot`.
+  - Project `whereroost`.
   - Turn off autocapture of text and inputs, so only the typed events in §14 are sent.
   - Turn session replay off by default; if used, mask all inputs.
   - Create the "Pitch" dashboard (§14.2).
@@ -153,11 +153,11 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 ### B1. Supabase (Pro and staging)
 - **Configure:**
   - Upgrade the existing project to Pro (it becomes **production**). Turn on the **spend cap**.
-  - Create a second project, `homeplot-staging` (London), and apply the migrations with the CLI.
+  - Create a second project, `whereroost-staging` (London), and apply the migrations with the CLI.
   - Storage bucket `reports` (private) for PDFs.
   - Auth: enable **Google** and **Apple** providers (B6, B7); turn sign-up **on**.
   - Add the **custom access token hook** (§9.5).
-- **Produces:** a second set of keys and URLs for staging; store them in the `homeplot-staging` vault.
+- **Produces:** a second set of keys and URLs for staging; store them in the `whereroost-staging` vault.
 
 ### B2. Vercel (if chosen)
 - **Sign-up needs:** GitHub login and a payment card.
@@ -190,7 +190,7 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
   - **Identity verification** of the owner (photo ID).
   - A **UK business bank account** for payouts.
   - A public website with a **product description, prices, terms, privacy, refund and cancellation policy, and contact details**. Stripe reviews these.
-  - A statement descriptor (e.g. `HOMEPLOT`).
+  - A statement descriptor (e.g. `WHEREROOST`).
   - A support email and phone.
 - **Configure:**
   - **Products:** the six paid plans in §9.1 (Find, My Home and the bundle, each at Starter and Premium), each with monthly and yearly **Prices** in GBP and **lookup keys** `{plan_id}_monthly` / `{plan_id}_yearly`, e.g. `find_starter_monthly`, `home_premium_yearly`, `bundle_starter_monthly`. Set these up in **test mode first**, then live.
@@ -201,7 +201,7 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 - **Produces:** `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `STRIPE_WEBHOOK_SECRET`, one set for test (staging) and one for live (production). Install the **Stripe CLI** locally for testing webhooks.
 
 ### B6. Google Cloud: "Sign in with Google"
-- **Sign-up needs:** a Google account (the ops address) and a Cloud project `homeplot`.
+- **Sign-up needs:** a Google account (the ops address) and a Cloud project `whereroost`.
 - **Configure:**
   - **OAuth consent screen:**
     - App name, support email, logo.
@@ -235,7 +235,7 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 
 ### B10. GitHub paid plan (when the repo goes private)
 - **When:** scale-up runbook step 0 (§11.5).
-- **Configure:** upgrade to Pro (personal) or Team (organisation; consider creating a `homeplot` GitHub organisation and transferring the repo). Then re-check branch protection, Actions minutes and the hosting/Supabase GitHub app access. Free secret scanning stops for private repos; no paid add-on (§11.9).
+- **Configure:** upgrade to Pro (personal) or Team (organisation; consider creating a `whereroost` GitHub organisation and transferring the repo). Then re-check branch protection, Actions minutes and the hosting/Supabase GitHub app access. Free secret scanning stops for private repos; no paid add-on (§11.9).
 - **Produces:** nothing new; existing secrets carry over.
 
 ## 17.4 Later (phase 11 and beyond)

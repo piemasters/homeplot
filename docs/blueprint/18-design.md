@@ -28,6 +28,8 @@ The investor demo (§11.7) is judged as much on look and feel as on data, so des
 
 **Brand basics:**
 - **Name:** uses the working name until D1 (§16) is decided; keep the logo easy to swap.
+  - The name is likely to change, so it's set once in `packages/shared/brand.yaml` (with the short name, domain and support email when known). The UI, page metadata, PWA manifest, reports and email templates read it from there.
+  - Package names, database objects, environment variables, storage keys and analytics events don't include the name.
 - **Logo:** a simple wordmark plus a square icon that works at 16 px (favicon) and 512 px (PWA / app icon).
 - **UI colour palette:** primary, neutral greys, success, warning and danger, all as shadcn/Tailwind theme tokens.
 - **Typography:** one variable font, self-hosted and subset (§15).

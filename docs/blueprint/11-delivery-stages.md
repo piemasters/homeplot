@@ -179,7 +179,8 @@ Anything pushed while public **stays public forever** (clones, forks, caches), e
 
 **Code licence:** the `LICENSE` file follows D15 (§16). Being public doesn't make the code open source: without a licence that grants rights, others may read it but not reuse it.
 
-**Going private (scale-up runbook step 0, §11.5).** Make the repo private when the first of these happens:
+**Going private (scale-up runbook step 0, §11.5, which may be done early).** Make the repo private when the first of these happens:
+- the investor demo has taken place, or significant progress has been made before it (D17)
 - funding is secured
 - the runbook starts
 - real customer or commercial details start to appear in issues, pull requests or docs

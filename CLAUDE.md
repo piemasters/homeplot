@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-HomePlot (working name) is a mobile-first map for finding where to live in England. Users set criteria, the map and a ranked list show how well each area matches, and users open street and property reports. A second part, **My Home**, shows what's going on around a user's saved home (§1.2), sold as its own plan with the same tiers plus a bundle (§9.1). The full blueprint is in [docs/blueprint/](docs/blueprint/README.md); `§N.N` references point to its files (see the index there).
+WhereRoost (working name) is a mobile-first map for finding where to live in England. Users set criteria, the map and a ranked list show how well each area matches, and users open street and property reports. A second part, **My Home**, shows what's going on around a user's saved home (§1.2), sold as its own plan with the same tiers plus a bundle (§9.1). The full blueprint is in [docs/blueprint/](docs/blueprint/README.md); `§N.N` references point to its files (see the index there).
 
 **Current stage:** set by `NEXT_PUBLIC_APP_STAGE`: `prototype` (Stage 0) or `launch` (Stage 1). See §11.
 
@@ -12,6 +12,7 @@ HomePlot (working name) is a mobile-first map for finding where to live in Engla
   - One branch per phase step (e.g. `phase-4/ranked-list`), small pull requests, CI green before merge, squash merge with `feat:` / `fix:` / `docs:` / `chore:` messages.
   - Never force-push to `main`.
 - Maintain `PROGRESS.md` in the repo root as a checklist. Record experiment results (phase 0b) and any new decisions there, and add the decisions to §16.
+- **The product name will probably change (D1).** Read it from `packages/shared/brand.yaml` (§18.1). Never write it literally in code, and keep it out of identifiers (package names, tables, variables, storage keys, events).
 - **Follow the design (§18).** Use theme tokens; the data palette comes from `packages/shared`. Brand colours never stand in for match bands.
 - **Open decisions (§16) are not yours to make.** If work is blocked on one, stop and ask.
 - **Stage 0 scope follows the demo script (§11.7).**
