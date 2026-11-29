@@ -98,12 +98,14 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 ### A5. Netlify
 - **Sign-up needs:** GitHub login.
 - **Configure:**
-  - Import the repo. Base directory is `apps/web`; Netlify's Next.js support is automatic.
+  - Import the repo. Base directory is `apps/web`; leave **Package directory** empty, or `netlify.toml` may not be read.
+  - Declare the Next.js adapter (`@netlify/plugin-nextjs`) in `netlify.toml` and `package.json` (experiment E7, `PROGRESS.md`).
+  - Make the production site public (**Visitor access → Project visibility**); new projects can start private.
   - Add the **environment variables** from §10 with the Stage 0 values.
   - Add the custom domain through Cloudflare DNS (a CNAME to Netlify), with HTTPS on.
   - Turn off deploy previews for forks.
 - **Produces:** the site URL.
-- **Check:** the free plan's current build and bandwidth limits, and confirm its terms allow commercial use.
+- **Check:** the free plan's current limits (300 credits a month on 2026-11-29, with each production deploy costing 15) and that its terms allow commercial use. Check the function region, which defaulted to the US in E7.
 
 ### A6. Resend
 - **Sign-up needs:** ops email.
