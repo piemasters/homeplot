@@ -100,11 +100,11 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
    - "Not yet covered" mask and search messages outside `NEXT_PUBLIC_COVERAGE_BBOX`.
    - **Check:** the map renders on mobile and desktop viewports; tiles load from R2; the coverage mask shows; Lighthouse CI is within the §15 budgets.
 4. **Match engine.**
-   - Criteria UI, expression builder, legend, "why this colour?" and URL state.
+   - Criteria UI, scoring and map colouring, legend, "why this colour?" and URL state.
    - "Compare within" toggle; "near places I care about" pins, using the centroid method in §6.2.
    - Ranked results list using the shared scoring function, keyboard and screen-reader accessible.
    - **Check:**
-     - Unit tests for the expression builder and the scoring-agreement tests pass.
+     - Unit tests for the scoring function and the scoring-agreement tests pass.
      - Changing criteria recolours the map and re-ranks the list without network requests.
      - axe checks pass on the map page.
 5. **Remaining v1 data.**

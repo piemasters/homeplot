@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E2: map colouring speed</title>
+<link rel="stylesheet" href="/maplibre-gl.css">
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; display: flex; flex-direction: column; height: 100dvh; }
+  #map { flex: 1; min-height: 0; }
+  #panel { padding: 8px 12px; max-height: 40dvh; overflow: auto; }
+  button { font-size: 17px; padding: 10px 16px; }
+  pre { font-size: 12px; white-space: pre-wrap; }
+</style>
+<div id="map"></div>
+<div id="panel">
+  <button id="run" disabled>Run speed test</button>
+  <p id="status" role="status">Loading the map…</p>
+  <pre id="out"></pre>
+</div>
+<script src="/pmtiles.js"></script>
+<script type="module">
+import * as maplibregl from '/maplibre-gl.mjs';
+maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
+maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile);
+
+const SCORES = ['schools', 'safety', 'transport', 'amenities', 'greenspace', 'deprivation'];
+
+// The heaviest realistic case (§6.2): six weights, three pins, flood, water, price and station filters.
+function colour(i) {
+  const suffix = i % 2 ? '_r' : '';
+  const weights = SCORES.map((_, k) => 1 + ((i + k) % 3));
+  const match = ['/', ['+', ...SCORES.map((s, k) => ['*', weights[k], ['get', s + suffix]])], weights.reduce((a, b) => a + b)];
+  const near = (lng, lat, m) => {
+    const mLat = 111320, mLng = mLat * Math.cos((lat * Math.PI) / 180);
+    return ['<=', ['+', ['^', ['*', ['-', ['get', 'lng'], lng], mLng], 2], ['^', ['*', ['-', ['get', 'lat'], lat], mLat], 2]], m * m];
+  };
+  const shift = (i % 5) * 0.01;
+  const passes = ['all',
+    ['<=', ['get', 'flood_zone'], 2], ['<=', ['get', 'surface_water_risk'], 2],
+    ['<=', ['get', 'price_s'], 650000 + (i % 4) * 25000], ['<=', ['get', 'station_m'], 2500],
+    near(-0.0925 + shift, 51.3755, 12000), near(-0.19 + shift, 51.36, 14000), near(-0.12, 51.46 - shift, 18000)];
+  return ['case', passes, ['step', match, '#440154', 35, '#3b528b', 45, '#21918c', 55, '#5ec962', 65, '#fde725'], '#c8c8c8'];
+}
+
+// The same rules as colour(i), worked out in JavaScript for one area.
+function colourOf(p, i) {
+  const suffix = i % 2 ? '_r' : '';
+  let sum = 0, total = 0;
+  for (let k = 0; k < SCORES.length; k++) { const w = 1 + ((i + k) % 3); sum += w * p[SCORES[k] + suffix]; total += w; }
+  const near = (lng, lat, m) => {
+    const mLat = 111320, mLng = mLat * Math.cos((lat * Math.PI) / 180);
+    return ((p.lng - lng) * mLng) ** 2 + ((p.lat - lat) * mLat) ** 2 <= m * m;
+  };
+  const shift = (i % 5) * 0.01;
+  const passes = p.flood_zone <= 2 && p.surface_water_risk <= 2 && p.price_s <= 650000 + (i % 4) * 25000 && p.station_m <= 2500 &&
+    near(-0.0925 + shift, 51.3755, 12000) && near(-0.19 + shift, 51.36, 14000) && near(-0.12, 51.46 - shift, 18000);
+  if (!passes) return '#c8c8c8';
+  const m = sum / total;
+  return m < 35 ? '#440154' : m < 45 ? '#3b528b' : m < 55 ? '#21918c' : m < 65 ? '#5ec962' : '#fde725';
+}
+
+const STATE_COLOUR = ['to-color', ['feature-state', 'colour'], '#c8c8c8'];
+const cache = new Map(); // area code -> its attributes, from the loaded tiles
+const collect = () => {
+  for (const f of map.querySourceFeatures('oa', { sourceLayer: 'oa' })) if (!cache.has(f.properties.code)) cache.set(f.properties.code, f.properties);
+};
+function setStates(i) {
+  for (const [code, p] of cache) map.setFeatureState({ source: 'oa', sourceLayer: 'oa', id: code }, { colour: colourOf(p, i) });
+}
+
+const map = new maplibregl.Map({
+  canvasContextAttributes: { preserveDrawingBuffer: true },
+  container: 'map', center: [-0.11, 51.34], zoom: 9.6, fadeDuration: 0,
+  attributionControl: { compact: true, customAttribution: 'Boundaries: Office for National Statistics, OGL v3.0. Values are made up.' },
+  style: {
+    version: 8,
+    sources: { oa: { type: 'vector', url: `pmtiles://${location.origin}/areas.pmtiles`, promoteId: 'code' } },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#ffffff' } },
+      { id: 'fill', type: 'fill', source: 'oa', 'source-layer': 'oa', paint: { 'fill-color': colour(0), 'fill-opacity': 0.8 } },
+      { id: 'line', type: 'line', source: 'oa', 'source-layer': 'oa', paint: { 'line-color': '#ffffff', 'line-width': 0.4 } },
+    ],
+  },
+});
+const errors = [];
+map.on('error', (e) => errors.push(String(e.error?.message ?? e.error)));
+const idle = (act) => new Promise((ok) => { map.once('idle', ok); act?.(); map.triggerRepaint(); });
+const pct = (list, p) => Math.round([...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]);
+
+const byPaint = (i) => map.setPaintProperty('fill', 'fill-color', colour(i));
+
+async function recolour(apply) {
+  const times = [];
+  for (let i = 1; i <= 20; i++) {
+    const started = performance.now();
+    await idle(() => apply(i));
+    times.push(performance.now() - started);
+  }
+  return { medianMs: pct(times, 0.5), p90Ms: pct(times, 0.9), worstMs: pct(times, 1) };
+}
+
+async function pan(center) {
+  const gaps = [];
+  let last;
+  let running = true;
+  const frame = (now) => { if (last) gaps.push(now - last); last = now; if (running) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+  for (const [dx, dy] of [[0.06, 0.02], [-0.06, 0.02], [-0.04, -0.04], [0.04, 0]]) {
+    await new Promise((ok) => { map.once('moveend', ok); map.easeTo({ center: [center[0] + dx, center[1] + dy], duration: 1500, easing: (t) => t, essential: true }); });
+  }
+  running = false;
+  return { fps: Math.round(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)), p95FrameMs: pct(gaps, 0.95), worstFrameMs: pct(gaps, 1),
+    framesOver50ms: gaps.filter((g) => g > 50).length, frames: gaps.length };
+}
+
+async function run() {
+  const button = document.getElementById('run'), status = document.getElementById('status');
+  button.disabled = true;
+  const result = { agent: navigator.userAgent, screen: [innerWidth, innerHeight, devicePixelRatio], views: {} };
+  const views = { whole_area: [[-0.11, 51.34], 9.6], district_z12: [[-0.1, 51.375], 12], street_z14: [[-0.1, 51.375], 14] };
+  for (const [name, [center, zoom]] of Object.entries(views)) {
+    status.textContent = `Testing ${name}… keep this tab in front.`;
+    await idle(() => map.jumpTo({ center, zoom }));
+    const areas = new Set(map.queryRenderedFeatures({ layers: ['fill'] }).map((f) => f.properties.code)).size;
+    const paint = await recolour(byPaint);
+    const panPaint = await pan(center);
+    await idle(() => map.jumpTo({ center, zoom }));
+    // Second method: one fixed paint rule, with each area's colour set as feature state.
+    await idle(() => map.setPaintProperty('fill', 'fill-color', STATE_COLOUR));
+    let started = performance.now();
+    cache.clear();
+    collect();
+    const readMs = Math.round(performance.now() - started);
+    const state = await recolour(setStates);
+    const panState = await pan(center);
+    result.views[name] = { areas, paint, state: { ...state, readMs, cached: cache.size }, panPaint, panState };
+    await idle(() => { map.removeFeatureState({ source: 'oa', sourceLayer: 'oa' }); byPaint(0); });
+    document.getElementById('out').textContent = JSON.stringify(result.views, null, 1);
+  }
+  result.errors = errors.slice(0, 3);
+  const sent = await fetch('/result', { method: 'POST', body: JSON.stringify(result) }).then((r) => r.ok).catch(() => false);
+  status.textContent = sent ? 'Finished. Results sent to the computer.' : 'Finished, but sending failed. Screenshot the results.';
+  button.disabled = false;
+  window.result = result;
+}
+
+document.getElementById('run').onclick = run;
+idle().then(() => { document.getElementById('run').disabled = false; document.getElementById('status').textContent = 'Ready.'; });
+const pixels = () => { const c = document.createElement('canvas'), src = map.getCanvas(); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+// Draws the same criteria both ways and returns the share of pixels that differ.
+async function compare(i) {
+  await idle(() => byPaint(i));
+  const a = pixels();
+  await idle(() => map.setPaintProperty('fill', 'fill-color', STATE_COLOUR));
+  cache.clear(); collect();
+  await idle(() => setStates(i));
+  const b = pixels();
+  let differ = 0, coloured = 0;
+  for (let k = 0; k < a.length; k += 4) { if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 12) differ++; if (Math.abs(a[k] - a[k + 2]) > 20) coloured++; }
+  return { differ: differ / (a.length / 4), coloured: coloured / (a.length / 4) };
+}
+Object.assign(window, { map, errors, run, compare });
+</script>
+</html>

@@ -52,3 +52,28 @@ duckdb data/raw/e4/e4.duckdb < experiments/e4-db-size/prepare.sql
 python3 -I experiments/e4-db-size/load.py load
 python3 -I experiments/e4-db-size/load.py drop
 ```
+
+## E2: colouring speed on a phone
+
+Needs E4's `data/raw/e4/e4.duckdb` and E1's installed packages.
+
+```sh
+mkdir -p data/raw/e2
+duckdb data/raw/e4/e4.duckdb < experiments/e2-phone-speed/data.sql
+tippecanoe -f -o data/raw/e2/areas.mbtiles -l oa -Z9 -z14 --no-tile-size-limit --no-feature-limit --no-tiny-polygon-reduction data/raw/e2/areas.geojsonl
+pmtiles convert data/raw/e2/areas.mbtiles data/raw/e2/areas.pmtiles
+node experiments/e2-phone-speed/bench.mjs    # on this computer
+node experiments/e2-phone-speed/serve.mjs    # for a phone on the same Wi-Fi: http://<computer address>:8124/
+```
+
+`serve.mjs` opens a port to the local network and serves only the test files. Stop it after testing. Phone results are appended to `data/raw/e2/results.jsonl`.
+
+## E5: INSPIRE plot tiles
+
+Needs the Croydon and Sutton zips from HM Land Registry's INSPIRE Index Polygons download in `data/raw/e5-inspire/`, each extracted into a `Croydon/` or `Sutton/` folder there. Accept the conditions of use first, and never commit the data.
+
+```sh
+sh experiments/e5-inspire/build.sh
+python3 -I experiments/e5-inspire/stats.py data/raw/e5-inspire
+node experiments/e5-inspire/shots.mjs
+```
