@@ -13,7 +13,7 @@ A mid-range Android phone on 4G: Lighthouse's default mobile throttling (simulat
 | Content pages (area, street, home dashboard, methodology, pricing): LCP | ≤ 2.5 s | Lighthouse CI |
 | Interaction responsiveness (INP) | ≤ 200 ms | Lighthouse CI / PostHog web vitals |
 | Layout shift (CLS) | ≤ 0.1 | Lighthouse CI |
-| Criteria change → map recoloured | ≤ 100 ms | Vitest benchmark of the expression builder + manual check |
+| Criteria change → map recoloured | ≤ 100 ms | Vitest benchmark of scoring the loaded areas + manual check on a phone |
 | Criteria/view change → ranked list updated | ≤ 200 ms for the top 20 of the loaded features | Vitest benchmark |
 | Map page JavaScript (gzipped, first load) | ≤ 450 KB including MapLibre | `size-limit` in CI |
 | Other pages' JavaScript (gzipped) | ≤ 150 KB | `size-limit` in CI |

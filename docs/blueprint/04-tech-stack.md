@@ -55,7 +55,7 @@
 - tag rules (e.g. `green-and-leafy: greenspace >= 70`)
 - source dataset and its attribution
 
-The Python ETL reads this file to compute scores and tags. A build step generates TypeScript types and constants from it for the frontend, the expression builder and the reports. Adding a metric means editing this file plus its ETL step, nothing else. A CI check fails if the generated TypeScript is out of date.
+The Python ETL reads this file to compute scores and tags. A build step generates TypeScript types and constants from it for the frontend, the scoring function and the reports. Adding a metric means editing this file plus its ETL step, nothing else. A CI check fails if the generated TypeScript is out of date.
 
 **Tracker types and moving templates: `packages/shared/trackers.yaml` and `moving.yaml`.** These hold content, not metrics, so they're kept out of `metrics.yaml`. Types are generated from them the same way. Never hard-code a tracker type or a template task in TypeScript.
 
@@ -126,7 +126,7 @@ services/tiles-worker/ Protomaps PMTiles Cloudflare Worker
 services/alerts-worker/ My Home digests and alerts: Cloudflare Worker with Cron Triggers (phase 10)
 packages/shared/       metrics.yaml, features.yaml, plans.yaml, trackers.yaml,
                        moving.yaml, council_links.yaml, generated types,
-                       Criteria type, MapLibre expression builder,
+                       Criteria type, scoring function,
                        entitlement resolver, API response types
 etl/                   Python ETL (uv-managed), reads packages/shared/metrics.yaml
 supabase/migrations/   SQL migrations
@@ -139,13 +139,13 @@ docs/                  generated docs (features.md), written guides
 - Analytics only loads after cookie consent (UK GDPR / PECR).
 
 **Testing:**
-- **Vitest:** `packages/shared`, especially the expression builder (given criteria X and a feature with properties Y, the match score is Z) and URL serialisation of criteria.
+- **Vitest:** `packages/shared`, especially the scoring function (given criteria X and a feature with properties Y, the match score is Z) and URL serialisation of criteria.
 - **Vitest, entitlements:** the resolver (plan inheritance, overrides, expiry), the registry checks in §9.3, and table-driven tests asserting each tier's access to each feature.
 - **Integration:** the Stripe webhook handler (replayed fixture events, idempotency) and the `consume_quota` function (concurrent calls never exceed the quota).
 - **pytest:** ETL scoring, tag rules and percentile maths, run on small fixed fixture datasets. Also `home_events` derivation (a version diff on fixtures gives the expected events) and the My Home figures in §6.5: crime-trend minimum samples, HPI provisional months, value-estimate eligibility and range.
 - **Vitest, trackers and moving plans:** repeat roll-forward when a tracker is ticked off; due dates recalculated when a key date moves (user overrides kept); linked plans sharing key dates; the hand-over to My Home on completion.
 - **Vitest, My Home:** "areas like mine" (a home's percentiles give the expected `Criteria`), the cards-by-relationship mapping, the alert matcher (radius, alert types, entitlement re-check, no duplicate sends) and unsubscribe-token signing.
-- **Vitest, scoring agreement:** the map expression, the ranked list and "why this colour?" give the same match % for the same criteria and feature, in both "compare within" modes and with near-place pins.
+- **Vitest, scoring agreement:** the map colouring, the ranked list and "why this colour?" give the same match % for the same criteria and feature, in both "compare within" modes and with near-place pins.
 - **Playwright end-to-end tests:**
   - **The core journey:** search a postcode → set criteria (including a pin) → map recolours and the ranked list updates → open a list row → zoom in and tap a plot → open the property report → download the PDF. Run at mobile and desktop viewport sizes.
   - **The My Home journey:** open a property report → "this is my home" → home dashboard (browser-saved) → "areas like mine" fills in the criteria and the map recolours → sign in → the home moves to the account. Run at mobile and desktop viewport sizes.

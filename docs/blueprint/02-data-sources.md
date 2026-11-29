@@ -54,8 +54,10 @@ All of these are free bulk downloads under the Open Government Licence (OGL) or 
     - Flats and leaseholds share their freehold's polygon.
     - Unregistered land (roughly 10–15% of England) has no polygon.
     - The free data carries only an INSPIRE ID: no title number, address or owner.
-  - **Licence:** it's HMLR's INSPIRE licence, not plain OGL.
-    - The attribution wording it requires (HM Land Registry and Ordnance Survey Crown copyright) must be shown on the map and in reports.
+  - **Licence:** HMLR's conditions of use for the INSPIRE service. The copy inside the November 2026 download says the polygons are under the Open Government Licence, with two required attribution statements and a link to the conditions (https://use-land-property-data.service.gov.uk/datasets/inspire/#conditions).
+    - Both statements must be shown on the map and in reports, with the year of supply:
+      - "This information is subject to Crown copyright and database rights [year] and is reproduced with the permission of HM Land Registry."
+      - "The polygons (including the associated geometry, namely x, y co-ordinates) are subject to Crown copyright and database rights [year] Ordnance Survey 100026316."
     - Read the current terms before launch to check the planned uses (display, plot-area calculation, reports) are allowed.
   - **Pipeline:** download the per-council zips (England only in v1), convert them with `ogr2ogr`, and compute `area_m2` in EPSG:27700. The polygons go into **their own PMTiles file**, `plots-{yyyymm}.pmtiles`.
   - **Display:** outlines only, shown from **zoom 16** (tile maxzoom 16, overzoomed beyond that). The layer is hidden below zoom 16 so the map stays fast and tiles stay small.

@@ -81,16 +81,22 @@ Distances are measured from the OA's **population-weighted centroid**.
 - **Scoring:**
   - `match = Σ(weight × percentile) / Σ(weight)`.
   - Areas that fail a hard filter are greyed out.
-  - Build the formula as a MapLibre style expression (`case` + `interpolate`), so changing criteria recolours the map instantly with no API call.
+  - Changing criteria recolours the map in the browser, with no API call.
+- **Colouring (D27):**
+  - The shared scoring function in `packages/shared` works out each area's match and colour in JavaScript.
+  - The result is set on the area as MapLibre `feature-state`, using the area code as the feature ID (`promoteId`). The fill layer has one fixed paint rule that reads that state.
+  - Areas in newly loaded tiles are coloured as they arrive. The same applies to the LSOA/MSOA layers.
+  - A data-driven paint expression that changes with the criteria isn't used: MapLibre rebuilds every tile each time (experiment E2, `PROGRESS.md`: 1.2 s for the demo coverage on a recent iPhone).
+  - To settle in phase 3: how hard filters (e.g. flood zone, near places) apply to the averaged LSOA/MSOA areas.
 - **"Compare within" toggle (England / my region):**
-  - It switches which percentile properties the expression reads.
+  - It switches which percentile properties the scoring function reads.
   - "Region" uses each OA's own region, so areas near a regional border are each ranked within their own region.
   - The legend and "why this colour?" panel state which comparison is in use.
 - **"Near places I care about":**
   - Users drop up to 3 pins (work, family, a school) by search or tap, each with a maximum straight-line distance.
   - It's a cheap stand-in for commute time until isochrones arrive (§3), and runs entirely in the browser (`cost: none`).
   - **Rule:** an area passes a pin if its population-weighted centroid is within the distance.
-  - **Implementation:** plain arithmetic in the MapLibre style expression, on the centroid latitude and longitude carried as tile attributes, using the same function in `packages/shared` as the ranked list and "why this colour?".
+  - **Implementation:** plain arithmetic on the centroid latitude and longitude carried as tile attributes, in the same function in `packages/shared` that colours the map and feeds the ranked list and "why this colour?".
   - MapLibre's `distance` expression isn't used: it judges each tile's piece of an area separately, so some areas are only partly coloured (experiment E1, `PROGRESS.md`; D26).
   - Pins appear on the map with labelled distance rings. "Why this colour?" shows the distance to each pin.
 - **Display:**
@@ -108,7 +114,7 @@ Distances are measured from the OA's **population-weighted centroid**.
   - It's computed in the browser from the loaded tile features (`queryRenderedFeatures` / `querySourceFeatures`) using the same scoring function as the map, so it's free (`cost: none`).
   - The list updates when criteria or the view change.
   - It's also the **accessible alternative to the map**: keyboard-navigable, screen-reader-labelled, and meeting WCAG 2.2 AA alongside the rest of the app.
-- **One scoring function:** the map expression, the ranked list and "why this colour?" all use the same scoring logic in `packages/shared`. Tests assert they agree for the same criteria and feature.
+- **One scoring function:** the map colouring, the ranked list and "why this colour?" all use the same scoring logic in `packages/shared`. Tests assert they agree for the same criteria and feature.
 - **Sharing:** criteria live in the URL query string. Saving searches and alerts are paid features (§9).
 
 ## 6.3 Area tags (rule-based, our own wording)

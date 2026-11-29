@@ -16,10 +16,10 @@ Phases and their checks are in [§12](docs/blueprint/12-build-plan.md). Open dec
 
 ### 0b. Experiments
 - [x] E1: distance filter on area shapes (centroid method chosen, D26)
-- [ ] E2: colouring speed on a phone
+- [ ] E2: colouring speed on a phone (`feature-state` chosen, D27; whole-coverage view and mid-range Android still to test)
 - [x] E3: `.pmtiles` read from R2
 - [x] E4: coverage area fits in 400 MB (12 boroughs measured at 156 MB, D3)
-- [ ] E5: INSPIRE plot tile size
+- [x] E5: INSPIRE plot tile size
 - [x] E6: Ofsted report-card data (fallback order chosen, D6)
 - [x] E7: Next.js on Netlify free (Netlify free chosen, D4)
 
@@ -42,6 +42,42 @@ Phases and their checks are in [§12](docs/blueprint/12-build-plan.md). Open dec
 - This run used the boundary file's centre points; the product would use population-weighted centroids (§6.1).
 - Timings are not from a phone. E2 covers that.
 - **Decision:** B (D26).
+
+#### E2: colouring speed on a phone (2026-11-29)
+**Result: the planned method is too slow. The fallback is fast enough up to district zoom. Not yet a pass.** The 8,915 Output Areas of the demo coverage with made-up values for every map attribute, and the heaviest criteria (six weights, three pins, four filters). iPhone 13 Pro Max, Chrome for iOS (WebKit). Median of 20 criteria changes.
+
+| View | Areas | A: paint expression (§6.2) | B: `feature-state` | Target |
+|---|---|---|---|---|
+| Whole coverage (zoom 9.6) | 8,634 | 1,204 ms | 201 ms | 100 ms |
+| District (zoom 12) | 610 | 163 ms | 24 ms | 100 ms |
+| Streets (zoom 14) | 74 | 50 ms | 17 ms | 100 ms |
+
+- A is slow because MapLibre rebuilds every tile when a data-driven paint expression changes. A first run gave 1,130, 151 and 50 ms.
+- B works out each area's colour in JavaScript and sets it as feature state, so tiles aren't rebuilt. On desktop it drew pixels identical to A for three sets of criteria.
+- Panning ran at about 60 frames a second with both. B had two frames over 50 ms in one district pan.
+- B first reads the areas' attributes from the loaded tiles (88 ms once for the whole coverage). Colouring areas in newly loaded tiles during a pan was not measured.
+- The whole-coverage view should use LSOA shapes in the product (§6.2), about a fifth as many. From these figures that is likely to be under 100 ms with B, but it was not measured.
+- At zoom 9, one tile of Output Areas reached 703 KB, over the 200 KB budget (§15). This confirms that low zooms need the LSOA/MSOA layers.
+- The desktop runs with a slowed processor were far faster than the phone (A whole coverage: 134 ms), so don't rely on them.
+- **Still to do:** a mid-range Android phone, the §15.1 reference device, which is likely to be slower than this one.
+- **Decision:** B, `feature-state` (D27).
+
+#### E5: INSPIRE plot tiles (2026-11-29)
+**Result: pass, with plenty of room.** Croydon and Sutton files dated 1 November 2026, tiled at zoom 16 with no size limits or polygon reduction, no simplification added.
+
+| Measure | Value |
+|---|---|
+| Plots | 176,839 (486 are the same plot in both councils' files) |
+| Largest tile | **29 KB** compressed, 43 KB uncompressed (limit 500 KB) |
+| Median tile | 6 KB |
+| File size | 7.9 MB for both councils |
+| Plots missing from the tiles | none |
+
+- Outlines were checked by eye at zooms 17 and 19 (over-zoomed): shapes are crisp and roads show as gaps.
+- Scaling by plot count, 24 million plots would be about 1 GB (an estimate).
+- For the ETL: remove repeated IDs; stop GDAL fetching the remote schema (`GML_DOWNLOAD_SCHEMA NO`), which otherwise hangs; 37 plots round to under 1 m².
+- The required attribution is two long statements, so the map needs a compact way to show it on phones.
+- The conditions file inside the download says the polygons are under the Open Government Licence with those statements (§2). The check of the planned uses is still D10.
 
 #### E3: map files read from R2 (2026-11-29)
 **Result: pass.** A 3.3 MB `.pmtiles` file in the public bucket, read through its `r2.dev` address.
@@ -133,6 +169,7 @@ Limits:
 | 2026-11-29 | D6: school scores use the report card, then older grades, then distance only |
 | 2026-11-29 | D3: the demo covers 12 south London and Surrey boroughs and districts |
 | 2026-11-29 | D4: the prototype is hosted on Netlify free for now; its server region is revisited before real users |
+| 2026-11-29 | D27: map colours are worked out in JavaScript by the shared scoring function and set as `feature-state` |
 | 2026-11-29 | D26: "near places" measures to the area's centre, calculated in the map expression |
 | 2026-11-29 | Supabase key variables use Supabase's names: publishable key and secret key |
 
@@ -140,3 +177,4 @@ Limits:
 
 - **Demo date.** 15 hours a week to 1 February 2027 is about 140 hours, or 3.5–4.5 focused weeks. §12.2 estimates Stage 0 at 10.5–13.5 focused weeks. Scope or date needs to change (see D16).
 - **Server distance.** Netlify free runs server code in the US while the database is in London (E7). Keep database calls per page few, and revisit before real users (D4, D5).
+- **Map speed.** Recolouring the whole coverage and testing on a mid-range Android are still unproven (E2). Check both in phase 3 with the LSOA layer, and before the demo.
