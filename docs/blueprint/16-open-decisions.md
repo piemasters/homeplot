@@ -9,7 +9,7 @@ The coding agent must not make these decisions itself. If work is blocked on one
 
 | # | Decision | Options | Blocks | Needed by | Status |
 |---|---|---|---|---|---|
-| D1 | **Final product name & domain** | HomePlot (working name), others from the shortlist | Domain, email, every service account (§17), branding | Before creating service accounts | Open. Check Companies House, UK IPO, domains |
+| D1 | **Final product name & domain** | WhereRoost (working name since 2026-11-29; HomePlot was dropped because the name is already in use), or another | Domain, email, branding | Before buying a domain or filing a trademark, ideally before the demo. Service accounts can use the working name (§17) | Open. UK IPO trademark search (classes 9, 36, 42) still to do; other businesses use "Roost" |
 | D2 | **Business structure** | Sole trader / limited company | Stripe account type, Apple/Google developer enrolment (organisations need a D-U-N-S number), ICO registration, bank account | Before Stage 1 accounts; ideally before investor talks | Open |
 | D3 | **Prototype coverage area** | ~5–8 boroughs/districts around Croydon/Sutton, or another area of your choice. **If experiment E4 shows it won't fit in 400 MB:** a smaller, more densely populated area (e.g. 2–3 inner boroughs) | ETL loading, coverage bbox, demo script | Phase 2 (after E4) | Open |
 | D4 | **Stage 0 hosting** | Netlify free / Cloudflare Workers free (OpenNext) | Deployment setup | Phase 1a (after E7) | Open (Netlify suggested) |
@@ -23,9 +23,9 @@ The coding agent must not make these decisions itself. If work is blocked on one
 | D12 | **Domain email provider** | Cloudflare Email Routing (free forwarding) / Google Workspace / Fastmail | Support and ops addresses | Before creating service accounts | Open |
 | D13 | **When to add Wales** | After launch / later | Data roadmap | Post-launch | Deferred |
 | D14 | **Plain-English search** | Build / don't build | §3.2 | Post-launch | Deferred |
-| D15 | **Code licence** (public repo, §11.9) | **All rights reserved** (a `LICENSE` stating no reuse permitted; recommended for now) / source-available (e.g. PolyForm Noncommercial) / open source (e.g. MIT) | `LICENSE` file, what others may do with the code | Phase 0a | Open |
-| D16 | **Target investor demo date** | A date that fits the milestone estimates (§12.2) and your available time | Scope cuts, milestone planning | Phase 0 | Open |
-| D17 | **When to make the repo private** | Funding secured / runbook start / first commercial details (§11.9) | Runbook step 0, GitHub plan cost | Scale-up | Planned: at runbook step 0 |
+| D15 | **Code licence** (public repo, §11.9) | **All rights reserved** (a `LICENSE` stating no reuse permitted; recommended for now) / source-available (e.g. PolyForm Noncommercial) / open source (e.g. MIT) | `LICENSE` file, what others may do with the code | Phase 0a | ✅ Decided 2026-11-28: all rights reserved |
+| D16 | **Target investor demo date** | A date that fits the milestone estimates (§12.2) and your available time | Scope cuts, milestone planning | Phase 0 | ✅ Decided 2026-11-28: 1 February 2027, at about 15 hours a week. Below the §12.2 estimate, so scope needs review |
+| D17 | **When to make the repo private** | Funding secured / runbook start / first commercial details (§11.9) | Runbook step 0, GitHub plan cost | Scale-up | ✅ Decided 2026-11-28: after the investor demo, or earlier after significant progress |
 | D18 | **Names for the two parts and the bundle** | Working names "Find" and "My Home", bundle "Find + My Home"; or names chosen alongside D1 | Pricing page, Stripe product names, UI copy | Before the pricing page in phase 6a (working names are fine for Stage 0) | Open |
 | D19 | **My Home alert defaults** | Default watch radius (e.g. 500 m), which event kinds can trigger an instant alert, Premium radius limits, digest day of month | `metrics.yaml` `home` section, alerts worker | Phase 10 | Open (draft values in §6.5) |
 | D20 | **Value-tracker wording and rules** | Range width, maximum age of the last sale, wording ("index-based estimate, not a valuation"), whether to show it at all for new builds | Value tracker, terms of service | Before phase 10 | Open |

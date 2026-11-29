@@ -185,7 +185,7 @@ Only if every check passes does it set `data_versions.is_current` and update `ti
 | | Local | Staging | Production |
 |---|---|---|---|
 | App | `next dev` | Vercel **preview** deployments (every PR) and the `staging` branch | Vercel production (`main`) |
-| Database | Staging Supabase project (no local Docker) | **Separate Supabase project** `homeplot-staging`, sample-area data plus a few regions | Supabase project `homeplot-prod`, full England |
+| Database | Staging Supabase project (no local Docker) | **Separate Supabase project** `whereroost-staging`, sample-area data plus a few regions | Supabase project `whereroost-prod`, full England |
 | Stripe | Test mode (Stripe CLI forwards webhooks) | **Test mode** | Live mode |
 | Tiles | `public/tiles/` | R2 bucket `tiles-staging` | R2 bucket `tiles-prod` |
 | Email/push | Logged only | Sent to an allowlist only | Live |

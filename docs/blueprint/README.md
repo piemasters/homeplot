@@ -1,6 +1,6 @@
-# HomePlot Blueprint
+# WhereRoost Blueprint
 
-> **Working name: HomePlot** (final name is open decision D1, §16).
+> **Working name: WhereRoost** (final name is open decision D1, §16).
 
 A mobile-first map for finding where to live in England.
 
