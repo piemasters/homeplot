@@ -9,7 +9,7 @@ The coding agent must not make these decisions itself. If work is blocked on one
 
 | # | Decision | Options | Blocks | Needed by | Status |
 |---|---|---|---|---|---|
-| D1 | **Final product name & domain** | WhereRoost (working name since 2026-11-29; HomePlot was dropped because the name is already in use), or another | Domain, email, branding | Before buying a domain or filing a trademark, ideally before the demo. Service accounts can use the working name (§17) | Open. UK IPO trademark search (classes 9, 36, 42) still to do; other businesses use "Roost" |
+| D1 | **Final product name & domain** | WhereRoost (working name since 2026-11-29), or another | Domain, email, branding | Before buying a domain or filing a trademark, ideally before the demo. Service accounts can use the working name (§17) | Open. UK IPO trademark search (classes 9, 36, 42) still to do; other businesses use "Roost" |
 | D2 | **Business structure** | Sole trader / limited company | Stripe account type, Apple/Google developer enrolment (organisations need a D-U-N-S number), ICO registration, bank account | Before Stage 1 accounts; ideally before investor talks | Open |
 | D3 | **Prototype coverage area** | ~5–8 boroughs/districts around Croydon/Sutton, or another area of your choice. **If experiment E4 shows it won't fit in 400 MB:** a smaller, more densely populated area (e.g. 2–3 inner boroughs) | ETL loading, coverage bbox, demo script | Phase 2 (after E4) | Open |
 | D4 | **Stage 0 hosting** | Netlify free / Cloudflare Workers free (OpenNext) | Deployment setup | Phase 1a (after E7) | Open (Netlify suggested) |
