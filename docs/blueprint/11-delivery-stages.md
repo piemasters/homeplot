@@ -29,7 +29,7 @@ The architecture is the **same in both stages**: same code, schema, map files an
 | App hosting | **Netlify free** (or Cloudflare Workers free via OpenNext). Vercel Hobby is non-commercial only. | Free-plan build minutes and bandwidth (check current limits) | Vercel Pro, or a Netlify paid plan (§11.5) |
 | Map files | **R2 free tier**; the browser reads `.pmtiles` straight from a public bucket (no Worker) | 10 GB storage; 1M write / 10M read operations a month | Protomaps PMTiles Worker in front of R2 |
 | Background map | Protomaps extract **clipped to the prototype coverage area** (`pmtiles extract --bbox`) | Small file | Full UK extract |
-| Coverage | **About 5–8 adjacent boroughs or districts**, grown while within the 400 MB database budget (§11.4) | Database size | All of England |
+| Coverage | **12 south London and Surrey boroughs and districts** (D3), within the 400 MB database budget (§11.4) | Database size | All of England |
 | PDFs | **Browser print-to-PDF** from `/reports/print/...` ("Save as PDF") | Output varies a little by browser | Playwright PDF worker + Storage cache |
 | Payments | **Off.** Pricing page displays tiers; testers get Premium through `entitlement_overrides` | n/a | Stripe live (§9.6) |
 | Sign-up | **Invite-only** (Supabase sign-ups disabled; testers invited from the dashboard) | n/a | Open sign-up |
@@ -69,8 +69,9 @@ Everything that differs between stages is controlled by environment variables (�
   2. OA geometries.
   3. Streets.
 - Crime is stored aggregated only. INSPIRE plots never go in Postgres (§5).
+- **Measured (experiment E4, `PROGRESS.md`):** these 12 (8,915 Output Areas) take 156 MB without flood areas, about 15 MB per 1,000 Output Areas. Recheck once flood areas are loaded.
 - The ETL prints `pg_total_relation_size` per table after loading, and the publish gate **fails if the total is over the budget**.
-- **Suggested coverage:** start with about 5–8 adjacent boroughs or districts around Croydon/Sutton (the sample area), then expand while under budget. A region the size of Greater London is likely to exceed 500 MB once 5 years of sales and indexes are included, so measure before committing.
+- **Coverage (D3):** Croydon, Sutton, Merton, Lambeth, Bromley, Wandsworth, Reigate and Banstead, Kingston upon Thames, Tandridge, Epsom and Ewell, Southwark and Lewisham. Croydon and Sutton are the sample area. All of Greater London is over budget.
 - **Fallback if the budget doesn't fit** (experiment E4, §12.3): use a **smaller, more densely populated area** for the demo instead, e.g. 2–3 inner boroughs (Croydon + Sutton, or a compact inner-London cluster).
   - Dense areas have more sales per OA and more visible variation between neighbouring areas, so they often demo better anyway.
   - Price Paid can also be trimmed to 3 years in Stage 0.

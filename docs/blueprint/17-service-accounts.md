@@ -91,7 +91,7 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
   - the publishable key (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)
   - the secret key (`SUPABASE_SECRET_KEY`). It acts as the `service_role` database role. **Server only, never in the browser.**
   - `DATABASE_URL` (pooler, port 6543)
-  - `DIRECT_DATABASE_URL` (port 5432)
+  - `DIRECT_DATABASE_URL` (the **Session pooler** string, port 5432; §4)
   - the CLI access token
 - **Note:** free projects pause after about 7 days without activity (§11.2).
 
