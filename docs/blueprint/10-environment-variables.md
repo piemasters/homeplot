@@ -17,8 +17,8 @@ ALERTS_ENABLED=false                     # My Home digests and alerts (phase 10)
 
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=   # sb_publishable_…, safe in the browser
+SUPABASE_SECRET_KEY=                    # sb_secret_…, server only
 # App runtime: Supavisor pooler, transaction mode (use prepare: false)
 DATABASE_URL=postgresql://postgres.[PROJECT]:[PASSWORD]@aws-0-eu-west-2.pooler.supabase.com:6543/postgres
 # Migrations and ETL loads only: direct connection

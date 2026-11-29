@@ -35,8 +35,9 @@ All of these are free bulk downloads under the Open Government Licence (OGL) or 
 
 - **Schools.** Ofsted replaced single-word judgements (Sept 2024) with multi-area report cards (from Nov 2025). The v1 school score:
   - is based on distance to state primary and secondary schools,
-  - weights each school by its latest report-card outcome where one exists, and otherwise by its last graded judgement,
+  - weights each school by the first of these that exists (D6): its report card; its last legacy overall grade; its legacy area grades; the grade named in an ungraded inspection outcome. Schools with none count by distance alone,
   - is flagged in the code for review as report-card coverage grows.
+  - As at 31 October 2026, about 17% of open state-funded schools had a report card (experiment E6, `PROGRESS.md`). Many others have only legacy area grades or an ungraded outcome. How each outcome converts to a weight is set in `metrics.yaml` in phase 5.
   - DfE KS2/KS4 performance data is a later addition (§3).
 - **Crime.** police.uk locations are anonymised and snapped to "on or near" points, and some forces have upload gaps. Show crime as rates relative to population, label it "recorded crime", and add a coverage warning wherever a force's data is missing.
 - **Transport.** The v1 score combines walking distance to the nearest rail, tube or tram stop with bus-stop density within 400 m. It stands in for commute time until isochrones arrive (§3).

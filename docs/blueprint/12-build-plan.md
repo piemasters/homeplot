@@ -101,7 +101,7 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
    - **Check:** the map renders on mobile and desktop viewports; tiles load from R2; the coverage mask shows; Lighthouse CI is within the §15 budgets.
 4. **Match engine.**
    - Criteria UI, expression builder, legend, "why this colour?" and URL state.
-   - "Compare within" toggle; "near places I care about" pins, using the approach chosen in E1.
+   - "Compare within" toggle; "near places I care about" pins, using the centroid method in §6.2.
    - Ranked results list using the shared scoring function, keyboard and screen-reader accessible.
    - **Check:**
      - Unit tests for the expression builder and the scoring-agreement tests pass.

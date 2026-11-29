@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>E1: distance filter on area shapes</title>
+<link rel="stylesheet" href="/experiments/e1-distance/node_modules/maplibre-gl/dist/maplibre-gl.css">
+<style>html,body,#map{margin:0;height:100%}#info{position:absolute;top:8px;left:8px;background:#fff;padding:8px;font:14px sans-serif}</style>
+<div id="map"></div>
+<div id="info">Tap to move the pin. <span id="mode"></span> <button id="toggle">switch method</button></div>
+<script src="/experiments/e1-distance/node_modules/pmtiles/dist/pmtiles.js"></script>
+<script type="module">
+import * as maplibregl from '/experiments/e1-distance/node_modules/maplibre-gl/dist/maplibre-gl.mjs';
+import { distanceExpr, centroidExpr } from './expressions.mjs';
+maplibregl.setWorkerUrl('/experiments/e1-distance/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
+maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile);
+
+const map = new maplibregl.Map({
+  container: 'map', center: [-0.0925, 51.3755], zoom: 11.5, fadeDuration: 0,
+  canvasContextAttributes: { preserveDrawingBuffer: true },
+  style: {
+    version: 8,
+    sources: { oa: { type: 'vector', url: `pmtiles://${location.origin}/data/raw/e1-oa/oa.pmtiles` } },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#ffffff' } },
+      { id: 'fill', type: 'fill', source: 'oa', 'source-layer': 'oa', paint: { 'fill-color': '#21918c', 'fill-antialias': false } },
+      { id: 'line', type: 'line', source: 'oa', 'source-layer': 'oa', paint: { 'line-color': '#ffffff', 'line-width': 0.3 } },
+    ],
+  },
+});
+const errors = [];
+map.on('error', (e) => errors.push(String(e.error?.message ?? e.error)));
+let pin = [-0.0925, 51.3755], method = 'distance';
+const expr = () => (method === 'distance' ? distanceExpr : centroidExpr)(pin, 3000);
+const apply = () => { map.setFilter('fill', expr()); document.getElementById('mode').textContent = method; };
+map.on('load', apply);
+map.on('click', (e) => { pin = e.lngLat.toArray(); apply(); });
+document.getElementById('toggle').onclick = (e) => { e.stopPropagation(); method = method === 'distance' ? 'centroid' : 'distance'; apply(); };
+Object.assign(window, { map, errors });
+</script>

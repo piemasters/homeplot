@@ -15,13 +15,51 @@ Phases and their checks are in [§12](docs/blueprint/12-build-plan.md). Open dec
 - [ ] Require CI to pass on `main` (once CI exists, phase 1b)
 
 ### 0b. Experiments
-- [ ] E1: distance filter on area shapes
+- [x] E1: distance filter on area shapes (centroid method chosen, D26)
 - [ ] E2: colouring speed on a phone
 - [ ] E3: `.pmtiles` read from R2
 - [ ] E4: coverage area fits in 400 MB
 - [ ] E5: INSPIRE plot tile size
-- [ ] E6: Ofsted report-card data
+- [x] E6: Ofsted report-card data (fallback order chosen, D6)
 - [ ] E7: Next.js on Netlify free
+
+### Experiment results
+
+#### E1: distance filter on area shapes (2026-11-29)
+**Result: the pass test is met, but the built-in filter has a drawing flaw.** MapLibre GL JS 6.20.0, 7,168 real Output Areas, 3 pins at 1, 3 and 5 km, headless Chromium.
+
+| | A: `distance` expression | B: arithmetic on a centre point |
+|---|---|---|
+| Rule | any part of the area is within range | the area's centre is within range |
+| Matches independent distances | yes (1 boundary case missed) | yes (4 boundary cases differ, within 5 m) |
+| Re-filters when the pin moves | yes | yes |
+| Works in a paint expression | yes | yes |
+| Areas only partly coloured (tile pieces judged separately) | 313 to 545 per zoom tested, about 0.6–2% of area checks | none |
+| Median time to redraw, desktop at 4x CPU slowdown, two runs | 32–56 ms | 32 ms |
+
+- A measures each tile's clipped piece of an area, so an area crossing both a tile edge and the range edge can be half coloured. The ranked list and "why this colour?" would need extra work to agree with the map.
+- B needs only the centre point as two tile attributes. It is a third option, alongside the two in §6.2 (it needs no Web Worker or `feature-state`).
+- This run used the boundary file's centre points; the product would use population-weighted centroids (§6.1).
+- Timings are not from a phone. E2 covers that.
+- **Decision:** B (D26).
+
+#### E6: Ofsted report-card data (2026-11-29)
+**Result: pass.** The management information file (latest inspections as at 31 October 2026) has dated report-card fields. Coverage of 20,087 open state-funded primary, secondary, middle and all-through schools in England, joined to Get Information About Schools on URN:
+
+| Best available outcome | Schools | Share |
+|---|---|---|
+| Report card | 3,388 | 16.9% |
+| Legacy overall grade | 7,379 | 36.7% |
+| Legacy area grades only (no overall grade) | 3,040 | 15.1% |
+| Ungraded outcome naming Good or Outstanding | 4,596 | 22.9% |
+| Ungraded outcome naming neither | 1,546 | 7.7% |
+| No outcome, or not in the Ofsted file | 138 | 0.7% |
+
+- About 92% have a usable grade of some kind. Croydon and Sutton: 20 of 166 schools (12%) have a report card.
+- Report cards grade six core areas on five levels, plus safeguarding, early years and post-16. All 3,637 report cards in the file have all six core areas. Inspections run from November 2025 to October 2026.
+- A score based on report cards alone would cover too few schools, so legacy grades are needed as a fallback.
+- For the ETL: dates are `dd/mm/yyyy`; blanks appear as `NULL` and `9`; the school register is `cp1252`, not UTF-8; 1,110 legacy results in the file belong to a predecessor school.
+- **Decision:** report card where there is one, then legacy overall grade, legacy area grades, the grade named in an ungraded outcome, and distance only (D6).
 
 ### 0c. Design
 - [ ] Mobile wireframes and brand basics recorded in §18
@@ -35,6 +73,9 @@ Phases and their checks are in [§12](docs/blueprint/12-build-plan.md). Open dec
 | 2026-11-28 | D17: repo goes private after the demo or after significant progress |
 | 2026-11-28 | The product name is set in one place, as it is likely to change (D1) |
 | 2026-11-29 | Working name is WhereRoost; final name and domain still open (D1) |
+| 2026-11-29 | D6: school scores use the report card, then older grades, then distance only |
+| 2026-11-29 | D26: "near places" measures to the area's centre, calculated in the map expression |
+| 2026-11-29 | Supabase key variables use Supabase's names: publishable key and secret key |
 
 ## Risks
 

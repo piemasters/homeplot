@@ -88,8 +88,8 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
   - Create a **personal access token** for the CLI and CI.
 - **Produces:**
   - `NEXT_PUBLIC_SUPABASE_URL`
-  - the public key (`NEXT_PUBLIC_SUPABASE_ANON_KEY`; newer projects call it the *publishable* key)
-  - the server key (`SUPABASE_SERVICE_ROLE_KEY`; the *secret* key on newer projects). **Server only, never in the browser.**
+  - the publishable key (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)
+  - the secret key (`SUPABASE_SECRET_KEY`). It acts as the `service_role` database role. **Server only, never in the browser.**
   - `DATABASE_URL` (pooler, port 6543)
   - `DIRECT_DATABASE_URL` (port 5432)
   - the CLI access token
