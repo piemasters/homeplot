@@ -36,7 +36,7 @@ WhereRoost (working name) is a mobile-first map for finding where to live in Eng
   - raw or staged data
 
   If a secret is ever committed, stop, tell the user, and treat the key as compromised: rotate it, don't just delete the commit.
-- **Secrets:** never expose the Supabase service-role key or Stripe secret key to the client.
+- **Secrets:** never expose the Supabase secret key or Stripe secret key to the client.
 - **Downloaded data:** raw downloads go in a git-ignored `data/raw/` and staged GeoParquet in a git-ignored `data/stage/`. Never commit either.
 
 ## Data & scoring

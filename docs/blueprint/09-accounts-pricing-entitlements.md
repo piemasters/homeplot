@@ -276,7 +276,7 @@ They're still rate-limited. Their running cost is negligible.
 - **Security:**
   - Row-level security on every user table: users read only their own rows.
   - Only the server and the Stripe webhook write to `subscriptions`, `usage_counters` and `entitlement_overrides`, using the service role.
-  - The service-role key is never sent to the client.
+  - The Supabase secret key is never sent to the client.
 - **Account management:** an in-app account page with:
   - plan and usage
   - Stripe Customer Portal link

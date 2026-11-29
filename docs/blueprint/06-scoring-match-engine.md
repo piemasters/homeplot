@@ -13,7 +13,7 @@ Distances are measured from the OA's **population-weighted centroid**.
 
 | Score       | Method                                                                                                                |
 | ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| Schools     | Sum of state schools within 2 km (primary) / 3 km (secondary), each weighted by inspection outcome and distance decay |
+| Schools     | Sum of state schools within 2 km (primary) / 3 km (secondary), each weighted by inspection outcome (fallback order in §2) and distance decay |
 | Safety      | Inverse of recorded crimes per 1,000 residents over 24 months, smoothed over neighbouring OAs                         |
 | Transport   | Distance to nearest rail/tube/tram stop combined with bus-stop count within 400 m                                     |
 | Amenities   | Count of everyday POIs within 800 m, by category with diminishing returns                                             |
@@ -50,6 +50,7 @@ Distances are measured from the OA's **population-weighted centroid**.
   - the national **and** regional sub-score percentiles
   - `flood_zone`, `surface_water_risk` and `nearest_station_m`
   - median prices by type, with their sample size (`n`)
+  - the population-weighted centroid (latitude and longitude), for the "near places" filter
 - At low zoom, LSOA/MSOA layers carry population-weighted averages; OA polygons appear from about zoom 12.
 - **Criteria model** (TypeScript, also serialised into the URL):
   ```ts
@@ -88,9 +89,9 @@ Distances are measured from the OA's **population-weighted centroid**.
 - **"Near places I care about":**
   - Users drop up to 3 pins (work, family, a school) by search or tap, each with a maximum straight-line distance.
   - It's a cheap stand-in for commute time until isochrones arrive (§3), and runs entirely in the browser (`cost: none`).
-  - **Implementation:**
-    - Preferred: MapLibre's `distance` expression, which measures from each feature to the pin, so the filter lives in the style like the others. Confirm the installed MapLibre version supports `distance` on polygon layers.
-    - Fallback: compute distances from each OA's population-weighted centroid (a tile attribute) in a Web Worker, then apply the result with `feature-state`.
+  - **Rule:** an area passes a pin if its population-weighted centroid is within the distance.
+  - **Implementation:** plain arithmetic in the MapLibre style expression, on the centroid latitude and longitude carried as tile attributes, using the same function in `packages/shared` as the ranked list and "why this colour?".
+  - MapLibre's `distance` expression isn't used: it judges each tile's piece of an area separately, so some areas are only partly coloured (experiment E1, `PROGRESS.md`; D26).
   - Pins appear on the map with labelled distance rings. "Why this colour?" shows the distance to each pin.
 - **Display:**
   - A colour-blind-safe sequential palette (e.g. viridis) in 5 bands, with a legend.
