@@ -1,0 +1,6 @@
+# E7 test site only. The product gets its own config in apps/web (phase 1a).
+[build]
+  command = "npm run build"
+  publish = ".next"
+[build.environment]
+  NODE_VERSION = "24"

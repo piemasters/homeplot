@@ -1,0 +1,3 @@
+public/maplibre/
+next-env.d.ts
+*.tsbuildinfo
