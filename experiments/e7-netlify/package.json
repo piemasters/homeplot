@@ -1,0 +1,26 @@
+{
+  "name": "e7-netlify",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node copy-worker.mjs",
+    "dev": "next dev",
+    "prebuild": "node copy-worker.mjs",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.20.0",
+    "next": "^16.4.6",
+    "pmtiles": "^4.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@netlify/plugin-nextjs": "5.16.9",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}
