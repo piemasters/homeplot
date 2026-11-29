@@ -22,7 +22,7 @@ WhereRoost (working name) is a mobile-first map for finding where to live in Eng
 
 ## Environments & data safety
 
-- **No local Docker database.** Use `DATABASE_URL` (pooler, `prepare: false`) for the app and `DIRECT_DATABASE_URL` for migrations and ETL loads.
+- **No local Docker database.** Use `DATABASE_URL` (pooler, `prepare: false`) for the app and `DIRECT_DATABASE_URL` (session pooler) for migrations and ETL loads.
   - In **Stage 0** there is one Supabase project, used by real testers. Ask before any destructive data change.
   - In **Stage 1**, connect only to **staging**.
 - **Never touch Stage 1 production.** Don't connect to it, apply migrations to it, or use live Stripe keys. Production changes go only through the release workflow.

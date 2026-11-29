@@ -17,8 +17,8 @@ Phases and their checks are in [§12](docs/blueprint/12-build-plan.md). Open dec
 ### 0b. Experiments
 - [x] E1: distance filter on area shapes (centroid method chosen, D26)
 - [ ] E2: colouring speed on a phone
-- [ ] E3: `.pmtiles` read from R2
-- [ ] E4: coverage area fits in 400 MB
+- [ ] E3: `.pmtiles` read from R2 (passes from localhost; deployed site waits for E7)
+- [x] E4: coverage area fits in 400 MB (12 boroughs measured at 156 MB, D3)
 - [ ] E5: INSPIRE plot tile size
 - [x] E6: Ofsted report-card data (fallback order chosen, D6)
 - [ ] E7: Next.js on Netlify free
@@ -42,6 +42,40 @@ Phases and their checks are in [§12](docs/blueprint/12-build-plan.md). Open dec
 - This run used the boundary file's centre points; the product would use population-weighted centroids (§6.1).
 - Timings are not from a phone. E2 covers that.
 - **Decision:** B (D26).
+
+#### E3: map files read from R2 (2026-11-29, local part only)
+**Result so far: pass from localhost.** A 3.3 MB `.pmtiles` file in the public bucket, read through its `r2.dev` address.
+
+- Range requests return `206` with `Content-Range`. MapLibre in headless Chromium on `http://localhost:3000` loaded and drew it (17 requests, all `206`, first tiles in under 1 s).
+- CORS works as set up: `localhost:3000` is allowed and the preflight permits `range` and `if-match`. Origins not on the list, including `127.0.0.1:3000`, are blocked.
+- No `Cache-Control` header is returned, so the ETL upload should set one on versioned map files.
+- Cloudflare rate-limits `r2.dev` addresses and doesn't intend them for production. That suits Stage 0; Stage 1 uses the Worker.
+- **Still to do:** the same test from the Netlify site, after E7. Its address must be in the bucket's CORS list.
+
+#### E4: database size (2026-11-29)
+**Result: pass, with plenty of room.** Real data for 12 boroughs loaded into the Supabase Free project in a temporary schema shaped like §5, with indexes, then removed.
+
+| Boroughs loaded (cumulative) | Output Areas | Database size |
+|---|---|---|
+| Empty project with PostGIS and empty tables | 0 | 20 MB |
+| Croydon | 1,175 | 38 MB |
+| + Sutton, Merton, Lambeth | 3,466 | 73 MB |
+| + Bromley, Wandsworth, Reigate and Banstead, Kingston upon Thames | 6,514 | 119 MB |
+| + Tandridge, Epsom and Ewell, Southwark, Lewisham | 8,915 | **156 MB** |
+
+| Table | Rows | Size with indexes |
+|---|---|---|
+| `crime_oa_month` (24 months) | 350,687 | 51 MB (half is the primary key) |
+| `property_sales` (category A, Nov 2021 to Oct 2026) | 165,011 | 48 MB |
+| `oa_metrics` | 8,915 | 15 MB |
+| `streets` | 21,601 | 13 MB |
+| `street_output_areas` | 49,522 | 5 MB |
+| `output_areas` | 8,915 | 5 MB |
+
+- About 15 MB per 1,000 Output Areas. All of Greater London (26,358 areas) would be about 420 MB, over budget.
+- **Not measured:** flood areas (possibly large), schools, transport stops, places, the house price index and account tables. Refreshing data also needs temporary room, and each extra data version kept adds another `oa_metrics` copy.
+- Approximations: scores are placeholder values; streets are grouped by name and MSOA, as OS Open Roads gives no town.
+- **Decision:** cover all 12 (D3). Recheck the size once flood areas are loaded.
 
 #### E6: Ofsted report-card data (2026-11-29)
 **Result: pass.** The management information file (latest inspections as at 31 October 2026) has dated report-card fields. Coverage of 20,087 open state-funded primary, secondary, middle and all-through schools in England, joined to Get Information About Schools on URN:
@@ -74,6 +108,7 @@ Phases and their checks are in [§12](docs/blueprint/12-build-plan.md). Open dec
 | 2026-11-28 | The product name is set in one place, as it is likely to change (D1) |
 | 2026-11-29 | Working name is WhereRoost; final name and domain still open (D1) |
 | 2026-11-29 | D6: school scores use the report card, then older grades, then distance only |
+| 2026-11-29 | D3: the demo covers 12 south London and Surrey boroughs and districts |
 | 2026-11-29 | D26: "near places" measures to the area's centre, calculated in the map expression |
 | 2026-11-29 | Supabase key variables use Supabase's names: publishable key and secret key |
 

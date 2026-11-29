@@ -1,0 +1,8 @@
+{
+  "licence": "Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)",
+  "price_paid": { "publisher": "HM Land Registry", "url_template": "http://prod.publicdata.landregistry.gov.uk.s3-website-eu-west-1.amazonaws.com/pp-{year}.csv", "years": [2021, 2022, 2023, 2024, 2025, 2026] },
+  "onspd": { "publisher": "Office for National Statistics", "version": "August 2026", "url": "https://www.arcgis.com/sharing/rest/content/items/9e5a92a3cfb14dc7ad43d6ea7a7b8c7f/data" },
+  "oa_boundaries": { "publisher": "Office for National Statistics", "url": "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/OA_2021_EW_BGC_V2_RUC/FeatureServer/0/query", "bbox": [-0.55, 51.12, 0.25, 51.53] },
+  "open_roads": { "publisher": "Ordnance Survey", "url": "https://api.os.uk/downloads/v1/products/OpenRoads/downloads?area=GB&format=ESRI%C2%AE+Shapefile&redirect", "grid_square": "TQ" },
+  "police": { "publisher": "data.police.uk", "url": "https://data.police.uk/data/archive/latest.zip", "forces": ["metropolitan", "surrey"], "months": 24 }
+}
