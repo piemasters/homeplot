@@ -36,7 +36,7 @@
 **Backend:**
 
 - Supabase: Postgres + PostGIS, Auth, Storage. Plan for the **Pro tier**; national data exceeds the free tier's limits.
-- **Connections:** the app connects through the **Supavisor pooler in transaction mode** (port 6543), with `postgres.js` set to `prepare: false` (required in transaction mode). Use the direct connection (port 5432) only for migrations and ETL loads. Without the pooler, serverless functions run out of database connections under load.
+- **Connections:** the app connects through the **Supavisor pooler in transaction mode** (port 6543), with `postgres.js` set to `prepare: false` (required in transaction mode). Use the pooler in **session mode** (same host, port 5432) only for migrations and ETL loads. Supabase's direct `db.<ref>.supabase.co` connection is IPv6-only unless the paid IPv4 add-on is bought, so it fails on many home networks and CI runners. Without the pooler, serverless functions run out of database connections under load.
 - Drizzle ORM, with raw SQL helpers for PostGIS queries.
 - **Rate limiting:** Upstash Redis (`@upstash/ratelimit`) in Next.js middleware on every `/api/*` route. It limits by IP for anonymous users and by user ID once signed in, with stricter limits on report and polygon-search routes so the data can't be scraped.
 

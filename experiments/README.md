@@ -31,3 +31,24 @@ Needs in `data/raw/e6-ofsted/`:
 ```sh
 python3 -I experiments/e6-ofsted/coverage.py data/raw/e6-ofsted
 ```
+
+## E3: map files read from R2
+
+Needs `.env.local` (R2 values), E1's `oa.pmtiles` and E1's installed packages. The bucket's CORS list must allow `http://localhost:3000`, and port 3000 must be free.
+
+```sh
+python3 -I experiments/e3-r2/upload.py data/raw/e1-oa/oa.pmtiles experiments/e3/oa.pmtiles
+R2_TEST_URL=<tiles base URL>/experiments/e3/oa.pmtiles node experiments/e3-r2/run.mjs
+```
+
+## E4: database size
+
+Downloads about 2.5 GB into `data/raw/e4/` (inputs and licence in [sources.json](e4-db-size/sources.json)). `load.py` works in a temporary `e4` schema through `DIRECT_DATABASE_URL`, stops before passing 400 MB, and `drop` removes it all. Don't run it once the project holds real data without checking the free space first.
+
+```sh
+python3 -I experiments/e4-db-size/fetch.py price_paid onspd boundaries open_roads police
+unzip -o -j data/raw/e4/onspd/onspd.zip Data/ONSPD_AUG_2026_UK.csv -d data/raw/e4/onspd
+duckdb data/raw/e4/e4.duckdb < experiments/e4-db-size/prepare.sql
+python3 -I experiments/e4-db-size/load.py load
+python3 -I experiments/e4-db-size/load.py drop
+```

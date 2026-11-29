@@ -21,8 +21,8 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=   # sb_publishable_…, safe in the browse
 SUPABASE_SECRET_KEY=                    # sb_secret_…, server only
 # App runtime: Supavisor pooler, transaction mode (use prepare: false)
 DATABASE_URL=postgresql://postgres.[PROJECT]:[PASSWORD]@aws-0-eu-west-2.pooler.supabase.com:6543/postgres
-# Migrations and ETL loads only: direct connection
-DIRECT_DATABASE_URL=postgresql://postgres:[PASSWORD]@db.[PROJECT].supabase.co:5432/postgres
+# Migrations and ETL loads only: pooler, session mode (not the IPv6-only db.[PROJECT] host, §4)
+DIRECT_DATABASE_URL=postgresql://postgres.[PROJECT]:[PASSWORD]@aws-0-eu-west-2.pooler.supabase.com:5432/postgres
 
 # Tiles (Cloudflare R2 + PMTiles Worker). The app reads tiles.json for current tileset versions.
 NEXT_PUBLIC_TILES_BASE_URL=http://localhost:3000/tiles
