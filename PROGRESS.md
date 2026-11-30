@@ -132,7 +132,8 @@ Phases and their checks are in [§12](docs/blueprint/12-build-plan.md). Open dec
 - **Decision:** report card where there is one, then legacy overall grade, legacy area grades, the grade named in an ungraded outcome, and distance only (D6).
 
 ### 0c. Design
-- [ ] Mobile wireframes and brand basics recorded in §18
+- [x] Mobile and desktop designs and brand basics agreed ([design decisions](docs/design/design-decisions.md))
+- [ ] Home trackers and moving plan screens (before phase 10)
 
 #### E7: Next.js on Netlify free (2026-11-29)
 **Result: pass.** Next.js 16.4.6 (App Router, Turbopack), Node 24, `@netlify/plugin-nextjs` 5.16.9.
@@ -169,12 +170,20 @@ Limits:
 | 2026-11-29 | D6: school scores use the report card, then older grades, then distance only |
 | 2026-11-29 | D3: the demo covers 12 south London and Surrey boroughs and districts |
 | 2026-11-29 | D4: the prototype is hosted on Netlify free for now; its server region is revisited before real users |
+| 2026-11-30 | Design direction: soft rounded style, plum accent, green match colours (darker is closer) with a high-contrast option |
+| 2026-11-30 | Bottom navigation on mobile, side panels on desktop, tabbed reports and My Home |
+| 2026-11-30 | Map layers: one shading plus up to three on top |
+| 2026-11-30 | D9 (part): key figures free; price layers in Starter; planning applications Premium; one-off passes |
+| 2026-11-30 | Register interest replaces the willingness-to-pay prompt; nothing personal collected |
+| 2026-11-30 | Added starting profiles and a free shortlist; noise and travel times brought forward |
+| 2026-11-30 | D16: the demo date is a target, not fixed |
 | 2026-11-29 | D27: map colours are worked out in JavaScript by the shared scoring function and set as `feature-state` |
 | 2026-11-29 | D26: "near places" measures to the area's centre, calculated in the map expression |
 | 2026-11-29 | Supabase key variables use Supabase's names: publishable key and secret key |
 
 ## Risks
 
-- **Demo date.** 15 hours a week to 1 February 2027 is about 140 hours, or 3.5–4.5 focused weeks. §12.2 estimates Stage 0 at 10.5–13.5 focused weeks. Scope or date needs to change (see D16).
+- **Demo date and scope.** 15 hours a week to 1 February 2027 is about 140 hours, or 3.5–4.5 focused weeks. §12.2 estimates Stage 0 at 10.5–13.5 focused weeks, and the design has since grown (layers, tabbed reports, profiles, shortlist, previews). The date is a target (D16); re-estimate after the first working version.
 - **Server distance.** Netlify free runs server code in the US while the database is in London (E7). Keep database calls per page few, and revisit before real users (D4, D5).
 - **Map speed.** Recolouring the whole coverage and testing on a mid-range Android are still unproven (E2). Check both in phase 3 with the LSOA layer, and before the demo.
+- **Estimates predate the design.** §12.2 doesn't yet include the added design features.

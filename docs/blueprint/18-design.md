@@ -2,6 +2,8 @@
 
 The investor demo (§11.7) is judged as much on look and feel as on data, so design is its own step: **phase 0c**, finished before phase 3 (§12.3). Keep it lightweight. The aim is a clear, consistent direction, not pixel-perfect mockups of every screen.
 
+**Done (2026-11-30).** The agreed direction, with images of the key screens, is in [design-decisions.md](../design/design-decisions.md). The list below is what was covered; trackers and the moving plan (item 10) are still to be drawn before phase 10.
+
 ## 18.1 Deliverables (before phase 3)
 
 **Mobile wireframes first**, then the desktop adaptations, for:
@@ -13,7 +15,7 @@ The investor demo (§11.7) is judged as much on look and feel as on data, so des
    - "near places I care about" pins
    - "compare within England / my region" toggle
 3. **Map with matches:** 5-band legend; greyed-out areas that fail a filter; pins with distance rings.
-4. **Bottom sheet** in its three heights (peek / half / full), with tabs for **Area** and **Ranked list**.
+4. **Bottom sheet** in its three heights (peek / half / full) over the map. The ranked list is the **Matches** tab, with the shortlist.
 5. **Ranked list row** and the **area panel**, including "why this colour?" and the "based on N sales" labels.
 6. **Plot card**, shown when a boundary is tapped at zoom 16+.
 7. **Street report**, on screen and as the **A4 print layout**.
@@ -37,22 +39,33 @@ The investor demo (§11.7) is judged as much on look and feel as on data, so des
   - Use consistent terms from a short glossary: "match %", "area", "plot", "indicative boundary", "based on N sales", "my home", "index-based estimate".
 
 ## 18.2 Colour rules: brand vs data
-- **The data palette is reserved.** Match bands use a colour-blind-safe sequential palette (viridis, 5 bands: dark purple → blue → teal → green → yellow). Areas that fail a filter use a light neutral grey with a subtle hatch.
-- **Brand and UI colours must not clash with the data.**
-  - Pick a primary colour outside the viridis hues, e.g. a warm coral/orange or a deep ink navy, so buttons, pins and highlights never look like match bands.
-  - Pins and the selected-area outline use the brand primary.
-  - Flood warnings use the danger/warning tokens, never a viridis colour.
-- **Trend charts** (My Home) use neutral and UI theme tokens, never viridis, so a price or crime trend can't be mistaken for a match band. Rises and falls aren't coloured as good or bad, apart from flood warnings, which use the danger/warning tokens.
-- **Background map:** a light, low-saturation style so the data layers carry the colour. Dark mode is optional later (§4 background-map flavours).
+- **The match palette is reserved.** Five bands, light to dark, so darker always means a closer match:
+
+  | Band | 0–34 | 35–49 | 50–64 | 65–79 | 80+ |
+  |---|---|---|---|---|---|
+  | Default | `#f2edd5` | `#cbdc9c` | `#85bd84` | `#35805f` | `#124a38` |
+  | High contrast | `#fde725` | `#5ec962` | `#1c807b` | `#3b528b` | `#440154` |
+
+  Areas that fail a filter are light grey (`#d4d4d4`) with a hatch.
+- **High contrast** is a user setting (More). The default palette is easier to read at a glance but less distinct for some colour-blind users; test both with a colour-vision simulator on the real map.
+- **Other shadings** (house prices, recorded crime) use one slate-blue ramp (`#e8ecf4`, `#c0cbe0`, `#8fa1c6`, `#5c72a5`, `#33487c`), so they're never mistaken for the match.
+- **Brand primary is plum `#74355F`**, distinct from every band and the grey. Pins, buttons and the selected outline use it.
+- Flood warnings use the danger/warning tokens, never a match or shading colour.
+- **Charts** use the brand colour for "here" and grey for the comparison, never the match palette. Rises and falls aren't coloured as good or bad, apart from flood warnings.
+- **Background map:** a light, low-saturation style with readable roads, stations and place names. Dark mode is optional later (§4 background-map flavours).
 - **Colour is never the only signal.** The legend has labelled bands, and the panel states the match % in text. Filtered-out areas have a hatch as well as grey. Contrast meets WCAG 2.2 AA (§6.2).
-- The data palette and band breaks live in `packages/shared` (generated from `metrics.yaml` legend settings), not in the theme, so the map, legend, list and reports all match.
+- The match palettes and band breaks live in `packages/shared` (generated from `metrics.yaml` legend settings), not in the theme, so the map, legend, list and reports all match.
 
 ## 18.3 Layout & interaction rules
 These add to §8.
 
 - Thumb-reachable primary actions (bottom of the screen on mobile). Tap targets ≥ 44 px.
 - The map is always visible behind the bottom sheet at peek and half height; the criteria sheet covers it fully.
-- Criteria changes apply live, with no "Apply" button. Recolouring is instant (§15).
+- **Navigation:** a bottom bar on mobile (Map, Matches, My Home, More) and a top bar on desktop (Map, My Home, How it works, Pricing, sign-in).
+- **Mobile map:** search at the top, active filters as removable chips, the legend and a small bottom sheet, leaving most of the map visible.
+- **Desktop:** a left panel switching between Matches, Criteria and Layers, and a right panel for the selected area. Filters are shown in the panel, not over the map.
+- **Tabbed content** (reports, My Home) follows §6.7.
+- Criteria changes apply live, with no "Apply" button. The button at the foot of the criteria sheet only closes it and shows how many areas match. Recolouring is instant (§15).
 - Motion is short and functional; respect `prefers-reduced-motion`.
 - Reports are designed print-first (A4 margins, page breaks between sections), then adapted for screen.
 
@@ -67,5 +80,5 @@ These add to §8.
 
 ## 18.5 Check (end of phase 0c)
 - Walk through the demo script (§11.7) on the phone-sized wireframes. Every step has a screen and the flow makes sense.
-- The brand primary is visibly distinct from all 5 viridis bands and the filtered-out grey.
+- The brand primary is visibly distinct from all 5 match bands and the filtered-out grey.
 - Record the agreed direction in `docs/design/design-decisions.md`.

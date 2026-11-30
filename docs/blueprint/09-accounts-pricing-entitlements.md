@@ -17,6 +17,21 @@ The product has two parts (§1), each sold as its own **plan**. Both plans have 
 | **My Home** | £0 | £2.99/mo or £24/yr | £5.99/mo or £49/yr |
 | **Bundle: Find + My Home** (about 20% off buying both) | £0 | £6.49/mo or £49/yr | £12.99/mo or £99/yr |
 
+**One-off passes** (placeholders, D8). House hunting is temporary, so Find and the bundle can also be bought as a pass that is paid once and doesn't renew. My Home is monthly or yearly only.
+
+| Pass | 1 month | 3 months | 6 months |
+|---|---|---|---|
+| Find Starter | £6.99 | £13.99 | £24.99 |
+| Find Premium | £13.99 | £27.99 | £49.99 |
+| Bundle Starter | £8.99 | £17.99 | £32.99 |
+| Bundle Premium | £17.99 | £35.99 | £64.99 |
+
+A pass gives the same entitlements as the matching subscription until it ends.
+
+**Interest while payments are off:** every paid plan and locked feature offers **Register interest** (§14.3) instead of a purchase.
+
+**Previews:** every feature on the pricing page has a plain one-line description and a detailed preview with example data. Previews show only what exists or is on the roadmap.
+
 **How the plans combine:**
 - **Free is shared.** Everyone, signed in or not, gets the Free features of both parts.
 - **A user has one paid plan at a time:** Find, My Home or the bundle, at Starter or Premium. That's six paid plans in total.
@@ -35,15 +50,19 @@ The product has two parts (§1), each sold as its own **plan**. Both plans have 
 
 | Feature | Free | Starter | Premium | Cost class |
 |---|---|---|---|---|
-| Map, all data layers, search | ✓ | ✓ | ✓ | none |
+| Map, search and core layers (recorded-crime shading, schools, transport, flooding, green space, conservation areas, amenities) | ✓ | ✓ | ✓ | none |
+| Starting profiles (§6.2) | ✓ | ✓ | ✓ | none (browser) |
+| Shortlist of areas and plots, with notes, in this browser | ✓ | ✓ | ✓ | none (browser) |
+| House-price shading and sold prices on the map (protection: D28) | | ✓ | ✓ | low |
+| Planning applications layer _(planned, §3)_ | | | ✓ | varies |
 | Match engine (criteria → colour map), share via URL | ✓ | ✓ | ✓ | none |
 | Ranked results list (top 20 matching areas) | ✓ | ✓ | ✓ | none |
 | "Near places I care about" pins (up to 3) | ✓ | ✓ | ✓ | none |
 | Compare within England / my region | ✓ | ✓ | ✓ | none |
 | Property boundaries (z16+) and plot area | ✓ | ✓ | ✓ | none |
 | Area panel with "why this colour?" | ✓ | ✓ | ✓ | none (CDN-cached) |
-| Area & street summary pages (on screen) | ✓ | ✓ | ✓ | none (CDN-cached) |
-| Full street & property report (on screen) | | ✓ | ✓ | low |
+| Area & street summaries: report overview and the key figures in each tab (§6.7) | ✓ | ✓ | ✓ | none (CDN-cached) |
+| Full street & property report: detailed charts and full data (§6.7) | | ✓ | ✓ | low |
 | PDF report downloads | | 5 / month | 30 / month | metered |
 | Saved searches | | 5 | 25 | low |
 | Saved-search alerts (email; push in apps) | | | ✓ | metered |
@@ -285,6 +304,7 @@ They're still rate-limited. Their running cost is negligible.
 - **Capacitor:** OAuth opens the system browser and returns via a deep link (Capacitor `App` + `Browser` plugins). Email-code sign-in works inside the WebView.
 
 ## 9.6 Payments (Stripe)
+- **One-off passes** (§9.1) are one-time Stripe Prices on the same products, with an end date and no renewal. Design the subscription record for them in phase 7.
 - **Stripe owns prices.**
   - Each paid plan (`find_starter`, `find_premium`, `home_starter`, `home_premium`, `bundle_starter`, `bundle_premium`) is a Stripe Product with monthly and yearly Prices, identified by **lookup keys** (`find_starter_monthly`, ...), never hard-coded price IDs.
   - The bundle discount is simply the bundle's own price in Stripe. There are no coupons to manage.

@@ -4,6 +4,7 @@
 
 **UI rules:**
 
+- A **bottom navigation bar**: Map, Matches, My Home, More. A top bar on desktop (§18.3).
 - A **bottom sheet** (peek / half / full) for area details; a side panel on desktop.
 - The criteria editor is a full-screen sheet on mobile.
 - Tap targets are at least 44 px.

@@ -13,7 +13,7 @@ Decide up front what to show investors and what drives product decisions, and de
 | **My Home pull** | % of testers who save a home and come back to its dashboard in a later week (`home_saved`, then `home_dashboard_viewed` in a later week) | Evidence for retention after the move, the reason for the second plan |
 | **Loop back** | % of testers who saved a home and then used "areas like mine" | The two parts feed each other |
 | **Hand-over** _(Stage 1)_ | % of completed moving plans that become a saved home | Find users turning into My Home users |
-| **Willingness to pay** | Answers to the willingness-to-pay prompt (§14.3), plus interview answers | It validates the tiers and prices |
+| **Interest in paid features** | Counts from register interest (§14.3), plus interview answers | It shows which features and plans pull; prices are tested in interviews |
 | **Qualitative** | Quotes from tester interviews | Story for the deck |
 
 With 5 testers, these numbers are directional. Present them next to the qualitative evidence, never as statistically meaningful.
@@ -40,7 +40,12 @@ With 5 testers, these numbers are directional. Present them next to the qualitat
 | `methodology_viewed` | `section` |
 | `pricing_viewed` | `source` |
 | `upgrade_prompt_shown` | `feature_id`, `reason` (not_signed_in, plan, quota) |
-| `wtp_answered` | `price_shown`, `answer` (yes, maybe, no), `tier` |
+| `interest_registered` | `items` (feature IDs ticked), `source` (pricing, locked_report, locked_layer, my_home, compare) |
+| `preview_opened` | `feature_id`, `source` |
+| `profile_chosen` | `profile_id` (or `own`) |
+| `shortlist_changed` | `action` (added, removed), `oa_code`, `count` (never notes) |
+| `layer_toggled` | `layer_id`, `on` (true, false), `active_count` |
+| `report_tab_opened` | `kind`, `tab`, `entry` (tab_bar, at_a_glance, key_figure) |
 | `data_issue_reported` | `metric_id` |
 | `home_saved` | `storage` (browser, account), `entry` (plot, report, search) |
 | `home_dashboard_viewed` | `card_count`, `storage` (browser, account) |
@@ -70,12 +75,12 @@ With 5 testers, these numbers are directional. Present them next to the qualitat
 - a funnel: `search_performed` → `criteria_changed` → `area_opened` → `report_viewed`
 - feature usage
 
-## 14.3 Willingness-to-pay prompt (Stage 0)
-- **When:** shown once per tester, after their second `report_viewed`.
-- **Question:** "Would you pay **£4.99/month** for full reports, PDFs and saved searches?" Answers: Yes / Maybe / No, plus optional free text, which is stored in Supabase rather than sent to PostHog.
-- **My Home variant:** shown once per tester after their second `home_dashboard_viewed`: "Would you pay **£2.99/month** for alerts and a value tracker for your home?" The same answers and storage are used, and `wtp_answered.tier` records the plan (e.g. `home_starter`).
-- **Testing prices:** the price shown comes from the relevant Starter price in `plans.yaml` (placeholder). To test other prices, show different testers different prices through a PostHog feature flag.
-- **Scope:** Stage 0 only. It's switched off with `NEXT_PUBLIC_APP_STAGE=launch`.
+## 14.3 Register interest (Stage 0)
+- **Where:** on the pricing page and on any locked feature.
+- **What:** the user ticks the features they'd use and confirms. It sends `interest_registered`; the count is the result.
+- **No name, email or price question.** Nothing personal is collected. Prices are tested through interviews and other research.
+- Counts come only from users who've accepted analytics, so treat them as directional.
+- **Later:** a customer idea board with voting (§3.2).
 
 ## 14.4 Tester feedback loop
 - **Invite email:** what to try, the privacy note, and how to give feedback.

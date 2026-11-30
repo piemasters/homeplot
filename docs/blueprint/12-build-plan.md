@@ -24,7 +24,7 @@ Each phase ends with its checks passing and `PROGRESS.md` updated.
 - After each step, update `PROGRESS.md` with what's done, any experiment results (§12.3) and any newly found decisions, which go into §16.
 
 ## 12.2 Milestones & rough timeline
-Estimates are in **focused weeks** (about 30–40 productive hours using Claude Code). Scale them to the time you actually have; part-time roughly doubles them. Re-estimate at the end of each milestone. The target investor demo date is open decision D16.
+Estimates are in **focused weeks** (about 30–40 productive hours using Claude Code). Scale them to the time you actually have; part-time roughly doubles them. Re-estimate at the end of each milestone. The target investor demo date is in D16; it is a target, not fixed.
 
 | Milestone | Phases | Estimate | Done when |
 |---|---|---|---|
@@ -103,6 +103,7 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
    - Criteria UI, scoring and map colouring, legend, "why this colour?" and URL state.
    - "Compare within" toggle; "near places I care about" pins, using the centroid method in §6.2.
    - Ranked results list using the shared scoring function, keyboard and screen-reader accessible.
+   - Starting profiles, the browser shortlist and the layer picker with its limit (§6.2, §6.6).
    - **Check:**
      - Unit tests for the scoring function and the scoring-agreement tests pass.
      - Changing criteria recolours the map and re-ranks the list without network requests.
@@ -115,13 +116,13 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
 6. **Reports and the My Home preview.**
 
    **6a. Reports.**
-   - Street and property report pages and `/reports/print/...` A4 print layouts. Every sampled figure shows its basis ("based on N sales").
+   - Street and property report pages with tabs, "At a glance" and full-data views (§6.7), and `/reports/print/...` A4 print layouts. Every sampled figure shows its basis ("based on N sales").
    - With `PDF_MODE=browser`, a "Download PDF" button that opens the print layout and calls `window.print()`.
    - _(Stage 1)_ The PDF worker with versioned Storage caching (`PDF_MODE=worker`).
    - `/methodology` and attribution pages generated from `metrics.yaml` and `sources.yaml`; the "report a data issue" form, API and notification. _(Stage 1)_ Turnstile.
    - Pricing page generated from the registry. With `PAYMENTS_ENABLED=false` it shows "coming soon".
    - Testers get Premium through `entitlement_overrides`.
-   - Analytics events (§14) and the willingness-to-pay prompt are in place; performance budgets (§15) are met.
+   - Analytics events (§14) and register interest are in place; performance budgets (§15) are met.
    - **Check:**
      - Browser "Save as PDF" output looks right in Chrome and Safari for a sample street and a sample address.
      - The Playwright end-to-end journey (§4) passes on mobile and desktop.
