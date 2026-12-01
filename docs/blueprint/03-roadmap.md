@@ -5,9 +5,9 @@
 | **EPC register** (energy rating, floor area, £/m², property age band, UPRN) | Free, but needs registration/API key; licence conditions restrict some uses                                                    | **v1.5**: first add-on, enriches property reports. My Home: count of new certificates nearby (aggregated only; a sign that homes are coming to market) |
 | OS Open UPRN                                                                | Easy, but only useful once EPC links addresses to UPRNs                                                                        | v1.5                                              |
 | DfE school performance (KS2/KS4)                                            | Easy, but needs careful presentation                                                                                           | v1.5                                              |
-| **Commute isochrones**                                                      | Needs a routing engine (r5 / OpenTripPlanner with GTFS + NaPTAN) or the paid TravelTime API                                    | v2                                                |
+| **Commute isochrones** (travel times)                                       | Needs a routing engine (r5 / OpenTripPlanner with GTFS + NaPTAN) or the paid TravelTime API. Cost the options first (D29)       | Brought forward: **coming soon** in the design    |
 | Walking-network distances                                                   | Needs pgRouting or precomputed isochrones                                                                                      | v2                                                |
-| Road & rail noise (Defra strategic noise maps)                              | Easy download; lower priority. Also a My Home card                                                                             | v2                                                |
+| Road & rail noise (Defra strategic noise maps)                              | Easy download. A map layer, a filter and a My Home card                                                                        | **v1.5** (brought forward 2026-11-30)             |
 | Broadband & mobile coverage (Ofcom Connected Nations)                       | Postcode-level CSVs; joining them needs care. My Home: broadband upgrades near you                                             | v2                                                |
 | Air quality, radon                                                          | Mixed formats and licences                                                                                                     | v2+                                               |
 | Wales (Estyn, NRW flood, WIMD), then Scotland                               | Different sources for every theme                                                                                              | v2+                                               |
@@ -44,6 +44,12 @@ My Home's v1 dashboard uses v1 data plus the UK HPI (§2.2). These come next. Ea
 - **FixMyStreet** reports: the reuse licence is unclear.
 
 ## 3.2 Optional later features (not data)
+
+**Ideas to consider** (not designed or scheduled):
+- **Browse places:** a filterable list of places without the map, which would also help search visibility (§9.8).
+- **Paste a property listing link** (or a browser extension) to see the area behind a listing. Check each portal's terms first (D22).
+- **Rent filter for renters.** The Find price filter covers sales only; public rent figures are only published for large areas.
+- **Customer idea board:** users suggest features and vote on them, to help set priorities. It replaces simple interest counting (§14.3) in the long term. It stores user content, so it needs accounts, moderation and a privacy review.
 
 **Plain-English search (optional, post-launch).**
 - **What it does:** users type what they want, e.g. "quiet area, good primary school, semi under £500k, near Croydon", and the criteria form fills itself in. Users review and adjust it before anything changes on the map.

@@ -15,10 +15,12 @@ Between the two, Find's **moving plan** (§1.3) takes users from an accepted off
 
 **Core loop:**
 
+1. **Start from a profile** (optional): a named set of priorities, so the map is useful straight away (§6.2).
 1. **Set criteria.** Hard filters (e.g. not in a flood zone, semis under £500k) plus importance sliders (schools, safety, green space, amenities, transport).
 2. **See a colour-graded match map.** Every area is shaded by how well it matches.
 3. **Tap an area.** See why it scored that way, recent sales and key facts.
-4. **Download a report** for an area, street or property.
+4. **Keep a shortlist** of areas and plots, with notes, in the browser.
+5. **Download a report** for an area, street or property.
 
 **Target users:** home buyers and renters comparing unfamiliar areas, especially people relocating, upsizing or moving for schools.
 

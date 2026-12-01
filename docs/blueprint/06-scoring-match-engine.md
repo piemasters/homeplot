@@ -100,10 +100,11 @@ Distances are measured from the OA's **population-weighted centroid**.
   - MapLibre's `distance` expression isn't used: it judges each tile's piece of an area separately, so some areas are only partly coloured (experiment E1, `PROGRESS.md`; D26).
   - Pins appear on the map with labelled distance rings. "Why this colour?" shows the distance to each pin.
 - **Display:**
-  - A colour-blind-safe sequential palette (e.g. viridis) in 5 bands, with a legend.
+  - A sequential palette in 5 bands, light to dark, so **darker always means a closer match** (§18.2), with a one-row legend that includes "Fails".
+  - A **high-contrast colours** setting for users who find the default hard to tell apart (§18.2).
   - Tapping an area opens a "why this colour?" panel showing each criterion's contribution.
 - **Ranked results list (map + list):**
-  - A list view, a tab in the bottom sheet on mobile and a side panel on desktop, shows the **top 20 matching areas** sorted by match %.
+  - A list view, the **Matches** tab on mobile and a side panel on desktop, shows the **top 20 matching areas** sorted by match %.
   - Scope is either "in the current view" or "within X km of a searched place / pin".
   - Each row shows:
     - area name (nearest place + street)
@@ -116,6 +117,12 @@ Distances are measured from the OA's **population-weighted centroid**.
   - It's also the **accessible alternative to the map**: keyboard-navigable, screen-reader-labelled, and meeting WCAG 2.2 AA alongside the rest of the app.
 - **One scoring function:** the map colouring, the ranked list and "why this colour?" all use the same scoring logic in `packages/shared`. Tests assert they agree for the same criteria and feature.
 - **Sharing:** criteria live in the URL query string. Saving searches and alerts are paid features (§9).
+
+- **Starting profiles** (Free, `cost: none`):
+  - On first open the user picks a starting point: Balanced, Schools first, Easy to get around, Green and calm, Shops and cafés, or their own. An optional budget can be added.
+  - A profile is only a preset of criteria weights, defined in `metrics.yaml`. Every setting stays adjustable.
+  - Profiles are named after priorities, never after kinds of people.
+- **Shortlist** (Free, `cost: none`): users save areas and plots, with their own notes, in the browser. Comparing saved areas side by side is the paid compare feature (§9.1). Notes are never sent anywhere.
 
 ## 6.3 Area tags (rule-based, our own wording)
 
@@ -193,3 +200,24 @@ No card's figures change with the relationship; only which cards appear.
 Events are derived once per data version (or per poll, for live sources) and stored in `home_events` (§5). They're never computed per user.
 
 **Protected characteristics:** §6.4 applies unchanged. The dashboard, digests and alerts never show ethnicity, religion or country of birth. Census context on the dashboard is the same non-protected set as in reports.
+
+## 6.6 Map layers
+
+Many layers will be added over time, so they're switched on and off rather than all shown.
+
+- **One shading** at a time (match, house prices, recorded crime or none), plus **up to 3 layers on top**. The limit protects readability and speed. It can be raised only if each combination still meets the §15 budgets on a phone.
+- Layers are grouped by theme in a picker. If the list of shadings grows long, it becomes a list.
+- Markers are told apart by **icon**, not colour. Non-match shading uses its own single-hue ramp, never the match palette (§18.2).
+- Layers that aren't built yet are listed as **Coming soon** (near) or **Planned** (distant). They show no made-up data.
+- Plan access per layer is in §9.1. A locked layer opens a preview with example data and "Register interest".
+- **Data limits:** recorded crime is only ever shading by area, never points (§6.5). Sold prices are placed by postcode. Planning applications wait for the data (§3).
+
+## 6.7 Reports and data views
+
+- Area, street and property reports and the My Home dashboard use **tabs**. The first tab is the default: **Overview** for reports, **Summary** ("what's changed") for My Home.
+- The report overview shows the match, **"At a glance"** items and a key figure for each tab. Each item jumps to its tab, with a way back.
+  - "At a glance" labels are **Worth a look**, **Strength** and **Typical**. Their rules live in `metrics.yaml`, wording stays neutral (§6.3), and each comes with an icon and words, not colour alone.
+- Tabs lead with figures and charts; every chart or card that has more behind it links to the **full data**. Nothing is trimmed to keep screens short. On mobile, full data is a list with expandable rows; side-by-side tables are for larger screens.
+- Tabs can be added, combined or reordered as data arrives.
+- **Free and paid (D9):** key figures are free; detailed charts and full data are paid. Locked content is drawn from fixed placeholder shapes, so **paid data is never sent to someone without access**. Examples shown to them come from a fixed sample and are labelled as example data.
+

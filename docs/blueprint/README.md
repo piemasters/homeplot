@@ -30,7 +30,7 @@ Section numbers (`§N.N`) are used throughout and map to the files below.
 | 11  | [11-delivery-stages.md](11-delivery-stages.md)                             | Stage 0 prototype, stage switches, scale-up runbook, costs, demo script             |
 | 12  | [12-build-plan.md](12-build-plan.md)                                       | Phases 0–11 with checks                                                             |
 | 13  | [../../CLAUDE.md](../../CLAUDE.md)                                         | Rules for the coding agent                                                          |
-| 14  | [14-metrics-analytics.md](14-metrics-analytics.md)                         | Pitch metrics, event taxonomy, willingness-to-pay prompt, tester feedback           |
+| 14  | [14-metrics-analytics.md](14-metrics-analytics.md)                         | Pitch metrics, event taxonomy, register interest, tester feedback           |
 | 15  | [15-performance-budgets.md](15-performance-budgets.md)                     | Speed and size budgets, CI checks                                                   |
 | 16  | [16-open-decisions.md](16-open-decisions.md)                               | Unresolved choices                                                                  |
 | 17  | [17-service-accounts.md](17-service-accounts.md)                           | Every external account, what it needs and what it produces                          |
