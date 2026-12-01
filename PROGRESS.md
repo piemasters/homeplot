@@ -184,7 +184,7 @@ Limits:
 - [x] CI: lint, type-check, Vitest, pytest and browser tests on every pull request; required on `main`
 - [x] Map page size check (limit 700 KB, MapLibre 6 kept)
 - [x] Full `metrics.yaml` draft, `features.yaml`, `plans.yaml`, entitlement resolver, registry checks, [features.md](docs/features.md)
-- [ ] Stage switches in one module; rate-limit middleware
+- [x] Stage switches in one module; rate limits on every `/api` route, switched off (not yet tried against Upstash)
 - [ ] Sentry and consent-gated PostHog
 - [ ] Invite-only sign-in with Resend; daily keep-awake job
 
@@ -196,6 +196,8 @@ Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
 - "At a glance": a strength at 70 or more, worth a look at 30 or less.
 - My Home: "about the same" crime means within 5%; the order of dashboard cards for each relationship (D19, D20).
 - A subscription with a missed payment gets free access for now; to be settled in phase 7.
+- Request limits: 120 a minute for ordinary API routes, 20 for reports, polygon search and data-issue reports. Checked before limits are switched on.
+- If the request counter can't be reached, requests are allowed. If limits are on but not set up, API requests fail.
 
 ### Map page size and speed (2026-12-01)
 Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chromium, real published tiles, local server.
