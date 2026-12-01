@@ -1,7 +1,12 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "globalEnv": [
-    "NEXT_PUBLIC_*"
+    "NEXT_PUBLIC_*",
+    "PDF_MODE",
+    "PAYMENTS_ENABLED",
+    "SIGNUP_MODE",
+    "RATE_LIMIT_ENABLED",
+    "ALERTS_ENABLED"
   ],
   "tasks": {
     "build": {
