@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 
 const root = path.resolve(__dirname, '../..');
@@ -17,8 +18,22 @@ if (fs.existsSync(local)) {
 
 const config: NextConfig = {
   transpilePackages: ['@app/shared'],
+  // Netlify says whether a build is the live site or a preview.
+  env: { NEXT_PUBLIC_DEPLOY_CONTEXT: process.env.CONTEXT || 'local' },
   turbopack: { root },
   outputFileTracingRoot: root,
 };
 
-export default config;
+// On Netlify, source maps are sent to Sentry so error reports are readable, then removed from the site.
+const uploadSourceMaps = process.env.NETLIFY === 'true' && Boolean(process.env.SENTRY_AUTH_TOKEN);
+
+export default uploadSourceMaps
+  ? withSentryConfig(config, {
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      sourcemaps: { deleteSourcemapsAfterUpload: true },
+      telemetry: false,
+      silent: false,
+    })
+  : config;

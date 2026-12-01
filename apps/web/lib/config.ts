@@ -13,3 +13,17 @@ export const stage = parseStage({
   RATE_LIMIT_ENABLED: process.env.RATE_LIMIT_ENABLED,
   ALERTS_ENABLED: process.env.ALERTS_ENABLED,
 });
+
+// Error reports and analytics. Both stay off on a developer's computer unless asked for, so local work
+// doesn't mix with real data. Analytics is only collected from the live site, and only after consent.
+const context = process.env.NEXT_PUBLIC_DEPLOY_CONTEXT || 'local';
+const local = process.env.NEXT_PUBLIC_MONITORING_LOCAL === 'true';
+const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN || '';
+const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY || '';
+const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST || '';
+
+export const monitoring = {
+  environment: context,
+  sentryDsn: context !== 'local' || local ? sentryDsn : '',
+  analytics: posthogKey && posthogHost && (context === 'production' || local) ? { key: posthogKey, host: posthogHost, testing: local } : null,
+} as const;

@@ -30,8 +30,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      # Size budget (§15.2): needs the build above.
-      - run: pnpm --filter web size
 
   browser:
     name: Browser tests

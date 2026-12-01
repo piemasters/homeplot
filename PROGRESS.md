@@ -185,7 +185,7 @@ Limits:
 - [x] Map page size check (limit 700 KB, MapLibre 6 kept)
 - [x] Full `metrics.yaml` draft, `features.yaml`, `plans.yaml`, entitlement resolver, registry checks, [features.md](docs/features.md)
 - [x] Stage switches in one module; rate limits on every `/api` route, switched off (not yet tried against Upstash)
-- [ ] Sentry and consent-gated PostHog
+- [ ] Sentry and consent-gated PostHog: built; test errors and an event from a local copy seen in both dashboards, draft [privacy page](apps/web/app/privacy/page.tsx) read. Still to confirm on the live site
 - [ ] Invite-only sign-in with Resend; daily keep-awake job
 
 ### Draft values to review
@@ -197,7 +197,12 @@ Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
 - My Home: "about the same" crime means within 5%; the order of dashboard cards for each relationship (D19, D20).
 - A subscription with a missed payment gets free access for now; to be settled in phase 7.
 - Request limits: 120 a minute for ordinary API routes, 20 for reports, polygon search and data-issue reports. Checked before limits are switched on.
+- Error reports are sent without asking (no cookies, no personal data); analytics only after consent, and only from the live site.
+- Privacy page wording, including having no contact address until testers are invited.
 - If the request counter can't be reached, requests are allowed. If limits are on but not set up, API requests fail.
+
+### Map page size with error reporting (2026-12-01)
+670 KB of the 700 KB budget, now measured by a browser test as downloaded on a first visit. Analytics code loads only after consent and isn't counted.
 
 ### Map page size and speed (2026-12-01)
 Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chromium, real published tiles, local server.

@@ -6,7 +6,11 @@
     "PAYMENTS_ENABLED",
     "SIGNUP_MODE",
     "RATE_LIMIT_ENABLED",
-    "ALERTS_ENABLED"
+    "ALERTS_ENABLED",
+    "CONTEXT",
+    "NETLIFY",
+    "SENTRY_ORG",
+    "SENTRY_PROJECT"
   ],
   "tasks": {
     "build": {
@@ -29,5 +33,8 @@
     },
     "test": {},
     "lint": {}
-  }
+  },
+  "globalPassThroughEnv": [
+    "SENTRY_AUTH_TOKEN"
+  ]
 }
