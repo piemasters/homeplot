@@ -186,12 +186,12 @@ Limits:
 - [x] Full `metrics.yaml` draft, `features.yaml`, `plans.yaml`, entitlement resolver, registry checks, [features.md](docs/features.md)
 - [x] Stage switches in one module; rate limits on every `/api` route, switched off (not yet tried against Upstash)
 - [x] Sentry and consent-gated PostHog, confirmed in both dashboards from the live site (2026-12-01); draft [privacy page](apps/web/app/privacy/page.tsx)
-- [ ] Invite-only sign-in: emailed-code page, account tables and daily keep-awake job built. To do:
+- [x] Invite-only sign-in: emailed-code page, account tables and daily keep-awake job. A real sign-in on the live site worked on 2026-12-01. Done:
   - [x] Apply the accounts migration (applied 2026-12-01)
   - [x] Cloudflare Email Routing for `support@`, tested, and set as `support_email` in `brand.yaml` (D12)
-  - [ ] Supabase sign-up, email and template settings (§17 A4, A6); try a real sign-in
-  - [ ] `DATABASE_URL` Actions secret; run the keep-awake job once
-  - [ ] Point whereroost.co.uk at Netlify; allow it in the map storage's CORS rules and Supabase
+  - [x] Supabase sign-up, email and template settings (§17 A4, A6); real sign-in worked
+  - [x] `DATABASE_URL` Actions secret; keep-awake job run once, succeeded
+  - [x] whereroost.co.uk points at Netlify; allowed in the map storage's CORS rules and Supabase
 
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
@@ -251,6 +251,7 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 ## Risks
 
 - **Demo date and scope.** 15 hours a week to 1 February 2027 is about 140 hours, or 3.5–4.5 focused weeks. §12.2 estimates Stage 0 at 10.5–13.5 focused weeks, and the design has since grown (layers, tabbed reports, profiles, shortlist, previews). The date is a target (D16); re-estimate after the first working version.
+- **Netlify credits.** 135 of the month's 300 were left on 2026-12-01, resetting on 29 December. Each production deploy costs 15, so about nine more. Batch app changes into fewer pull requests, and note that changes to docs, data or `etl/` alone don't trigger a build (the ignore rule in `netlify.toml`).
 - **Server distance.** Netlify free runs server code in the US while the database is in London (E7). Keep database calls per page few, and revisit before real users (D4, D5).
 - **Map speed.** Recolouring the whole coverage and testing on a mid-range Android are still unproven (E2). Check both in phase 3 with the LSOA layer, and before the demo.
 - **Estimates predate the design.** §12.2 doesn't yet include the added design features.
