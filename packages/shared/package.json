@@ -3,15 +3,21 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "generate": "node scripts/generate.mjs",
     "check:generated": "node scripts/generate.mjs --check",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node scripts/generate.mjs --check && vitest run"
+    "test": "node scripts/generate.mjs --check && vitest run",
+    "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
     "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
   }

@@ -1,10 +1,28 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalEnv": ["NEXT_PUBLIC_*"],
+  "globalEnv": [
+    "NEXT_PUBLIC_*"
+  ],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**"] },
-    "dev": { "cache": false, "persistent": true },
-    "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": {}
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "typecheck": {
+      "dependsOn": [
+        "^typecheck"
+      ]
+    },
+    "test": {},
+    "lint": {}
   }
 }

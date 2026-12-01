@@ -27,7 +27,6 @@ export function AreaMap({ tilesBaseUrl }: { tilesBaseUrl: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    setStatus('loading');
     (async () => {
       if (!tilesBaseUrl) throw new Error('NEXT_PUBLIC_TILES_BASE_URL is not set');
       const base = new URL(`${tilesBaseUrl}/`, window.location.origin);
@@ -122,7 +121,15 @@ export function AreaMap({ tilesBaseUrl }: { tilesBaseUrl: string }) {
         <div role="alert" className="absolute inset-x-4 top-4 flex flex-col items-center gap-2 rounded-3xl bg-white p-4 text-center shadow-lg">
           <p className="font-bold">The map couldn’t be loaded.</p>
           <p className="text-sm text-muted-foreground">Check your connection and try again.</p>
-          <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+          <Button
+            onClick={() => {
+              setStatus('loading');
+              setSelected(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </Button>
         </div>
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-2 sm:left-4 sm:max-w-md sm:pb-4">

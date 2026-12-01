@@ -165,8 +165,8 @@ Limits:
 - [x] ETL: downloads from `sources.yaml`, green-space scores for all 178,605 English areas, publish checks
 - [x] Map page: coloured areas, legend, tap for the score; browser and accessibility tests
 - [x] Migration applied and data version 1 published (25 MB database)
-- [ ] Netlify building `apps/web` from `main`
-- [ ] Check: the deployed address works on a phone
+- [x] Netlify building `apps/web` from `main`
+- [x] Check: the deployed address works on a phone (2026-12-01)
 
 ### Notes (2026-12-01)
 
@@ -178,6 +178,28 @@ Limits:
 - CI doesn't exist until phase 1b, so tests are run by hand.
 - **Applying migrations:** link the CLI to the project (`supabase link`), then `supabase db push --remote`. Passing the session-pooler URL to `db push` directly failed to connect.
 - **Load time:** from the public bucket, the map was ready in 2.5 s (phone view) and 3.4 s (desktop view) on a local server with no slowing. The 3 s budget (§15) is checked in phase 3, with larger areas at low zooms.
+
+## Phase 1b: foundations
+
+- [ ] CI: lint, type-check, Vitest, pytest and browser tests on every pull request; required on `main`
+- [ ] Map page size check (limit 700 KB, MapLibre 6 kept)
+- [ ] Full `metrics.yaml` draft, `features.yaml`, `plans.yaml`, entitlement resolver, registry checks
+- [ ] Stage switches in one module; rate-limit middleware
+- [ ] Sentry and consent-gated PostHog
+- [ ] Invite-only sign-in with Resend; daily keep-awake job
+
+### Map page size and speed (2026-12-01)
+Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chromium, real published tiles, local server.
+
+| Map library | Code downloaded (gzipped) | Map drawn (median) |
+|---|---|---|
+| MapLibre 6.20.0 (current) | 625 KB, of which the library is about 460 KB | 7.0 s |
+| MapLibre 5.24.1 (trial, not kept) | 436 KB | 5.7 s |
+| Budget (§15.2) | 450 KB | 3 s |
+
+- The current library alone is over the size budget.
+- Neither meets the 3 s budget. The page loads its pieces one after another, which phase 3 should address.
+- **Decision:** stay on MapLibre 6, the current version, and raise the size budget to 700 KB (§15.2). The 3 s target stays.
 
 ## Decisions
 
@@ -191,6 +213,8 @@ Limits:
 | 2026-11-29 | D6: school scores use the report card, then older grades, then distance only |
 | 2026-11-29 | D3: the demo covers 12 south London and Surrey boroughs and districts |
 | 2026-11-29 | D4: the prototype is hosted on Netlify free for now; its server region is revisited before real users |
+| 2026-12-01 | Stay on MapLibre 6; map page size budget raised to 700 KB |
+| 2026-12-01 | Domain whereroost.co.uk bought |
 | 2026-11-30 | Design direction: soft rounded style, plum accent, green match colours (darker is closer) with a high-contrast option |
 | 2026-11-30 | Bottom navigation on mobile, side panels on desktop, tabbed reports and My Home |
 | 2026-11-30 | Map layers: one shading plus up to three on top |

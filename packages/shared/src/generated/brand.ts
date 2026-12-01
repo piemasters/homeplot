@@ -3,6 +3,6 @@ export const brand = {
   "name": "WhereRoost",
   "short_name": "WhereRoost",
   "tagline": "Find where to live in England",
-  "domain": null,
+  "domain": "whereroost.co.uk",
   "support_email": null
 } as const;

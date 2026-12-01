@@ -42,5 +42,8 @@ test('says so when the map file list can’t be loaded', async ({ page }) => {
   await page.goto('/');
   // Next.js adds its own hidden alert region, so pick ours by its text.
   await expect(page.getByRole('alert').filter({ hasText: 'couldn’t be loaded' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  // Trying again, once the list is reachable, draws the map.
+  await page.unroute('**/tiles.json');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await ready(page);
 });
