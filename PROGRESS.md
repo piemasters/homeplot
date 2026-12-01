@@ -181,12 +181,21 @@ Limits:
 
 ## Phase 1b: foundations
 
-- [ ] CI: lint, type-check, Vitest, pytest and browser tests on every pull request; required on `main`
-- [ ] Map page size check (limit 700 KB, MapLibre 6 kept)
-- [ ] Full `metrics.yaml` draft, `features.yaml`, `plans.yaml`, entitlement resolver, registry checks
+- [x] CI: lint, type-check, Vitest, pytest and browser tests on every pull request; required on `main`
+- [x] Map page size check (limit 700 KB, MapLibre 6 kept)
+- [x] Full `metrics.yaml` draft, `features.yaml`, `plans.yaml`, entitlement resolver, registry checks, [features.md](docs/features.md)
 - [ ] Stage switches in one module; rate-limit middleware
 - [ ] Sentry and consent-gated PostHog
 - [ ] Invite-only sign-in with Resend; daily keep-awake job
+
+### Draft values to review
+Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
+
+- Match score weights are equal, with deprivation not counted unless chosen (D7).
+- Starting profile weights, as drawn in the design.
+- "At a glance": a strength at 70 or more, worth a look at 30 or less.
+- My Home: "about the same" crime means within 5%; the order of dashboard cards for each relationship (D19, D20).
+- A subscription with a missed payment gets free access for now; to be settled in phase 7.
 
 ### Map page size and speed (2026-12-01)
 Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chromium, real published tiles, local server.
