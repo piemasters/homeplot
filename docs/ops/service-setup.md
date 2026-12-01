@@ -3,7 +3,7 @@
 This is the record of how each outside service is set up, so any of them can be rebuilt from scratch. [§17](../blueprint/17-service-accounts.md) is the plan (what each account is for and what it costs); this file is what is actually configured. Where they disagree, this file is right, and the blueprint should be fixed.
 
 **Rules for this file**
-- It is public, so it holds **no secrets, account IDs, project references or email addresses**. Say where a value comes from, not what it is. Keys live in the password manager (§17.1).
+- It is public, so it holds **no secrets, account IDs, project references or personal email addresses** (the public `support@` role address is fine). Say where a value comes from, not what it is. Keys live in the password manager (§17.1).
 - **Change a service's settings, change this file in the same pull request.** If you changed something in a dashboard, add it here the same day.
 - Updated: 2026-12-01 (Stage 0).
 
@@ -85,6 +85,13 @@ Some settings live only in a dashboard (Supabase auth, Resend, PostHog, Sentry).
 - **The proxy must stay off** for the site records: Netlify issues the site's certificate itself and needs to see its own domain.
 - Delete the registrar's default `A` records on `@` (four addresses, left from the registrar's parking page) and its `_domainconnect` record. A name can't have both an `A` and a `CNAME`.
 - **Check:** `https://whereroost.co.uk` loads with a valid certificate, and `http://` and `www` redirect to it.
+
+**Email Routing** (the support address, D12):
+- On for `whereroost.co.uk`. Cloudflare added its own MX and SPF records on the bare domain; they don't affect the site or Resend's records under `mail`.
+- **Custom address** `support@whereroost.co.uk` forwards to the owner's own inbox, which Cloudflare checked with a confirmation link. No catch-all rule.
+- Forwarding only: replies are sent from the owner's own address. Sending as `support@` would need a mailbox provider (D12 can be revisited).
+- The address is set as `support_email` in `packages/shared/brand.yaml`, and shows on the privacy page.
+- **Check:** an email sent to the address from elsewhere reaches the inbox.
 
 **R2 bucket** (the map files):
 - **Bucket:** `tiles-stage0`, location automatic.
@@ -202,7 +209,6 @@ Details for each are in §17; add them to this file when they are set up.
 
 | When | What | Notes |
 |---|---|---|
-| Before testers are invited | **Support email address** (D12, decided) |  `support@whereroost.co.uk` forwarded by Cloudflare Email Routing (free). Then add it to `packages/shared/brand.yaml` (`support_email`) so the privacy page shows it |
 | Phase 1b | **Upstash** (A9), if rate limiting is switched on in Stage 0 | EU Redis database; `UPSTASH_REDIS_REST_*` in Local and Netlify |
 | Phase 3 | Lighthouse in CI | No service needed |
 | Phase 10 | **Resend** key for digests and alerts; the alerts worker's host and secret; `EMAIL_TOKEN_SECRET` | §17 A6 |

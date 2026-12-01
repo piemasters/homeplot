@@ -188,7 +188,7 @@ Limits:
 - [x] Sentry and consent-gated PostHog, confirmed in both dashboards from the live site (2026-12-01); draft [privacy page](apps/web/app/privacy/page.tsx)
 - [ ] Invite-only sign-in: emailed-code page, account tables and daily keep-awake job built. To do:
   - [x] Apply the accounts migration (applied 2026-12-01)
-  - [ ] Set up Cloudflare Email Routing for `support@`, then set `support_email` in `brand.yaml` (D12)
+  - [x] Cloudflare Email Routing for `support@`, tested, and set as `support_email` in `brand.yaml` (D12)
   - [ ] Supabase sign-up, email and template settings (§17 A4, A6); try a real sign-in
   - [ ] `DATABASE_URL` Actions secret; run the keep-awake job once
   - [ ] Point whereroost.co.uk at Netlify; allow it in the map storage's CORS rules and Supabase
