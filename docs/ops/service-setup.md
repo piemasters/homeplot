@@ -141,7 +141,7 @@ Some settings live only in a dashboard (Supabase auth, Resend, PostHog, Sentry).
 - **Access token** for the CLI: Account → Access Tokens.
 
 **Authentication** (Authentication section). These are the required settings; the sign-in step in `PROGRESS.md` is ticked once they're all in place and a real sign-in has worked.
-- **Sign In / Providers → Email:** on, with "Allow new users to sign up" **off** (invite-only), "Confirm email" on, and the **email code length set to 6**. No other providers yet.
+- **Sign In / Providers → Email:** on, with "Allow new users to sign up" **off** (invite-only), "Confirm email" on, and the **email code length set to 6**. (Supabase's default is 8, and the app accepts only 6. Don't confuse it with the minimum password length, which sits nearby and isn't used.) No other providers yet.
 - **Emails → SMTP Settings:** custom SMTP on.
   - Sender address `no-reply@mail.whereroost.co.uk`, sender name `WhereRoost`.
   - Host `smtp.resend.com`, port `465`, username `resend`, password a Resend API key with sending access only.
