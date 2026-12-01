@@ -164,7 +164,7 @@ Limits:
 - [x] First migration written (`data_versions`, `output_areas`, `oa_metrics`) and rehearsed on the database, rolled back
 - [x] ETL: downloads from `sources.yaml`, green-space scores for all 178,605 English areas, publish checks
 - [x] Map page: coloured areas, legend, tap for the score; browser and accessibility tests
-- [ ] Migration applied and data published
+- [x] Migration applied and data version 1 published (25 MB database)
 - [ ] Netlify building `apps/web` from `main`
 - [ ] Check: the deployed address works on a phone
 
@@ -176,6 +176,8 @@ Limits:
 - **Lookups:** area codes come from ONS's official lookup tables, as the postcode directory misses a few areas.
 - **Centroids** come from ONS's newer portal (alpha in 2026); the older copy needed a sign-in.
 - CI doesn't exist until phase 1b, so tests are run by hand.
+- **Applying migrations:** link the CLI to the project (`supabase link`), then `supabase db push --remote`. Passing the session-pooler URL to `db push` directly failed to connect.
+- **Load time:** from the public bucket, the map was ready in 2.5 s (phone view) and 3.4 s (desktop view) on a local server with no slowing. The 3 s budget (§15) is checked in phase 3, with larger areas at low zooms.
 
 ## Decisions
 
