@@ -98,7 +98,7 @@ Costs are approximate as of late 2026. **Check current pricing and terms when si
 ### A5. Netlify
 - **Sign-up needs:** GitHub login.
 - **Configure:**
-  - Import the repo. Base directory is `apps/web`; leave **Package directory** empty, or `netlify.toml` may not be read.
+  - Import the repo. Leave **Base directory** empty (the repo root) and set **Package directory** to `apps/web`, so the whole workspace installs and Netlify reads `apps/web/netlify.toml`.
   - Declare the Next.js adapter (`@netlify/plugin-nextjs`) in `netlify.toml` and `package.json` (experiment E7, `PROGRESS.md`).
   - Make the production site public (**Visitor access → Project visibility**); new projects can start private.
   - Add the **environment variables** from §10 with the Stage 0 values.

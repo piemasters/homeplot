@@ -20,6 +20,10 @@ All of these are free bulk downloads under the Open Government Licence (OGL) or 
 | Conservation areas | planning.data.gov.uk conservation-area dataset                                                                                      | GeoJSON              | Monthly    |
 | Property boundaries | HM Land Registry _INSPIRE Index Polygons_ (registered freehold extents), one zip per local authority                              | GML                  | Monthly    |
 
+**Area files used:**
+- Boundaries and population-weighted centroids from the ONS portals. In 2026 the centroids were only public on ONS's newer portal.
+- Each Output Area's LSOA, MSOA, district and region come from ONS's official lookup tables. The postcode directory isn't used for this, as some areas have no postcode in it.
+
 **Census 2021 tables used:**
 
 - `TS001` Usual residents (population, used for weighting)

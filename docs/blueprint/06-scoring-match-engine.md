@@ -50,7 +50,7 @@ Distances are measured from the OA's **population-weighted centroid**.
   - the national **and** regional sub-score percentiles
   - `flood_zone`, `surface_water_risk` and `nearest_station_m`
   - median prices by type, with their sample size (`n`)
-  - the population-weighted centroid (latitude and longitude), for the "near places" filter
+  - the population-weighted centroid (latitude and longitude), for the "near places" filter (added in phase 4, once low zooms use larger areas; with it the widest Output Area tiles exceed the budget)
 - At low zoom, LSOA/MSOA layers carry population-weighted averages; OA polygons appear from about zoom 12.
 - **Criteria model** (TypeScript, also serialised into the URL):
   ```ts

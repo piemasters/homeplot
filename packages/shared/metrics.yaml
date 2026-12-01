@@ -1,0 +1,35 @@
+# Every metric is defined once, here (§4). Run `pnpm generate` after editing.
+# Phase 1a holds only what the first working version uses; the full draft arrives in phase 1b.
+
+legend:
+  # Lower edge of each of the five bands, on a 0-100 score (§18.2).
+  bands: [0, 35, 50, 65, 80]
+  palettes:
+    default: ["#f2edd5", "#cbdc9c", "#85bd84", "#35805f", "#124a38"]   # darker = closer
+    high_contrast: ["#fde725", "#5ec962", "#1c807b", "#3b528b", "#440154"]
+  no_data: "#d4d4d4"
+
+metrics:
+  greenspace:
+    label: Green space
+    description: Public green space close by, and how near the closest park is.
+    direction: higher          # a higher score is better
+    in_tiles: true
+    column: greenspace_pct
+    sources: [os_open_greenspace, oa_centroids]
+    # DRAFT method, to be reviewed with the other scores in phase 5.
+    method:
+      radius_m: 500            # green space counted within this distance of an area's centre of population
+      park_search_m: 3000      # parks further than this all count as this far
+      area_functions:          # OS Open Greenspace site types counted as green space
+        - Public Park Or Garden
+        - Play Space
+        - Playing Field
+        - Allotments Or Community Growing Spaces
+        - Cemetery
+        - Religious Grounds
+      park_functions:
+        - Public Park Or Garden
+      weights:
+        area: 0.5
+        nearest_park: 0.5

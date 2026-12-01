@@ -1,0 +1,9 @@
+# Every user-facing capability, documented once (§9.2). Full registry and checks arrive in phase 1b.
+area_map:
+  name: Area map
+  description: Colour each area on the map by one measure and show its value when tapped.
+  product: find
+  category: map
+  type: boolean
+  cost: none
+  status: beta

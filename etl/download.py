@@ -1,0 +1,162 @@
+"""Downloads every source declared in sources.yaml (§2.1) and records its checksum."""
+import concurrent.futures
+import datetime
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+
+from ruamel.yaml import YAML
+
+import config
+
+PAGE = 2000  # the most asked for at once; services may allow fewer
+ARCGIS = ("arcgis", "arcgis_table")
+REQUIRED = ("name", "publisher", "url", "version", "format", "licence", "licence_url", "attribution")
+
+
+def check_manifest(sources):
+    """Every source needs a licence, licence URL and attribution (§2.1)."""
+    problems = [f"{key}: missing {field}" for key, source in sources.items() for field in REQUIRED if not source.get(field)]
+    problems += [f"{key}: licence is unknown" for key, source in sources.items() if source.get("licence") == "unknown"]
+    return problems
+
+
+def folder(key, source):
+    return config.RAW / key / str(source["version"])
+
+
+def target(key, source):
+    """The file the ETL reads for a source."""
+    if source["format"] in ARCGIS:
+        return folder(key, source) / f"{key}.{'geojsonl' if source['format'] == 'arcgis' else 'jsonl'}"
+    member = source["member"]
+    if "*" in member:
+        matches = sorted((folder(key, source) / "files").rglob(member))
+        return matches[0] if matches else folder(key, source) / "files" / member
+    return folder(key, source) / "files" / member
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def get_json(url, params):
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(f"{url}?{urllib.parse.urlencode(params)}", timeout=120) as response:
+                data = json.load(response)
+            if "error" in data:
+                raise OSError(data["error"])
+            return data
+        except (OSError, ValueError):
+            if attempt == 4:
+                raise
+            time.sleep(5 * (attempt + 1))
+
+
+def page_size(layer):
+    """Asking for more than a service allows returns short pages, and records would be skipped."""
+    return min(PAGE, int(layer.get("maxRecordCount") or 1000))
+
+
+def record(feature, source):
+    """One output line: GeoJSON for map layers, plain columns for lookup tables."""
+    values = feature["attributes" if source["format"] == "arcgis_table" else "properties"]
+    properties = {field: values[field] for field in source["fields"]}
+    if source["format"] == "arcgis_table":
+        return properties
+    return {"type": "Feature", "properties": properties, "geometry": feature["geometry"]}
+
+
+def download_arcgis(source, destination):
+    """Pages through an ArcGIS feature service, ordered so repeated runs give the same file."""
+    count = get_json(source["url"], {"where": source["where"], "returnCountOnly": "true", "f": "json"})["count"]
+    key = source["fields"][0]
+    layer = get_json(source["url"].removesuffix("/query"), {"f": "json"})
+    size = page_size(layer)
+
+    def page(offset):
+        params = {"where": source["where"], "outFields": ",".join(source["fields"]), "outSR": 4326,
+                  "f": "json" if source["format"] == "arcgis_table" else "geojson",
+                  "orderByFields": key, "resultOffset": offset, "resultRecordCount": size}
+        return get_json(source["url"], params)["features"]
+
+    part = destination.with_suffix(".part")
+    written = 0
+    with concurrent.futures.ThreadPoolExecutor(4) as pool, open(part, "w") as out:
+        for features in pool.map(page, range(0, count, size)):
+            for feature in features:
+                out.write(json.dumps(record(feature, source), separators=(",", ":")) + "\n")
+                written += 1
+    if written != count:
+        raise SystemExit(f"expected {count} features, got {written}")
+    part.rename(destination)
+
+
+def download_file(url, destination):
+    part = destination.with_suffix(destination.suffix + ".part")
+    # curl resumes a partial file and retries stalled transfers.
+    subprocess.run(["curl", "-sSfL", "-C", "-", "--retry", "30", "--retry-all-errors", "--connect-timeout", "30",
+                    "--speed-limit", "1000", "--speed-time", "60", "-o", str(part), url], check=True)
+    part.rename(destination)
+
+
+def fetch(key, source):
+    directory = folder(key, source)
+    directory.mkdir(parents=True, exist_ok=True)
+    if source["format"] in ARCGIS:
+        downloaded = target(key, source)
+        if not downloaded.exists():
+            download_arcgis(source, downloaded)
+    else:
+        downloaded = directory / f"{key}.zip"
+        if not downloaded.exists():
+            download_file(source["url"], downloaded)
+    checksum = sha256(downloaded)
+    if source.get("sha256") and source["sha256"] != checksum:
+        raise SystemExit(f"{key}: the file differs from the recorded checksum. Check the source, then update its version.")
+    if source["format"] == "zip" and not target(key, source).exists():
+        files = directory / "files"
+        with zipfile.ZipFile(downloaded) as archive:
+            wanted = [n for n in archive.namelist() if n == source["member"] or ("*" in source["member"] and n.endswith(source["member"].lstrip("*")))]
+            if not wanted:
+                raise SystemExit(f"{key}: {source['member']} is not in the archive")
+            for name in wanted:
+                archive.extract(name, files)  # zipfile strips unsafe paths
+    return checksum
+
+
+def main():
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    yaml.width = 4096
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    sources = yaml.load(config.SOURCES.read_text())
+    problems = check_manifest(sources)
+    if problems:
+        sys.exit("\n".join(problems))
+    if shutil.which("curl") is None:
+        sys.exit("curl is needed")
+    for key, source in sources.items():
+        print(f"{key} ({source['version']})", flush=True)
+        checksum = fetch(key, source)
+        if not source.get("sha256"):
+            source["sha256"] = checksum
+            source["downloaded_at"] = datetime.date.today().isoformat()
+            with open(config.SOURCES, "w") as handle:
+                yaml.dump(sources, handle)
+    print("all sources ready")
+
+
+if __name__ == "__main__":
+    main()

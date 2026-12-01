@@ -158,6 +158,25 @@ Limits:
 - Netlify says the free plan allows commercial projects.
 - **Decision:** Netlify free for now (D4). Revisit the region before real users.
 
+## Phase 1a: working slice
+
+- [x] Monorepo: `apps/web`, `packages/shared`, `etl/`
+- [x] First migration written (`data_versions`, `output_areas`, `oa_metrics`) and rehearsed on the database, rolled back
+- [x] ETL: downloads from `sources.yaml`, green-space scores for all 178,605 English areas, publish checks
+- [x] Map page: coloured areas, legend, tap for the score; browser and accessibility tests
+- [ ] Migration applied and data published
+- [ ] Netlify building `apps/web` from `main`
+- [ ] Check: the deployed address works on a phone
+
+### Notes (2026-12-01)
+
+- **Green-space method is a draft** (`metrics.yaml`), to review in phase 5. It counts parks, playing fields, play spaces, allotments, cemeteries and religious grounds, not golf courses or sports courts. OS Open Greenspace has no open countryside, so rural areas with fields and woods score low.
+- **Median across England:** about 3.8 ha of counted green space within 500 m, and 329 m to the nearest park.
+- **Map file:** 2.4 MB for 8,917 areas; largest tile 156 KB. With centre points it was 238 KB, over the 200 KB budget, so they join in phase 4, after phase 3 adds larger areas for low zooms.
+- **Lookups:** area codes come from ONS's official lookup tables, as the postcode directory misses a few areas.
+- **Centroids** come from ONS's newer portal (alpha in 2026); the older copy needed a sign-in.
+- CI doesn't exist until phase 1b, so tests are run by hand.
+
 ## Decisions
 
 | Date | Decision |
