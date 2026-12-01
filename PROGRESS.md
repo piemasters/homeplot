@@ -185,8 +185,13 @@ Limits:
 - [x] Map page size check (limit 700 KB, MapLibre 6 kept)
 - [x] Full `metrics.yaml` draft, `features.yaml`, `plans.yaml`, entitlement resolver, registry checks, [features.md](docs/features.md)
 - [x] Stage switches in one module; rate limits on every `/api` route, switched off (not yet tried against Upstash)
-- [ ] Sentry and consent-gated PostHog: built; test errors and an event from a local copy seen in both dashboards, draft [privacy page](apps/web/app/privacy/page.tsx) read. Still to confirm on the live site
-- [ ] Invite-only sign-in with Resend; daily keep-awake job
+- [x] Sentry and consent-gated PostHog, confirmed in both dashboards from the live site (2026-12-01); draft [privacy page](apps/web/app/privacy/page.tsx)
+- [ ] Invite-only sign-in: emailed-code page, account tables and daily keep-awake job built. To do:
+  - [x] Apply the accounts migration (applied 2026-12-01)
+  - [ ] Set up Cloudflare Email Routing for `support@`, then set `support_email` in `brand.yaml` (D12)
+  - [ ] Supabase sign-up, email and template settings (§17 A4, A6); try a real sign-in
+  - [ ] `DATABASE_URL` Actions secret; run the keep-awake job once
+  - [ ] Point whereroost.co.uk at Netlify; allow it in the map storage's CORS rules and Supabase
 
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
@@ -231,6 +236,7 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 | 2026-11-29 | D4: the prototype is hosted on Netlify free for now; its server region is revisited before real users |
 | 2026-12-01 | Stay on MapLibre 6; map page size budget raised to 700 KB |
 | 2026-12-01 | Domain whereroost.co.uk bought |
+| 2026-12-01 | D12: support address is `support@whereroost.co.uk`, forwarded by Cloudflare Email Routing |
 | 2026-11-30 | Design direction: soft rounded style, plum accent, green match colours (darker is closer) with a high-contrast option |
 | 2026-11-30 | Bottom navigation on mobile, side panels on desktop, tabbed reports and My Home |
 | 2026-11-30 | Map layers: one shading plus up to three on top |

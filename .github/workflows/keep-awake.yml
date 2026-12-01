@@ -1,0 +1,33 @@
+# Supabase's free plan pauses a project after about a week without activity (§11.2). One small query a day
+# prevents that. GitHub stops scheduled jobs in a public repo after 60 days with no commits.
+name: Keep the database awake
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  query:
+    name: One small query
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The DATABASE_URL secret isn't set."
+            exit 1
+          fi
+          # Settings after "?" are for the app's database library. The client's own errors are hidden because
+          # this log is public.
+          if ! psql "${DATABASE_URL%%\?*}?sslmode=require&connect_timeout=30" --no-psqlrc --quiet \
+              --command 'select count(*) from public.data_versions' > /dev/null 2>&1; then
+            echo "::error::The database didn't answer. Check that the Supabase project is running."
+            exit 1
+          fi
+          echo "The database answered."

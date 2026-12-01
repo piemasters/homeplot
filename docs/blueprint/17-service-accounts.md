@@ -4,6 +4,8 @@ Every external account the project needs: when it's needed, what it costs, what 
 
 Costs are approximate as of late 2026. **Check current pricing and terms when signing up.**
 
+This section is the plan. The settings as actually configured, and how to rebuild each service, are in [docs/ops/service-setup.md](../ops/service-setup.md). If the two disagree, that file is right.
+
 ## 17.1 Before you start
 
 **Have these ready:**
@@ -287,7 +289,7 @@ These are downloaded directly, so there are no keys to manage. Record the **lice
 | L6 | **UK IPO trademark** (optional but recommended) | Once the name is final | Name, classes (e.g. 9 software, 42 SaaS, 36 real-estate information) | ~£170 for one class online, plus ~£50 per extra class |
 
 ## 17.7 Account inventory
-Keep `docs/ops/accounts.md` (no secrets in it) with, for each account:
+Keep `docs/ops/accounts.md` (no secrets in it) with, for each account. Settings are in `docs/ops/service-setup.md`; this file is the ledger of who owns what:
 - service and URL
 - login email
 - owner

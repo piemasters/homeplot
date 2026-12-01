@@ -25,6 +25,7 @@ WhereRoost (working name) is a mobile-first map for finding where to live in Eng
 - **No local Docker database.** Use `DATABASE_URL` (pooler, `prepare: false`) for the app and `DIRECT_DATABASE_URL` (session pooler) for migrations and ETL loads.
   - In **Stage 0** there is one Supabase project, used by real testers. Ask before any destructive data change.
   - In **Stage 1**, connect only to **staging**.
+- **Service settings are documented.** Any change to how an outside service is configured (a dashboard setting, DNS record, access rule, secret's location or scheduled job) is recorded in `docs/ops/service-setup.md` in the same pull request. It holds no secrets, account IDs or email addresses.
 - **Never touch Stage 1 production.** Don't connect to it, apply migrations to it, or use live Stripe keys. Production changes go only through the release workflow.
 - **Schema changes:** only through new files in `supabase/migrations/`, created with the Supabase CLI. Never edit an applied migration.
 - **Stage 0 database size:** keep it within the §11.4 budget (≤ 400 MB).

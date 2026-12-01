@@ -9,6 +9,7 @@ A mobile-first map for finding where to live in England, built on openly license
 - [Blueprint](docs/blueprint/README.md): what is being built, and how
 - [Progress](PROGRESS.md): what is done so far
 - [Features by plan](docs/features.md): generated from the registry
+- [Service setup](docs/ops/service-setup.md): how every outside service is configured, and how to rebuild it
 
 ## Licence
 
@@ -30,4 +31,8 @@ uv run python run.py           # build, score, tile and check (changes nothing o
 uv run python run.py --publish # also load the database and upload the map file
 uv run pytest
 ```
+
+## Accounts
+
+Sign-in is by an emailed code, and by invitation while this is a preview. To invite someone, add a user in the Supabase dashboard (**Authentication → Users → Add user → Create new user**, with **Auto Confirm User** ticked and a long random password that isn't kept). They then sign in at `/sign-in`. The sending and sign-up settings are listed in [§17](docs/blueprint/17-service-accounts.md).
 
