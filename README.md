@@ -20,7 +20,7 @@ Needs Node 24, pnpm, and for the data pipeline uv, tippecanoe and pmtiles. Copy 
 ```sh
 pnpm install
 pnpm dev                       # the map, at http://localhost:3000
-pnpm typecheck && pnpm test    # shared code
+pnpm lint && pnpm typecheck && pnpm test
 pnpm e2e                       # browser tests, with a made-up test map
 
 cd etl

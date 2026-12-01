@@ -1,0 +1,11 @@
+[
+  {
+    "name": "Map page JavaScript, including the map library (\u00a715.2)",
+    "path": [
+      ".next/static/chunks/**/*.js",
+      "public/maplibre/*.mjs"
+    ],
+    "limit": "700 kB",
+    "gzip": true
+  }
+]
