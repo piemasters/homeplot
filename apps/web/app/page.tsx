@@ -1,5 +1,6 @@
 import { brand } from '@app/shared';
 import { AreaMap } from '@/components/area-map';
+import { FeatureGate } from '@/components/feature-gate';
 import { appStage, tilesBaseUrl } from '@/lib/config';
 
 export default function Home() {
@@ -11,7 +12,9 @@ export default function Home() {
           <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-primary">Preview</span>
         )}
       </header>
-      <AreaMap tilesBaseUrl={tilesBaseUrl} />
+      <FeatureGate feature="area_map">
+        <AreaMap tilesBaseUrl={tilesBaseUrl} />
+      </FeatureGate>
     </main>
   );
 }

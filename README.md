@@ -8,6 +8,7 @@ A mobile-first map for finding where to live in England, built on openly license
 
 - [Blueprint](docs/blueprint/README.md): what is being built, and how
 - [Progress](PROGRESS.md): what is done so far
+- [Features by plan](docs/features.md): generated from the registry
 
 ## Licence
 
