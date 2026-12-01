@@ -99,3 +99,23 @@ export async function track<E extends EventName>(event: E, properties: Events[E]
     console.warn('analytics unavailable', error);
   }
 }
+
+/** Links what a signed-in visitor does to their account's identifier, never their email (§14.2). */
+export async function identify(accountId: string) {
+  const settings = monitoring.analytics;
+  if (!settings || readConsent() !== 'granted') return;
+  try {
+    const posthog = await load(settings);
+    if (readConsent() === 'granted') posthog.identify(accountId);
+  } catch (error) {
+    console.warn('analytics unavailable', error);
+  }
+}
+
+/** After signing out, later visits on this device are no longer linked to the account. */
+export async function endIdentity() {
+  if (!client) return;
+  const posthog = await client;
+  posthog.reset(); // also switches analytics off, so switch it back on if allowed
+  if (readConsent() === 'granted') allow(posthog);
+}

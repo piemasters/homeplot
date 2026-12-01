@@ -27,3 +27,9 @@ export const monitoring = {
   sentryDsn: context !== 'local' || local ? sentryDsn : '',
   analytics: posthogKey && posthogHost && (context === 'production' || local) ? { key: posthogKey, host: posthogHost, testing: local } : null,
 } as const;
+
+// Accounts (Supabase Auth). The publishable key is made to be public: row-level security protects the data.
+export const accounts = {
+  url: process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+  key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '',
+} as const;

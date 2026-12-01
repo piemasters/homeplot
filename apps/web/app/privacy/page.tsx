@@ -25,6 +25,13 @@ export default function Privacy() {
         receive your internet address and browser details, as any website host does, to send you the pages and keep them secure.
       </p>
 
+      <h2 className={heading}>Accounts, for invited testers</h2>
+      <p>
+        If you’re invited and sign in, your email address and the dates you signed up and signed in are held by Supabase in
+        London. Resend, an email company, delivers the message with your sign-in code. A cookie keeps you signed in on that
+        device until you sign out. We use these only to run your account, and you can ask for it to be deleted at any time.
+      </p>
+
       <h2 className={heading}>Error reports</h2>
       <p>
         If something breaks, a report goes to Sentry, held in the European Union: the error, the page’s path, your browser type
@@ -36,7 +43,7 @@ export default function Privacy() {
       <p>
         If you allow it, PostHog, held in the European Union, records which parts of the site are used (for example, that an
         area was opened, with its census area code) and how quickly pages respond. It uses a random identifier saved in your
-        browser. It records no names or email addresses, doesn’t record your screen, and removes anything after “?” in page
+        browser. If you sign in, this is linked to your account’s identifier. It records no names or email addresses, doesn’t record your screen, and removes anything after “?” in page
         addresses. You can change your choice here at any time; turning it off deletes the identifier from your browser:
       </p>
       <div className="mt-3">

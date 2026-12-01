@@ -1,5 +1,6 @@
 import { brand } from '@app/shared';
 import Link from 'next/link';
+import { AccountLink } from '@/components/account-link';
 import { AreaMap } from '@/components/area-map';
 import { ConsentBanner } from '@/components/consent-banner';
 import { FeatureGate } from '@/components/feature-gate';
@@ -13,9 +14,12 @@ export default function Home() {
         {stage.appStage === 'prototype' && (
           <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-primary">Preview</span>
         )}
-        <Link href="/privacy" className="ml-auto inline-flex min-h-11 items-center text-sm font-bold text-primary underline">
-          Privacy
-        </Link>
+        <nav aria-label="Site" className="ml-auto flex gap-4">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">
+            Privacy
+          </Link>
+          <AccountLink />
+        </nav>
       </header>
       <ConsentBanner />
       <FeatureGate feature="area_map">
