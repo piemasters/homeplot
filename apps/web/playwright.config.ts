@@ -12,7 +12,15 @@ export default defineConfig({
   webServer: {
     command: 'pnpm build && pnpm start --port 3100',
     url: 'http://localhost:3100',
-    env: { NEXT_PUBLIC_TILES_BASE_URL: '/tiles/fixtures' },
+    // Made-up addresses: the tests catch every request to them, so nothing real is sent.
+    env: {
+      NEXT_PUBLIC_TILES_BASE_URL: '/tiles/fixtures',
+      NEXT_PUBLIC_MONITORING_LOCAL: 'true',
+      NEXT_PUBLIC_SENTRY_DSN: 'https://public@errors.test/1',
+      NEXT_PUBLIC_POSTHOG_KEY: 'phc_test',
+      NEXT_PUBLIC_POSTHOG_HOST: 'https://analytics.test',
+      CONTEXT: '',
+    },
     timeout: 180_000,
     reuseExistingServer: false,
   },

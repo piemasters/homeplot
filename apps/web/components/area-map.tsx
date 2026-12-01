@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AreaCard, type SelectedArea } from '@/components/area-card';
 import { Legend } from '@/components/legend';
 import { Button } from '@/components/ui/button';
+import { track } from '@/lib/analytics';
+import { reportError } from '@/lib/errors';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -76,7 +78,9 @@ export function AreaMap({ tilesBaseUrl }: { tilesBaseUrl: string }) {
 
       const select = (point: PointLike) => {
         const [feature] = map.queryRenderedFeatures(point, { layers: ['areas'] });
-        setSelected(feature ? toArea(feature) : null);
+        const area = feature ? toArea(feature) : null;
+        setSelected(area);
+        if (area) void track('area_opened', { source: 'map', oa_code: area.code });
       };
       map.on('click', (event) => select(event.point));
       map.getCanvas().addEventListener('keydown', (event) => {
@@ -87,13 +91,13 @@ export function AreaMap({ tilesBaseUrl }: { tilesBaseUrl: string }) {
         if (event.key === 'Escape') setSelected(null);
       });
       map.on('error', (event) => {
-        console.error(event.error);
+        reportError(event.error);
         // A failed tile after the first draw shouldn't replace a working map.
         setStatus((current) => (current === 'loading' ? 'error' : current));
       });
       map.once('idle', () => setStatus((current) => (current === 'loading' ? 'ready' : current)));
     })().catch((error: unknown) => {
-      console.error(error);
+      reportError(error);
       if (!cancelled) setStatus('error');
     });
     return () => {

@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+# New releases must be at least a day old before they're installed (pnpm's default). Don't add exemptions.
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+# Install scripts that are not run.
+allowBuilds:
+  core-js: false   # only prints a funding message

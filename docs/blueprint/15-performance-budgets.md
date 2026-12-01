@@ -15,7 +15,7 @@ A mid-range Android phone on 4G: Lighthouse's default mobile throttling (simulat
 | Layout shift (CLS) | ≤ 0.1 | Lighthouse CI |
 | Criteria change → map recoloured | ≤ 100 ms | Vitest benchmark of scoring the loaded areas + manual check on a phone |
 | Criteria/view change → ranked list updated | ≤ 200 ms for the top 20 of the loaded features | Vitest benchmark |
-| Map page JavaScript (gzipped, first load) | ≤ 700 KB including MapLibre (raised from 450 KB on 2026-12-01: MapLibre GL JS 6 alone is about 460 KB, and staying on the current version was preferred) | `size-limit` in CI |
+| Map page JavaScript (gzipped, first load) | ≤ 700 KB including MapLibre (raised from 450 KB on 2026-12-01: MapLibre GL JS 6 alone is about 460 KB, and staying on the current version was preferred) | A browser test in CI (`e2e/size.spec.ts`) that adds up what a first visit downloads. Code loaded only after consent isn't counted |
 | Other pages' JavaScript (gzipped) | ≤ 150 KB | `size-limit` in CI |
 | Areas map file: single tile | ≤ 200 KB max, ≤ 80 KB average | ETL publish gate (§4) |
 | Plots map file: single tile | ≤ 500 KB max | ETL publish gate |
