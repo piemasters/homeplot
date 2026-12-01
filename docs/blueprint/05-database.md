@@ -1,4 +1,6 @@
-# 5. Database Schema (`supabase/migrations/0001_init.sql`)
+# 5. Database Schema (`supabase/migrations/`)
+
+Migrations are created with the Supabase CLI, which names them by date. Each phase adds only the tables it needs; this is the full schema they build towards.
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS postgis;
@@ -359,6 +361,7 @@ CREATE TABLE data_issue_reports (
 ```
 
 **Row-level security:**
+- Enable it on **every table in the `public` schema**, because Supabase exposes that schema through its Data API. Data tables have no policies and no grants to the API roles: only the server and the ETL use them.
 - Enable it on every user table.
 - Users can read their own `profiles`, `subscriptions`, `entitlement_overrides`, `usage_counters`, `saved_searches`, `saved_homes`, `home_notifications`, `home_trackers` (through their homes), `moving_plans` and `moving_tasks` (through their plans) rows.
 - Users can write only `profiles`, `saved_searches`, `saved_homes`, `home_trackers`, `moving_plans` and `moving_tasks`, plus `read_at` on their own `in_app` notifications; everything else is written by the service role (server, Stripe webhook, ETL and alerts worker). Creating a saved home, tracker or moving plan goes through the API so the `saved_homes`, `home_trackers` and `moving_plans` limits are checked (§9.4).

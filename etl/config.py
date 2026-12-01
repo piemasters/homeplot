@@ -1,0 +1,36 @@
+"""Paths, settings files and environment values. Secrets are read, never printed."""
+import os
+import pathlib
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ETL = ROOT / "etl"
+RAW = ROOT / "data" / "raw"
+STAGE = ROOT / "data" / "stage"
+SOURCES = ETL / "sources.yaml"
+
+
+def load_yaml(path):
+    return yaml.safe_load(pathlib.Path(path).read_text())
+
+
+def metrics():
+    return load_yaml(ROOT / "packages" / "shared" / "metrics.yaml")
+
+
+def coverage():
+    return load_yaml(ETL / "coverage.yaml")
+
+
+def env(name):
+    """A value from the environment, or from the git-ignored .env.local."""
+    if name in os.environ:
+        return os.environ[name]
+    local = ROOT / ".env.local"
+    if local.exists():
+        for line in local.read_text().splitlines():
+            key, sep, value = line.strip().partition("=")
+            if sep and key == name:
+                return value.strip().strip("\"'")
+    raise SystemExit(f"{name} is not set (see .env.local.example)")

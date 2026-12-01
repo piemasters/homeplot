@@ -1,0 +1,85 @@
+# Every dataset the ETL uses, declared once (§2.1). The downloader reads only this file.
+# `sha256` and `downloaded_at` are filled in by the downloader. Changing a version is its own pull request.
+
+oa_boundaries:
+  name: Output Areas (December 2021) boundaries, generalised clipped
+  publisher: Office for National Statistics
+  url: https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/OA_2021_EW_BGC_V2_RUC/FeatureServer/0/query
+  version: "V2"
+  format: arcgis
+  where: "OA21CD LIKE 'E%'"
+  fields: [OA21CD]
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+    - "Contains OS data © Crown copyright and database right 2026"
+  sha256: 144e13d27769aac852adbd40bfe950387a7d083c162c9737afaea83dbe97b43d
+  downloaded_at: '2026-12-01'
+
+oa_centroids:
+  name: Output Areas (2021) population-weighted centroids
+  publisher: Office for National Statistics
+  url: https://services-eu1.arcgis.com/6BsumkdKnml1ntNV/arcgis/rest/services/2021_OA_Population_Weighted_Centroid/FeatureServer/0/query
+  version: "2021"
+  format: arcgis
+  where: "CODE LIKE 'E%'"
+  fields: [CODE]
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+  notes: Published on the ONS portal that was in alpha in 2026; the older portal's copy needed a sign-in.
+  sha256: b86d2576a4dfe6728d2f88cc6e6ff9cb60cd651ab6af33c928bd9882984d599c
+  downloaded_at: '2026-12-01'
+
+oa_lsoa_msoa:
+  name: Output Area to LSOA and MSOA lookup (December 2021)
+  publisher: Office for National Statistics
+  url: https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/OA_LSOA_MSOA_EW_DEC_2021_LU_v3/FeatureServer/0/query
+  version: "2021-v3"
+  format: arcgis_table
+  where: "OA21CD LIKE 'E%'"
+  fields: [OA21CD, LSOA21CD, MSOA21CD]
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+  notes: Exact-fit official lookup.
+  sha256: 765ed7b9e60003751ea0f1e7bd57b32bb683856a7f1a4c28d2ae205604530c4d
+  downloaded_at: '2026-12-01'
+
+oa_district_region:
+  name: Output Area to district and region lookup (2025)
+  publisher: Office for National Statistics
+  url: https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/OA21_PARNCP25_LAD_CTYUA_RGN_CTRY_EW_LU/FeatureServer/0/query
+  version: "2025"
+  format: arcgis_table
+  where: "OA21CD LIKE 'E%'"
+  fields: [OA21CD, LAD25CD, RGN25CD]
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+  notes: Exact-fit official lookup; district codes as in 2025.
+  sha256: 1445e7570171feba8376ec681009529b3441b40c3cd9b199f374d74cb132084a
+  downloaded_at: '2026-12-01'
+
+os_open_greenspace:
+  name: OS Open Greenspace
+  publisher: Ordnance Survey
+  url: https://api.os.uk/downloads/v1/products/OpenGreenspace/downloads?area=GB&format=GeoPackage&redirect
+  version: "2026-10"
+  format: zip
+  member: "*.gpkg"
+  refresh: six-monthly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains OS data © Crown copyright and database right 2026"
+  sha256: a73b6048d06450ee14d5b9dbafb1061cc38698ad680ed0d333d3f2c72c1d2b25
+  downloaded_at: '2026-12-01'

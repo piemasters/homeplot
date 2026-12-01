@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+/* Theme tokens from the agreed design (docs/design/design-decisions.md). Match colours come from
+   packages/shared, never from here (§18.2). */
+@theme {
+  --color-background: #fcfbf9;
+  --color-foreground: #1f2421;
+  --color-muted: #efeeea;
+  --color-muted-foreground: #59615d;
+  --color-border: #e3e2dd;
+  --color-primary: #74355f;
+  --color-primary-foreground: #ffffff;
+  --color-accent: #f4e9f0;
+  --color-success: #1f6b45;
+  --color-warning: #8a5200;
+  --color-danger: #b3261e;
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}

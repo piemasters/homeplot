@@ -1,0 +1,66 @@
+"""Prepares England's areas and scores them. Output: tables in data/stage/etl.duckdb."""
+import duckdb
+
+import config
+import download
+import scoring
+
+
+def connect(path=None):
+    config.STAGE.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect(str(path or config.STAGE / "etl.duckdb"))
+    con.execute("INSTALL spatial")
+    con.execute("LOAD spatial")
+    con.execute("SET geometry_always_xy = true")
+    return con
+
+
+def sql_path(key, sources):
+    return str(download.target(key, sources[key])).replace("'", "''")
+
+
+def areas_lookup(con, lsoa_msoa, district_region):
+    """Table `lookup`: each English area's neighbourhood, district and region codes."""
+    con.execute(f"""
+        CREATE OR REPLACE TABLE lookup AS
+        SELECT n.OA21CD AS oa_code, n.LSOA21CD AS lsoa_code, n.MSOA21CD AS msoa_code,
+               d.LAD25CD AS lad_code, d.RGN25CD AS region_code
+        FROM read_json('{lsoa_msoa}', format = 'newline_delimited') n
+        JOIN read_json('{district_region}', format = 'newline_delimited') d USING (OA21CD)""")
+
+
+def main():
+    sources = config.load_yaml(config.SOURCES)
+    con = connect()
+    print("areas", flush=True)
+    areas_lookup(con, sql_path("oa_lsoa_msoa", sources), sql_path("oa_district_region", sources))
+    con.execute(f"""
+        CREATE OR REPLACE TABLE boundaries AS
+        SELECT OA21CD AS oa_code, ST_MakeValid(geom) AS geom FROM ST_Read('{sql_path("oa_boundaries", sources)}')""")
+    con.execute(f"""
+        CREATE OR REPLACE TABLE centroids AS
+        SELECT CODE AS oa_code, geom FROM ST_Read('{sql_path("oa_centroids", sources)}')""")
+    # `areas` holds every English area; `centre` is the population-weighted centroid in metres.
+    con.execute("""
+        CREATE OR REPLACE TABLE areas AS
+        SELECT b.oa_code, l.lsoa_code, l.msoa_code, l.lad_code, l.region_code, b.geom, c.geom AS centre_lnglat,
+               ST_Transform(c.geom, 'EPSG:4326', 'EPSG:27700') AS centre
+        FROM boundaries b JOIN lookup l USING (oa_code) JOIN centroids c USING (oa_code)""")
+    print("green space sites", flush=True)
+    layer = "greenspace_site"
+    con.execute(f"""
+        CREATE OR REPLACE TABLE sites AS
+        SELECT "function" AS function, ST_MakeValid(ST_Force2D(geometry)) AS geom
+        FROM ST_Read('{sql_path("os_open_greenspace", sources)}', layer = '{layer}')""")
+    print("green space scores", flush=True)
+    scoring.greenspace(con, config.metrics()["metrics"]["greenspace"]["method"])
+    for row in con.execute("""
+            SELECT count(*), min(greenspace_pct), max(greenspace_pct), round(median(area_m2)), round(median(park_m))
+            FROM greenspace""").fetchall():
+        count, low, high, area, park = row
+        print(f"areas scored {count}, score {low} to {high}, median green space {area:.0f} m2, median distance to a park {park:.0f} m")
+    con.close()
+
+
+if __name__ == "__main__":
+    main()

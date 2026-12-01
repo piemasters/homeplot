@@ -1,0 +1,15 @@
+# The districts loaded into the database and map files in Stage 0 (D3). Scores are still ranked across all England.
+england_output_areas: 178605
+districts:
+  E09000008: Croydon
+  E09000029: Sutton
+  E09000024: Merton
+  E09000022: Lambeth
+  E09000006: Bromley
+  E09000032: Wandsworth
+  E07000211: Reigate and Banstead
+  E09000021: Kingston upon Thames
+  E07000215: Tandridge
+  E07000208: Epsom and Ewell
+  E09000028: Southwark
+  E09000023: Lewisham
