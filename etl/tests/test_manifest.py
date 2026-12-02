@@ -16,7 +16,9 @@ def test_a_source_without_a_licence_is_rejected():
 
 def test_manifest_lists_each_credit_once_and_names_the_version():
     sources = config.load_yaml(config.SOURCES)
-    data = publish.manifest(7, [0, 1, 2, 3], sources, ["oa_boundaries", "os_open_greenspace", "basemap"])
+    bands = {"dstf": [0, 300, 400, 550, 800]}
+    data = publish.manifest(7, [0, 1, 2, 3], sources, ["oa_boundaries", "os_open_greenspace", "basemap"], bands)
+    assert data["shading"] == {"prices": bands}
     assert data["areas"]["file"] == "areas-v7.pmtiles"
     assert [layer["id"] for layer in data["areas"]["layers"]] == ["msoa", "lsoa", "oa"]
     assert data["basemap"]["file"] == f"basemap-{sources['basemap']['version']}.pmtiles"

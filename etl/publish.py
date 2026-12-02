@@ -20,7 +20,7 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
 
 
-def manifest(version, bounds, sources, used):
+def manifest(version, bounds, sources, used, price_bands):
     """The tiles.json content (packages/shared `TilesManifest`)."""
     layers = [{"id": layer["id"], "minZoom": layer["min_zoom"], "maxZoom": layer["max_zoom"]} for layer in build_tiles.settings()["layers"]]
     lines = []
@@ -30,6 +30,7 @@ def manifest(version, bounds, sources, used):
         "dataVersion": version,
         "areas": {"file": f"areas-v{version}.pmtiles", "layers": layers, "bounds": bounds},
         "basemap": {"file": f"basemap-{sources['basemap']['version']}.pmtiles", "maxZoom": sources["basemap"]["maxzoom"]},
+        "shading": {"prices": price_bands},
         "attribution": lines,
     }
 
@@ -248,7 +249,7 @@ def make_current(version):
 def publish(con, built):
     sources = config.load_yaml(config.SOURCES)
     version = load(con, sources)
-    data = manifest(version, built["bounds"], sources, [key for key, s in sources.items() if s.get("in_map_file")])
+    data = manifest(version, built["bounds"], sources, [key for key, s in sources.items() if s.get("in_map_file")], built["price_bands"])
     bucket, client = config.env("R2_BUCKET_NAME"), r2()
     name = data["areas"]["file"]
     uploads = [(built["pmtiles"], name)]

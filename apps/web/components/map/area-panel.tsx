@@ -1,6 +1,5 @@
-import { HOUSE_TYPES, matchBands, metrics, priceBands, priceBasis, type AreaFigures, type AreaLevel, type HouseType } from '@app/shared';
+import { HOUSE_TYPES, matchBands, metrics, priceBands, priceBasis, priceFor, typesKey, typesName, type AreaFigures, type AreaLevel, type HouseType } from '@app/shared';
 import { CloseIcon } from '@/components/icons';
-import { typeName } from '@/components/map/legend';
 import type { Shading } from '@/lib/map-style';
 
 const KIND: Record<AreaLevel, string> = { oa: 'Area', lsoa: 'Neighbourhood', msoa: 'Wider neighbourhood' };
@@ -12,6 +11,8 @@ const FLOOD = {
 const SURFACE = { 0: 'Surface water flooding: very low risk', 1: 'Surface water flooding: low risk', 2: 'Surface water flooding: medium risk', 3: 'Surface water flooding: high risk' } as const;
 const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+const TYPE_LABEL = metrics.prices.property_types;
+const typeRow = (type: HouseType) => (type === 'F' ? 'Flats' : TYPE_LABEL[type]);
 const compact = (pound: number) => (pound >= 1_000_000 ? `£${+(pound / 1_000_000).toFixed(1)}m` : `£${Math.round(pound / 1000)}k`);
 
 function Warn({ children, on }: { children: string; on: boolean }) {
@@ -24,12 +25,12 @@ function Warn({ children, on }: { children: string; on: boolean }) {
 }
 
 /** The tile at the top: whatever the map is coloured by, in the colour it has on the map. */
-function Headline({ area, shading }: { area: AreaFigures; shading: Shading }) {
+function Headline({ area, shading, priceEdges }: { area: AreaFigures; shading: Shading; priceEdges?: readonly number[] }) {
   const dark = (index: number) => index >= 3; // white text only where it reads clearly (4.5:1)
   if (shading.kind === 'price') {
-    const figure = area.prices[shading.type];
-    const bands = priceBands(shading.type);
-    const index = figure ? bands.findLastIndex((band) => figure.median / 1000 >= band.min) : -1;
+    const figure = priceFor(area, shading.types);
+    const bands = priceBands(priceEdges ?? [0, 1, 2, 3, 4]);
+    const index = figure && priceEdges ? bands.findLastIndex((band) => figure.median / 1000 >= band.min) : -1;
     return (
       <div className="flex items-start gap-3">
         <div aria-hidden="true" className="flex size-14 flex-none items-center justify-center rounded-2xl border border-black/10 px-1 text-base font-extrabold"
@@ -38,7 +39,7 @@ function Headline({ area, shading }: { area: AreaFigures; shading: Shading }) {
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold sm:text-lg">
-            {figure ? `Median ${typeName(shading.type)} price: ${pounds.format(figure.median)}` : `Median ${typeName(shading.type)} price: not enough sales`}
+            {figure ? `Median price, ${typesName(shading.types)}: ${pounds.format(figure.median)}` : `Median price, ${typesName(shading.types)}: not enough sales`}
           </h2>
           {figure && <p className="text-sm text-muted-foreground">{capital(priceBasis(figure))}.</p>}
         </div>
@@ -68,16 +69,23 @@ function Headline({ area, shading }: { area: AreaFigures; shading: Shading }) {
 }
 
 /** The figures for one area, as a card: the figure the map is coloured by first, then prices, flooding and the rest. */
-export function AreaPanel({ area, shading, onClose }: { area: AreaFigures; shading: Shading; onClose: () => void }) {
+export function AreaPanel({ area, shading, priceEdges, onClose }: { area: AreaFigures; shading: Shading; priceEdges?: readonly number[]; onClose: () => void }) {
   const larger = area.level === 'lsoa' || area.level === 'msoa';
   const kind = area.level ? KIND[area.level] : 'Area';
   const priceHeadline = shading.kind === 'price';
+  // All types first, then each type; when several but not all are chosen, that choice goes at the top.
+  const everything: HouseType[] = [...HOUSE_TYPES];
+  const rows = [
+    ...(priceHeadline && shading.types.length > 1 && shading.types.length < HOUSE_TYPES.length ? [{ label: capital(typesName(shading.types)), types: shading.types }] : []),
+    { label: 'All types of home', types: everything },
+    ...HOUSE_TYPES.map((type) => ({ label: typeRow(type), types: [type] })),
+  ];
   // A larger area shows the worst of the areas inside it.
   const highest = larger ? ` (the highest anywhere in this ${area.level === 'msoa' ? 'wider neighbourhood' : 'neighbourhood'})` : '';
   return (
     <section aria-label="Selected area" className="flex flex-col gap-4 p-4">
       <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1"><Headline area={area} shading={shading} /></div>
+        <div className="min-w-0 flex-1"><Headline area={area} shading={shading} priceEdges={priceEdges} /></div>
         <button type="button" onClick={onClose} className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-full bg-accent text-primary">
           <CloseIcon />
           <span className="sr-only">Close</span>
@@ -96,14 +104,14 @@ export function AreaPanel({ area, shading, onClose }: { area: AreaFigures; shadi
       )}
 
       <section aria-label="Median prices">
-        <h3 className="mb-2 text-base font-extrabold">{priceHeadline ? 'All house types' : 'Median sold prices'}</h3>
+        <h3 className="mb-2 text-base font-extrabold">{priceHeadline ? 'All the choices' : 'Median sold prices'}</h3>
         <ul className="flex flex-col gap-2">
-          {HOUSE_TYPES.map((type: HouseType) => {
-            const figure = area.prices[type];
-            const chosen = priceHeadline && shading.type === type;
+          {rows.map(({ label, types }) => {
+            const figure = priceFor(area, types);
+            const chosen = priceHeadline && typesKey(types) === typesKey(shading.types);
             return (
-              <li key={type} className={`flex items-baseline justify-between gap-3 rounded-2xl px-3 py-2 text-sm ${chosen ? 'border-2 border-primary bg-accent' : 'bg-muted'}`}>
-                <span className="font-bold">{capital(typeName(type))}</span>
+              <li key={label} className={`flex items-baseline justify-between gap-3 rounded-2xl px-3 py-2 text-sm ${chosen ? 'border-2 border-primary bg-accent' : 'bg-muted'}`}>
+                <span className="font-bold">{label}</span>
                 {figure ? (
                   <span className="text-right">
                     <strong>{pounds.format(figure.median)}</strong>

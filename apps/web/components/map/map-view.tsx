@@ -44,7 +44,7 @@ interface State {
 /** Shading, overlays and the selected outline are changed in place, so the map doesn't reload. */
 function applyState(map: MapLibreMap, manifest: TilesManifest, { shading, overlays, selectedCode }: State) {
   for (const layer of manifest.areas.layers) {
-    map.setPaintProperty(fillId(layer.id), 'fill-color', fillColour(shading));
+    map.setPaintProperty(fillId(layer.id), 'fill-color', fillColour(shading, manifest));
     for (const name of Object.keys(OVERLAYS) as OverlayId[]) {
       map.setLayoutProperty(overlayId(layer.id, name), 'visibility', overlays.includes(name) ? 'visible' : 'none');
     }

@@ -251,36 +251,7 @@ export const metrics = {
     "window_months": 24,
     "stored_months": 60,
     "min_sales": 8,
-    "shading_bands_k": {
-      "D": [
-        0,
-        800,
-        1200,
-        1800,
-        2800
-      ],
-      "S": [
-        0,
-        550,
-        750,
-        1000,
-        1500
-      ],
-      "T": [
-        0,
-        450,
-        650,
-        900,
-        1400
-      ],
-      "F": [
-        0,
-        250,
-        350,
-        500,
-        800
-      ]
-    },
+    "shading_round_k": 10,
     "levels": [
       "oa",
       "lsoa",
@@ -494,12 +465,7 @@ export const metrics = {
       "surface_water_risk": "sw",
       "population": "pop"
     },
-    "prices": {
-      "D": "pd",
-      "S": "ps",
-      "T": "pt",
-      "F": "pf"
-    }
+    "price_property_prefix": "p"
   },
   "crime": {
     "window_months": 24,

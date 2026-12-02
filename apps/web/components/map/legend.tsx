@@ -1,8 +1,5 @@
-import { matchBands, metrics, priceBands, type Band, type HouseType } from '@app/shared';
+import { matchBands, metrics, priceBands, typesName, type Band } from '@app/shared';
 import { OVERLAYS, type OverlayId, type Shading } from '@/lib/map-style';
-
-const TYPE_NAME: Record<HouseType, string> = { D: 'detached', S: 'semi-detached', T: 'terraced', F: 'flat' };
-export const typeName = (type: HouseType) => TYPE_NAME[type];
 
 function Swatches({ bands, dark }: { bands: Band[]; dark: number }) {
   return (
@@ -33,7 +30,7 @@ function OverlayKey({ id }: { id: OverlayId }) {
 }
 
 /** What the colours mean, in words and in colour (§18.2), then what is drawn on top. */
-export function Legend({ shading, overlays }: { shading: Shading; overlays: readonly OverlayId[] }) {
+export function Legend({ shading, overlays, priceEdges }: { shading: Shading; overlays: readonly OverlayId[]; priceEdges?: readonly number[] }) {
   if (shading.kind === 'none' && overlays.length === 0) return null;
   return (
     <div className="rounded-2xl bg-white px-3 py-2 shadow-lg">
@@ -46,8 +43,8 @@ export function Legend({ shading, overlays }: { shading: Shading; overlays: read
             </>
           ) : (
             <>
-              <p className="mb-1 text-[11px] font-bold">Median {typeName(shading.type)} price · darker is dearer</p>
-              <Swatches bands={priceBands(shading.type)} dark={3} />
+              <p className="mb-1 text-[11px] font-bold">Median price: {typesName(shading.types)} · darker is dearer</p>
+              {priceEdges && <Swatches bands={priceBands(priceEdges)} dark={3} />}
             </>
           )}
           <p className="mt-1 text-[11px] text-muted-foreground">Grey: no figure</p>
