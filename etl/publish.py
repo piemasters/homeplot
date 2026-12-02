@@ -85,8 +85,9 @@ def load(con, sources, keep=True):
             SELECT m.oa_code, m.property_type, m.median, m.n, m.level FROM price_medians m JOIN areas a USING (oa_code)
             WHERE a.lad_code IN ({districts}) ORDER BY m.oa_code, m.property_type""").fetchall():
         medians.setdefault(code, []).append((kind, median, n, level))
-    extras = {code: (rail, inside) for code, rail, inside in con.execute(
-        "SELECT t.oa_code, t.rail_m, c.in_conservation_area FROM transport t JOIN conservation c USING (oa_code)").fetchall()}
+    extras = {code: (rail, inside, crimes, level) for code, rail, inside, crimes, level in con.execute(
+        "SELECT t.oa_code, t.rail_m, c.in_conservation_area, s.crimes, s.level FROM transport t JOIN conservation c USING (oa_code) "
+        "JOIN safety s USING (oa_code)").fetchall()}
     flood = dict(con.execute("SELECT oa_code, flood_zone FROM flood").fetchall())
     surface = dict(con.execute("SELECT oa_code, surface_water_risk FROM surface_water").fetchall())
     index = con.execute("SELECT area_code, month, property_type, index_value, average_price, sales_volume, provisional FROM hpi").fetchall()
@@ -128,7 +129,7 @@ def load(con, sources, keep=True):
             ON CONFLICT (oa_code) DO UPDATE SET lsoa_code = excluded.lsoa_code, msoa_code = excluded.msoa_code,
                 lad_code = excluded.lad_code, region_code = excluded.region_code, geom = excluded.geom,
                 pop_centroid = excluded.pop_centroid, population = excluded.population""")
-        columns = ", ".join(["oa_code", "data_version_id", *score_columns, "median_price", "demographics", "flood_zone", "surface_water_risk", "nearest_station_m", "in_conservation_area"])
+        columns = ", ".join(["oa_code", "data_version_id", *score_columns, "median_price", "demographics", "flood_zone", "surface_water_risk", "nearest_station_m", "in_conservation_area", "crime_count_24m", "crime_level"])
         with cur.copy(f"COPY oa_metrics ({columns}) FROM STDIN") as copy:
             for code, *values in scores:
                 copy.write_row((code, version, *values, json_text(medians.get(code, [])), demographics[code], flood[code], surface[code], *extras[code]))

@@ -84,8 +84,8 @@ def layer_tables(con, districts):
     # Each score travels as its own short property, and a second one for the comparison within its region.
     own = ", ".join(f"{m}.{m}_pct AS {m}, {m}.{m}_pct_region AS {m}_region" for m in metric_ids)
     average = ", ".join(
-        f"CAST(round(sum({m}.{m}_pct * t.residents) / nullif(sum(t.residents), 0)) AS INTEGER) AS {m}, "
-        f"CAST(round(sum({m}.{m}_pct_region * t.residents) / nullif(sum(t.residents), 0)) AS INTEGER) AS {m}_region" for m in metric_ids)
+        f"CAST(round(sum({m}.{m}_pct * t.residents) / nullif(sum(CASE WHEN {m}.{m}_pct IS NOT NULL THEN t.residents END), 0)) AS INTEGER) AS {m}, "
+        f"CAST(round(sum({m}.{m}_pct_region * t.residents) / nullif(sum(CASE WHEN {m}.{m}_pct_region IS NOT NULL THEN t.residents END), 0)) AS INTEGER) AS {m}_region" for m in metric_ids)
     # Output Areas try their own sales, then their neighbourhood's, then the wider neighbourhood's; larger areas the same
     # from their own size up (§6.1).
     plans = {"oa": [("po", "o"), ("pl", "l"), ("pm", "m")], "lsoa": [("pl", "l"), ("pm", "m")], "msoa": [("pm", "m")]}

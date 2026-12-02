@@ -25,7 +25,7 @@ def main(argv):
         build.main()
     con = build.connect()
     cover = config.coverage()
-    fail(gate.check_scores(con, cover["england_output_areas"], cover["districts"], config.built_metrics()))
+    fail(gate.check_scores(con, cover["england_output_areas"], cover["districts"], config.built_metrics(), config.allowed_gaps()))
     print("score checks passed", flush=True)
     settings = config.metrics()["prices"]
     fail(gate.check_prices(con, settings["min_sales"], settings["levels"]))
@@ -36,6 +36,14 @@ def main(argv):
     print("flood checks passed", flush=True)
     fail(gate.check_surface_water(con, cover["districts"], config.metrics()["measures"]["surface_water_risk"]["bands"]))
     print("surface water checks passed", flush=True)
+    settings_schools = config.metrics()["metrics"]["schools"]["method"]
+    crime_settings = config.metrics()["crime"]
+    fail(gate.check_crime(con, cover["districts"], crime_settings["window_months"], crime_settings["min_forces"]))
+    print("crime checks passed", flush=True)
+    fail(gate.check_schools(con, settings_schools["min_schools"], settings_schools["max_distance_only_share"]))
+    print("school checks passed", flush=True)
+    fail(gate.check_amenities(con, config.metrics()["metrics"]["amenities"]["method"]["min_places"], config.metrics()["metrics"]["amenities"]["method"]["categories"]))
+    print("amenity checks passed", flush=True)
     fail(gate.check_conservation(con, cover["districts"]))
     fail(gate.check_hpi(con, cover["districts"], config.metrics()["home"]["hpi_provisional_months"]))
     print("conservation and price index checks passed", flush=True)

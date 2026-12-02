@@ -311,7 +311,10 @@ Nothing is published unless all of these pass: England has the expected number o
 - **Done and checked on real data:** deprivation (IMD 2025, by LSOA, scored nationally and by region), transport (nearest station within 5 km weighted 0.6, bus stops within 400 m weighted 0.4), conservation areas (inside when more than 10% of the area is covered), UK House Price Index (10,575 rows for the coverage districts, their regions and England, last months marked provisional). Rehearsal load passed at 261 MB of 400 MB.
 - **Station distance** is capped at the 5 km search distance, so "5000" means none nearer. Larger areas show their furthest area.
 - **New table** `uk_hpi` (migration `20261202213451`), one copy per data version, removed with old versions.
-- **Still to do:** schools (GIAS and Ofsted), crime (needs police.zip), amenities (needs osm_england.osm.pbf), tags and overall grades, plot boundaries. Weights and thresholds stay drafts until D7.
+- **Crime (published as version 13):** 9.0 million located crimes over the 24 months to September 2026, anti-social behaviour left out. An area uses its own rate if it has at least 20 crimes, otherwise its neighbourhood's, then the wider neighbourhood's (§6.1). **Greater Manchester Police supplies no data**, so its 8,663 areas (4.9% of England) have no safety score. Forces missing some months (Gloucestershire, Cumbria) are scaled up to a full window. The gate allows up to 6% unscored.
+- **Schools:** 20,087 open state schools; best result used per D6 (report card 3,366, legacy overall 6,603, legacy areas 2,939, named ungraded grade 4,075, distance only 3,104). Draft weights in `metrics.yaml`: the best three nearby of each kind, fading in a line to the radius, primary and secondary counting equally.
+- **Amenities:** 175,000 places from OpenStreetMap (cafes, pubs, restaurants, shops, surgeries and others). Counted within 800 m, up to three per category. Parks are left out because green space covers them.
+- **Still to do:** tags and overall grades, plot boundaries, the crime trend table. Weights and thresholds stay drafts until D7.
 
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.

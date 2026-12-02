@@ -37,7 +37,7 @@ metrics:
     label: Schools
     description: State schools close by, weighted by inspection result and distance.
     direction: higher
-    built: false
+    built: true
     in_tiles: true
     column: schools_pct
     default_weight: 1         # DRAFT (D7)
@@ -47,21 +47,34 @@ metrics:
       secondary_radius_m: 3000
       # Which result counts, in order (decision D6). How each converts to a weight is set in phase 5.
       outcome_order: [report_card, legacy_overall, legacy_areas, ungraded_named_grade, distance_only]
-      outcome_weights: null
-      distance_decay: null    # set in phase 5
+      # DRAFT (D7). Each outcome becomes a quality from 0 to 1, from the first outcome in the order above that a school has.
+      # A school with none counts at `unknown_quality`. Results that belong to a predecessor school are not used.
+      outcome_weights:
+        # The six core areas of a report card are averaged. A school that doesn't meet safeguarding standards counts as 0.
+        report_card: { Exceptional: 1.0, Strong standard: 0.85, Expected standard: 0.6, Needs attention: 0.3, Urgent improvement: 0.0 }
+        legacy: { "1": 1.0, "2": 0.75, "3": 0.35, "4": 0.0 }      # overall effectiveness, or the average of the four area grades
+        ungraded: { School remains Outstanding: 1.0, School remains Good: 0.75, School remains Good (Improving) - S5 Next: 0.75 }
+        unknown_quality: 0.5
+      distance_decay: linear    # a school counts in full beside the home and fades to nothing at the radius
+      top_n: 3                  # the best three schools of each kind nearby are averaged (fewer count as zero)
+      phase_weights: { primary: 0.5, secondary: 0.5 }
+      min_schools: 15000          # the gate: fewer open state schools than this means the files are wrong
+      max_distance_only_share: 0.30
 
   safety:
     label: Safety
     description: Recorded crime per 1,000 residents over 24 months. Lower rates score higher.
     direction: higher         # the score is already inverted
-    built: false
+    built: true
     in_tiles: true
     column: safety_pct
     default_weight: 1         # DRAFT (D7)
     sources: [police, census_ts001]
     method:
       months: 24
-      smoothing: neighbouring_areas
+      # DRAFT (D7): small areas use their neighbourhood's figures instead (§6.1), then the wider neighbourhood's
+      roll_up: true
+      max_unscored_share: 0.06   # Greater Manchester Police supplies no data, so its areas have no safety score (about 5%)
 
   transport:
     label: Transport
@@ -85,15 +98,26 @@ metrics:
     label: Amenities
     description: Everyday shops and services within a walk.
     direction: higher
-    built: false
+    built: true
     in_tiles: true
     column: amenities_pct
     default_weight: 1         # DRAFT (D7)
-    sources: [openstreetmap, oa_centroids]
+    sources: [osm_england, oa_centroids]
     method:
       radius_m: 800
-      categories: [supermarket, cafe, restaurant, pub, gym, gp, pharmacy, park, playground]
-      diminishing_returns: null   # set in phase 5
+      # DRAFT (D7). Parks are not counted here: green space has its own score. Each category counts up to `cap_per_category`
+      # places (the fourth cafe adds nothing), so variety matters more than a crowd of one kind.
+      categories:
+        supermarket: { shop: [supermarket] }
+        cafe:        { amenity: [cafe] }
+        restaurant:  { amenity: [restaurant] }
+        pub:         { amenity: [pub, bar] }
+        gym:         { leisure: [fitness_centre, sports_centre] }
+        gp:          { amenity: [doctors] }
+        pharmacy:    { amenity: [pharmacy] }
+        playground:  { leisure: [playground] }
+      cap_per_category: 3
+      min_places: 100000          # the gate
 
   greenspace:
     label: Green space
@@ -270,6 +294,8 @@ tiles:
 crime:
   window_months: 24
   min_count: 20                       # §6.1: otherwise roll up
+  min_forces: 40                      # forces supplying the latest month (Greater Manchester supplies none)
+  left_out: [Anti-social behaviour]   # not recorded crime
   levels: [oa, lsoa, msoa]
 
 # Area tags (§6.3), computed by the data pipeline. DRAFT thresholds, checked in phase 5.

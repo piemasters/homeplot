@@ -1,13 +1,16 @@
 """Prepares England's areas and scores them. Output: tables in data/stage/etl.duckdb."""
 import duckdb
 
+import amenities
 import census
 import config
+import crime
 import designations
 import download
 import flood
 import hpi
 import prices
+import schools
 import scoring
 import surface_water
 from build_tiles import quoted
@@ -74,6 +77,12 @@ def main():
     prices.build_prices(con, sources, config.metrics()["prices"])
     print("census", flush=True)
     census.build_census(con, sources, config.metrics()["census"])
+    print("schools", flush=True)
+    schools.build_schools(con, sources, config.metrics()["metrics"]["schools"]["method"])
+    print("amenities", flush=True)
+    amenities.build_amenities(con, sources, config.metrics()["metrics"]["amenities"]["method"])
+    print("crime", flush=True)
+    crime.build_crime(con, sources, config.metrics()["metrics"]["safety"]["method"], config.metrics()["crime"])
     print("flood zones", flush=True)
     flood.build_flood(con, sources, config.metrics()["measures"], quoted(config.coverage()["districts"]))
     print("conservation areas", flush=True)

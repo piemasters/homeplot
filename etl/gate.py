@@ -10,10 +10,12 @@ HOUSE_TYPES = ("D", "S", "T", "F")
 MAX_DROPPED_SHAPES = 0.005        # flood shapes with no area, which are left out (0.12% in October 2026)
 
 
-def check_scores(con, expected_england, districts, metric_ids=("greenspace",)):
+def check_scores(con, expected_england, districts, metric_ids=("greenspace",), allowed_gaps=None):
     """Checks table `areas` and one table per sub-score named for it, with `<id>_pct` and `<id>_pct_region` (§4).
-    Returns a list of problems; empty means pass."""
+    Returns a list of problems; empty means pass. `allowed_gaps` maps a sub-score to the share of areas that may have none
+    (where a data supplier is known to have gaps)."""
     problems = []
+    allowed_gaps = allowed_gaps or {}
     areas = con.execute("SELECT count(*) FROM areas").fetchone()[0]
     if areas != expected_england:
         problems.append(f"England has {areas} areas, expected {expected_england}")
@@ -25,7 +27,7 @@ def check_scores(con, expected_england, districts, metric_ids=("greenspace",)):
             total, empty, low, high, distinct = con.execute(
                 f"SELECT count(*), count(*) - count({column}), min({column}), max({column}), count(DISTINCT {column}) FROM {metric}"
             ).fetchone()
-            if total == 0 or empty:
+            if total == 0 or (empty and empty / total > allowed_gaps.get(metric, 0)):
                 problems.append(f"{column}: {empty} empty values out of {total}")
             elif distinct < 2:
                 problems.append(f"{column}: every value is the same")
@@ -38,6 +40,50 @@ def check_scores(con, expected_england, districts, metric_ids=("greenspace",)):
     missing = sorted(set(districts) - found)
     if missing:
         problems.append(f"no areas for district(s) {', '.join(missing)}")
+    return problems
+
+
+def check_crime(con, districts, months, min_forces):
+    """Checks tables `crime_window`, `crime_coverage`, `crime_points` and `safety` (§4): a full window of months, nearly all
+    the forces in the latest month, and every covered district scored."""
+    problems = []
+    first, last, wanted = con.execute("SELECT first_month, last_month, months FROM crime_window").fetchone()
+    have = con.execute("SELECT count(DISTINCT month) FROM crime_coverage WHERE month BETWEEN ? AND ?", [first, last]).fetchone()[0]
+    if have != months or wanted != months:
+        problems.append(f"crime: {have} months of data from {first} to {last}, expected {months}")
+    forces = con.execute("SELECT count(DISTINCT force) FROM crime_coverage WHERE month = ?", [last]).fetchone()[0]
+    if forces < min_forces:
+        problems.append(f"crime: only {forces} forces supplied {last}, expected at least {min_forces}")
+    unscored = con.execute(f"""SELECT count(*) FROM safety s JOIN areas a USING (oa_code)
+                               WHERE s.safety_pct IS NULL AND a.lad_code IN ({", ".join(repr(d) for d in districts)})""").fetchone()[0]
+    if unscored:
+        problems.append(f"crime: {unscored} areas in the covered districts have no safety score")
+    small = con.execute("SELECT count(*) FROM safety WHERE level = 'msoa' AND crimes < 1").fetchone()[0]
+    if small:
+        problems.append(f"crime: {small} rates rest on no crimes")
+    return problems
+
+
+def check_schools(con, min_schools, max_distance_only_share):
+    """Checks table `school_list` (§4): enough open state schools were read, and not too many have no inspection result."""
+    problems = []
+    total, bare = con.execute("SELECT count(*), count(*) FILTER (WHERE basis = 'distance_only') FROM school_list").fetchone()
+    if total < min_schools:
+        problems.append(f"schools: {total} schools read, expected at least {min_schools}")
+    elif bare / total > max_distance_only_share:
+        problems.append(f"schools: {bare} of {total} have no inspection result (limit {max_distance_only_share:.0%})")
+    return problems
+
+
+def check_amenities(con, min_places, categories):
+    """Checks table `places` (§4): enough places were read, and every category has some."""
+    problems = []
+    total = con.execute("SELECT count(*) FROM places").fetchone()[0]
+    if total < min_places:
+        problems.append(f"amenities: {total} places read, expected at least {min_places}")
+    have = {row[0] for row in con.execute("SELECT DISTINCT category FROM places").fetchall()}
+    for missing in sorted(set(categories) - have):
+        problems.append(f"amenities: no places found for {missing}")
     return problems
 
 

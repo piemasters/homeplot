@@ -39,3 +39,8 @@ def env(name):
             if sep and key == name:
                 return value.strip().strip("\"'")
     raise SystemExit(f"{name} is not set (see .env.local.example)")
+
+
+def allowed_gaps():
+    """Sub-scores that may be missing for a known share of areas (a supplier's gap): {id: share}."""
+    return {mid: m["method"]["max_unscored_share"] for mid, m in metrics()["metrics"].items() if "max_unscored_share" in m.get("method", {})}

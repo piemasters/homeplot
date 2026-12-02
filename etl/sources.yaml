@@ -408,6 +408,8 @@ police:
     - "Contains public sector information licensed under the Open Government Licence v3.0. Source: data.police.uk"
   notes: "Downloaded by hand (1.73 GB) and saved as police.zip in the folder named for the version. Only the street-level files of the latest 24 months are unpacked. Locations are anonymised to nearby points, and some forces have gaps."
 
+  sha256: 282b0129cba81e2d36d54a6d1b931679929950c214901f152d1e857fb3d745b8
+  downloaded_at: '2026-12-02'
 osm_england:
   name: OpenStreetMap England extract (Geofabrik, 1 December 2026)
   publisher: OpenStreetMap contributors, extract by Geofabrik
@@ -422,3 +424,5 @@ osm_england:
   attribution:
     - "© OpenStreetMap contributors"
   notes: "Downloaded by hand (1.72 GB) and saved as osm_england.osm.pbf in the folder named for the version. Used for everyday places such as shops, cafés and pubs."
+  sha256: 70e56a851137d4cb495e570d68a1fc6e12655f86a09c3b619e483c5a4dfecb32
+  downloaded_at: '2026-12-02'
