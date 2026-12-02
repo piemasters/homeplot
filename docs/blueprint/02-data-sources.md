@@ -95,6 +95,8 @@ inspire_polygons:
   # ...
 ```
 
+**Source kinds the downloader understands:** `arcgis` and `arcgis_table` (ONS services), `zip` (one archive and the `member` to read) and `csv_by_year` (a `url_template` with `{year}`, and the list of `years`; its checksum covers all the files). A source with `in_map_file: true` has its attribution shown on the map; the others are credited on the attribution page.
+
 **What it gives us:**
 - **Reproducible runs.** Each data version records which source versions and checksums it was built from: `data_versions.sources` is copied from the manifest. A run can be repeated exactly, and changed upstream files are detected.
 - **Generated pages.** The **attribution page** (§9.9) and the source details on the **methodology page** (§9.7) are generated from the manifest, so licences and credits can't fall out of step with the data actually used.

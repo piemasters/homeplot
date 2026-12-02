@@ -17,6 +17,7 @@ oa_boundaries:
     - "Contains OS data © Crown copyright and database right 2026"
   sha256: 144e13d27769aac852adbd40bfe950387a7d083c162c9737afaea83dbe97b43d
   downloaded_at: '2026-12-01'
+  in_map_file: true
 
 oa_centroids:
   name: Output Areas (2021) population-weighted centroids
@@ -34,6 +35,7 @@ oa_centroids:
   notes: Published on the ONS portal that was in alpha in 2026; the older portal's copy needed a sign-in.
   sha256: b86d2576a4dfe6728d2f88cc6e6ff9cb60cd651ab6af33c928bd9882984d599c
   downloaded_at: '2026-12-01'
+  in_map_file: true
 
 oa_lsoa_msoa:
   name: Output Area to LSOA and MSOA lookup (December 2021)
@@ -51,6 +53,7 @@ oa_lsoa_msoa:
   notes: Exact-fit official lookup.
   sha256: 765ed7b9e60003751ea0f1e7bd57b32bb683856a7f1a4c28d2ae205604530c4d
   downloaded_at: '2026-12-01'
+  in_map_file: true
 
 oa_district_region:
   name: Output Area to district and region lookup (2025)
@@ -68,6 +71,7 @@ oa_district_region:
   notes: Exact-fit official lookup; district codes as in 2025.
   sha256: 1445e7570171feba8376ec681009529b3441b40c3cd9b199f374d74cb132084a
   downloaded_at: '2026-12-01'
+  in_map_file: true
 
 os_open_greenspace:
   name: OS Open Greenspace
@@ -83,3 +87,193 @@ os_open_greenspace:
     - "Contains OS data © Crown copyright and database right 2026"
   sha256: a73b6048d06450ee14d5b9dbafb1061cc38698ad680ed0d333d3f2c72c1d2b25
   downloaded_at: '2026-12-01'
+  in_map_file: true
+
+onspd:
+  name: ONS Postcode Directory (August 2026)
+  publisher: Office for National Statistics
+  url: https://www.arcgis.com/sharing/rest/content/items/9e5a92a3cfb14dc7ad43d6ea7a7b8c7f/data
+  version: "2026-08"
+  format: zip
+  member: "*_UK.csv"
+  refresh: quarterly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+    - "Contains OS data © Crown copyright and database right 2026"
+    - "Contains Royal Mail data © Royal Mail copyright and database right 2026"
+    - "Contains National Statistics data © Crown copyright and database right 2026"
+  notes: Used only to place each sale at its postcode and so in its Output Area. The attribution lines are those ONS requires.
+
+  sha256: ab51f1e82bd5beeb1089c3732ea6e11d62eb5693d619e2c4f4dd8c4baaa69293
+  downloaded_at: '2026-12-02'
+price_paid:
+  name: HM Land Registry Price Paid Data
+  publisher: HM Land Registry
+  url_template: http://prod.publicdata.landregistry.gov.uk.s3-website-eu-west-1.amazonaws.com/pp-{year}.csv
+  years: [2021, 2022, 2023, 2024, 2025, 2026]
+  version: "2026-10"
+  format: csv_by_year
+  refresh: monthly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains HM Land Registry data © Crown copyright and database right 2026. This data is licensed under the Open Government Licence v3.0."
+  notes: Standard (category A) sales of the four house types only. Version is the month of the latest sale in the files.
+  sha256: 0b619ed5ab8eba94ba2a0ef9b894d37b8c0385c31f458d394c3777067f131aa8
+  downloaded_at: '2026-11-29'
+
+census_ts001:
+  name: "Census 2021 TS001: Usual residents, by Output Area"
+  publisher: Office for National Statistics
+  url: https://www.nomisweb.co.uk/output/census/2021/census2021-ts001.zip
+  version: "2021"
+  format: zip
+  member: census2021-ts001-oa.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+
+  sha256: b724c1208b7628c7c558156fcc619446486353a12d0b6e0bf388add225653dc6
+  downloaded_at: '2026-12-02'
+census_ts003:
+  name: "Census 2021 TS003: Household composition, by Output Area"
+  publisher: Office for National Statistics
+  url: https://www.nomisweb.co.uk/output/census/2021/census2021-ts003.zip
+  version: "2021"
+  format: zip
+  member: census2021-ts003-oa.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+
+  sha256: 86f1a4097a2e1cd69e162cd5d36f75ce2f23c05e5da70a81075e36fbde9c92f1
+  downloaded_at: '2026-12-02'
+census_ts044:
+  name: "Census 2021 TS044: Accommodation type, by Output Area"
+  publisher: Office for National Statistics
+  url: https://www.nomisweb.co.uk/output/census/2021/census2021-ts044.zip
+  version: "2021"
+  format: zip
+  member: census2021-ts044-oa.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+
+  sha256: af7b512615ea9d27ad0b2cec715a6cd4b50832482e0f38ca640c906c352f91bd
+  downloaded_at: '2026-12-02'
+census_ts045:
+  name: "Census 2021 TS045: Car or van availability, by Output Area"
+  publisher: Office for National Statistics
+  url: https://www.nomisweb.co.uk/output/census/2021/census2021-ts045.zip
+  version: "2021"
+  format: zip
+  member: census2021-ts045-oa.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+
+  sha256: 95593dcd53247d4458e97edd7454577a63e47fd43be957f0a2460e872efdc070
+  downloaded_at: '2026-12-02'
+census_ts054:
+  name: "Census 2021 TS054: Tenure, by Output Area"
+  publisher: Office for National Statistics
+  url: https://www.nomisweb.co.uk/output/census/2021/census2021-ts054.zip
+  version: "2021"
+  format: zip
+  member: census2021-ts054-oa.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+
+  sha256: aa07311021776a93fdd7e8f6b3ad261b919305ef821ae68174fb1a66b85304c2
+  downloaded_at: '2026-12-02'
+census_ts062:
+  name: "Census 2021 TS062: National Statistics Socio-economic Classification (NS-SeC), by Output Area"
+  publisher: Office for National Statistics
+  url: https://www.nomisweb.co.uk/output/census/2021/census2021-ts062.zip
+  version: "2021"
+  format: zip
+  member: census2021-ts062-oa.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+
+  sha256: d688c8079226055e8350b0578a5f0cb10dc942b934e22bcd3958eae2ff0d1404
+  downloaded_at: '2026-12-02'
+census_ts066:
+  name: "Census 2021 TS066: Economic activity status, by Output Area"
+  publisher: Office for National Statistics
+  url: https://www.nomisweb.co.uk/output/census/2021/census2021-ts066.zip
+  version: "2021"
+  format: zip
+  member: census2021-ts066-oa.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+
+  sha256: eb9d792d4b9d196b2e36ab558af2ad85f52f5f2f2643b3895b42cd4fad068d1a
+  downloaded_at: '2026-12-02'
+census_ts067:
+  name: "Census 2021 TS067: Highest level of qualification, by Output Area"
+  publisher: Office for National Statistics
+  url: https://www.nomisweb.co.uk/output/census/2021/census2021-ts067.zip
+  version: "2021"
+  format: zip
+  member: census2021-ts067-oa.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+  sha256: 50ad42457e987dbaa6732de831f1e4dcc57d551d2afeca92fabc3787f3213401
+  downloaded_at: '2026-12-02'
+
+ea_flood_zones:
+  name: "Flood Map for Planning: Flood Zones 2 and 3 (rivers and sea)"
+  publisher: Environment Agency
+  url: https://environment.data.gov.uk/spatialdata/flood-map-for-planning-flood-zones/ogc/features/v1/collections/Flood_Zones_2_3_Rivers_and_Sea/items
+  version: "2026-10-21"
+  format: ogc_features
+  bbox: coverage
+  fields: [flood_zone, flood_source]
+  refresh: quarterly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "© Environment Agency copyright and/or database right 2025. All rights reserved."
+  notes: The wording is the Environment Agency's own. Asked for the coverage box only. The Environment Agency says the zones indicate flood risk to an area of land and are not suitable for showing whether an individual property is at risk.
+  sha256: 0d9327c01e27016c3c4fdb4a38adff7f10dfdd5bdf294925b05211c0f8040c45
+  downloaded_at: '2026-12-02'
+
+ea_surface_water:
+  name: Risk of Flooding from Surface Water (extent, with High, Medium and Low bands)
+  publisher: Environment Agency
+  url: https://environment.data.gov.uk/explore/b5aaa28d-6eb9-460e-8d6f-43caa71fbe0e?download=true
+  version: "2026-11-10"
+  format: zip
+  member: "*.gpkg"
+  manual_download: true
+  refresh: quarterly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "© Environment Agency copyright and/or database right 2025. All rights reserved."
+  notes: "Downloaded by hand: on the page above, upload the coverage box (a shapefile made from `bbox` in coverage.yaml), choose the layer `rofsw` and GeoPackage, and save the zip as ea_surface_water.zip in the folder named for the version. The version is the dataset's revision date. The Environment Agency says it isn't suitable for individual properties."
+  sha256: de115fa019a42500e2f6dd5e595d5728762d845e96c45efd1b45f4d0d10121be
+  downloaded_at: '2026-12-02'

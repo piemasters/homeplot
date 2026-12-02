@@ -3,6 +3,10 @@
 TILE_MAX_BYTES = 200_000          # areas map file, §15.2
 DATABASE_MAX_BYTES = 400_000_000  # Stage 0 budget, §11.4
 SCORES = ("greenspace_pct", "greenspace_pct_region")
+ROW_COUNT_TOLERANCE = 0.10        # each dataset's rows may change by this much between versions, §4
+MAX_UNPLACED_SALES = 0.02         # sales whose postcode isn't in the postcode directory
+HOUSE_TYPES = ("D", "S", "T", "F")
+MAX_DROPPED_SHAPES = 0.005        # flood shapes with no area, which are left out (0.12% in October 2026)
 
 
 def check_scores(con, expected_england, districts):
@@ -44,3 +48,146 @@ def check_tiles(sizes):
 
 def check_database(size):
     return [f"database is {size} bytes, over the {DATABASE_MAX_BYTES} budget"] if size > DATABASE_MAX_BYTES else []
+
+
+def check_counts(previous, current, tolerance=ROW_COUNT_TOLERANCE):
+    """Row counts per dataset must stay within `tolerance` of the previous version's. No history means no check."""
+    problems = []
+    for name, count in current.items():
+        before = previous.get(name)
+        if before and abs(count - before) / before > tolerance:
+            problems.append(f"{name} has {count} rows, {before} in the last version (more than {tolerance:.0%} different)")
+    return problems
+
+
+def check_prices(con, min_sales, levels):
+    """Checks tables `areas`, `price_medians` and `sales_checks` (§4, §6.1). Returns a list of problems."""
+    problems = []
+    areas = con.execute("SELECT count(*) FROM areas").fetchone()[0]
+    rows, kinds = con.execute("SELECT count(*), count(DISTINCT property_type) FROM price_medians").fetchone()
+    if rows != areas * len(HOUSE_TYPES) or kinds != len(HOUSE_TYPES):
+        problems.append(f"price medians have {rows} rows for {areas} areas and {kinds} house types")
+    small = con.execute("SELECT count(*) FROM price_medians WHERE median IS NOT NULL AND n < ?", [min_sales]).fetchone()[0]
+    if small:
+        problems.append(f"{small} medians use fewer than {min_sales} sales")
+    bad_level = con.execute(f"""SELECT count(*) FROM price_medians WHERE
+        (median IS NULL) <> (level IS NULL) OR (median IS NULL) <> (n IS NULL) OR median <= 0
+        OR level NOT IN ({", ".join(repr(x) for x in levels)})""").fetchone()[0]
+    if bad_level:
+        problems.append(f"{bad_level} medians have a missing or unknown geography, sample size or value")
+    if con.execute("SELECT count(*) FROM price_medians WHERE median IS NOT NULL").fetchone()[0] == 0:
+        problems.append("no area has a median price")
+    in_period, unplaced = con.execute("SELECT in_period, no_postcode FROM sales_checks").fetchone()
+    if not in_period or unplaced / in_period > MAX_UNPLACED_SALES:
+        problems.append(f"{unplaced} of {in_period} sales have a postcode that isn't in the directory (limit {MAX_UNPLACED_SALES:.0%})")
+    return problems
+
+
+PERCENT_ROUNDING = 0.1 * 10  # a group of up to ten parts, each rounded to a tenth of a percent
+
+
+def check_census(con, settings):
+    """Checks tables `areas`, `census_totals` and one `census_<group>` per group (§4). Returns a list of problems."""
+    problems = []
+    areas = con.execute("SELECT count(*) FROM areas").fetchone()[0]
+    rows, empty = con.execute("SELECT count(*), count(*) FILTER (WHERE residents IS NULL OR residents <= 0) FROM census_totals").fetchone()
+    if rows != areas or empty:
+        problems.append(f"census residents: {rows} rows for {areas} areas, {empty} with no residents")
+    if con.execute("SELECT count(*) FROM areas a LEFT JOIN census_totals t USING (oa_code) WHERE t.oa_code IS NULL").fetchone()[0]:
+        problems.append("some areas have no census residents row")
+    for name, group in settings["groups"].items():
+        parts = list(group["parts"])
+        rows, empty = con.execute(f"SELECT count(*), count(*) FILTER (WHERE base IS NULL OR base <= 0) FROM census_{name}").fetchone()
+        if rows != areas:
+            problems.append(f"census {name}: {rows} rows for {areas} areas")
+        if empty:
+            problems.append(f"census {name}: {empty} areas have nobody to count")
+        outside = con.execute(f"""SELECT count(*) FROM census_{name}
+            WHERE {" OR ".join(f"{p} < -0.05 OR {p} > 100.05" for p in parts)}""").fetchone()[0]
+        if outside:
+            problems.append(f"census {name}: {outside} areas have a part outside 0 to 100%")
+        off = con.execute(f"""SELECT count(*) FROM census_{name}
+            WHERE base > 0 AND abs(({" + ".join(parts)}) - 100) > {PERCENT_ROUNDING}""").fetchone()[0]
+        if off:
+            problems.append(f"census {name}: {off} areas whose parts don't add up to 100%")
+    return problems
+
+
+def check_flood(con, districts, bbox):
+    """Checks tables `areas`, `flood_features` and `flood` (§4). `bbox` is the box the zones were asked for."""
+    problems = []
+    covered = con.execute("SELECT count(*) FROM areas WHERE list_contains(?, lad_code)", [list(districts)]).fetchone()[0]
+    rows, bad = con.execute("SELECT count(*), count(*) FILTER (WHERE flood_zone IS NULL OR flood_zone NOT IN (1, 2, 3)) FROM flood").fetchone()
+    if rows != covered or bad:
+        problems.append(f"flood zones: {rows} rows for {covered} covered areas, {bad} without a zone 1, 2 or 3")
+    read = con.execute("SELECT shapes_read FROM flood_checks").fetchone()[0]
+    kept = con.execute("SELECT count(*) FROM flood_features").fetchone()[0]
+    if read == 0 or (read - kept) / read > MAX_DROPPED_SHAPES:
+        problems.append(f"{read - kept} of {read} flood shapes couldn't be used (limit {MAX_DROPPED_SHAPES:.1%})")
+    kinds = dict(con.execute("SELECT zone, count(*) FROM flood_features GROUP BY 1").fetchall())
+    for zone in ("FZ2", "FZ3"):
+        if not kinds.get(zone):
+            problems.append(f"no {zone} flood shapes were loaded")
+    zones = {row[0] for row in con.execute("SELECT DISTINCT flood_zone FROM flood WHERE flood_zone IS NOT NULL").fetchall()}
+    if not {1, 2, 3} <= zones:
+        problems.append(f"covered areas fall in flood zones {sorted(zones)}, expected all of 1, 2 and 3")
+    west, south, east, north = con.execute(
+        "SELECT min(ST_XMin(geom)), min(ST_YMin(geom)), max(ST_XMax(geom)), max(ST_YMax(geom)) FROM areas WHERE list_contains(?, lad_code)",
+        [list(districts)]).fetchone()
+    if west < bbox[0] or south < bbox[1] or east > bbox[2] or north > bbox[3]:
+        problems.append("the districts reach outside the box the flood zones were asked for")
+    return problems
+
+
+def check_surface_water(con, districts, bands):
+    """Checks tables `areas`, `sw_features`, `sw_checks` and `surface_water` (§4). `bands` maps band names to levels."""
+    problems = []
+    covered = con.execute("SELECT count(*) FROM areas WHERE list_contains(?, lad_code)", [list(districts)]).fetchone()[0]
+    rows, bad = con.execute("""SELECT count(*), count(*) FILTER (WHERE surface_water_risk IS NULL OR surface_water_risk NOT IN (0, 1, 2, 3))
+                               FROM surface_water""").fetchone()
+    if rows != covered or bad:
+        problems.append(f"surface water: {rows} rows for {covered} covered areas, {bad} without a risk from 0 to 3")
+    found = {row[0] for row in con.execute("SELECT DISTINCT band FROM sw_features").fetchall()}
+    for band in bands:
+        if band not in found:
+            problems.append(f"no {band} surface water shapes were loaded")
+    read = con.execute("SELECT shapes_read FROM sw_checks").fetchone()[0]
+    kept = con.execute("SELECT count(*) FROM sw_features").fetchone()[0]
+    if read == 0 or (read - kept) / read > MAX_DROPPED_SHAPES:
+        problems.append(f"{read - kept} of {read} surface water shapes couldn't be used (limit {MAX_DROPPED_SHAPES:.1%})")
+    levels = {row[0] for row in con.execute("SELECT DISTINCT surface_water_risk FROM surface_water WHERE surface_water_risk IS NOT NULL").fetchall()}
+    if not {0, 3} <= levels:
+        problems.append(f"covered areas have surface water risks {sorted(levels)}, expected at least 0 and 3")
+    return problems
+
+
+def _in_band(problems, place, label, value, band):
+    if value is None:
+        problems.append(f"{place}: no {label}")
+    elif not band[0] <= value <= band[1]:
+        problems.append(f"{place}: {label} is {value}, expected {band[0]} to {band[1]}")
+
+
+def check_spot_checks(con, spots):
+    """Known places must land in their expected bands. Needs tables `postcodes`, `greenspace`, `price_medians`, `flood` and `surface_water`."""
+    problems = []
+    for spot in spots:
+        place = spot["place"]
+        row = con.execute("SELECT oa_code FROM postcodes WHERE postcode = ?", [spot["postcode"]]).fetchone()
+        if row is None:
+            problems.append(f"{place}: postcode {spot['postcode']} isn't in the directory")
+            continue
+        area = row[0]
+        if "greenspace_pct" in spot:
+            found = con.execute("SELECT greenspace_pct FROM greenspace WHERE oa_code = ?", [area]).fetchone()
+            _in_band(problems, place, "green space score", found and found[0], spot["greenspace_pct"])
+        for kind, band in spot.get("prices", {}).items():
+            found = con.execute("SELECT median FROM price_medians WHERE oa_code = ? AND property_type = ?", [area, kind]).fetchone()
+            _in_band(problems, place, f"median price for type {kind}", found and found[0], band)
+        if "surface_water_risk" in spot:
+            found = con.execute("SELECT surface_water_risk FROM surface_water WHERE oa_code = ?", [area]).fetchone()
+            _in_band(problems, place, "surface water risk", found and found[0], spot["surface_water_risk"])
+        if "flood_zone" in spot:
+            found = con.execute("SELECT flood_zone FROM flood WHERE oa_code = ?", [area]).fetchone()
+            _in_band(problems, place, "flood zone", found and found[0], spot["flood_zone"])
+    return problems

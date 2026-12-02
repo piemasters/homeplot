@@ -10,6 +10,7 @@ CREATE TABLE data_versions (
     id            SERIAL PRIMARY KEY,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     sources       JSONB NOT NULL,   -- { "price_paid": "2026-10", "police": "2026-09", ... }
+    row_counts    JSONB NOT NULL DEFAULT '{}',  -- rows loaded per dataset; the publish gate compares versions (§4)
     is_current    BOOLEAN NOT NULL DEFAULT false
 );
 
@@ -90,6 +91,8 @@ CREATE TABLE places (
 );
 CREATE INDEX ON places USING GIST (geom);
 
+-- Coverage area only, for the stored period (5 years in Stage 0). Replaced by each data load: sales are facts, so
+-- the table isn't versioned. Standard (category A) sales of the four house types.
 CREATE TABLE property_sales (
     transaction_id  UUID PRIMARY KEY,
     price           INTEGER NOT NULL,

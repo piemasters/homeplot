@@ -13,3 +13,6 @@ districts:
   E07000208: Epsom and Ewell
   E09000028: Southwark
   E09000023: Lewisham
+# A box around the districts (west, south, east, north), a little wider than they are. Sources that can be asked for
+# one part of England are asked for this part only. The publish gate fails if the districts reach outside it.
+bbox: [-0.34, 51.13, 0.17, 51.51]

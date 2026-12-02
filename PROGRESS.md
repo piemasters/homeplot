@@ -193,6 +193,76 @@ Limits:
   - [x] `DATABASE_URL` Actions secret; keep-awake job run once, succeeded
   - [x] whereroost.co.uk points at Netlify; allowed in the map storage's CORS rules and Supabase
 
+## Phase 2: data core
+
+Done as small pull requests, one source at a time.
+
+- [x] Price Paid: sales placed in their Output Area through the postcode directory, a median per area and house type with the small-numbers rule (§6.1), `property_sales` table, publish checks. Migration applied and data version 3 published on 2026-12-02
+- [x] Census 2021 tables into `demographics` and `output_areas.population`. Built and tested; to publish with the flood step
+- [x] Flood zones into `flood_zone` and `flood_areas`. Migration applied and data version 7 (with census and flood) published on 2026-12-02
+- [x] Surface-water risk into `surface_water_risk`. Data version 9 published on 2026-12-02. See the surface water notes
+- [x] Shared percentile maths with tests, spot-check fixtures (`etl/spot_checks.yaml`), publish gate (§4)
+- [x] Check: the validation passes and pytest covers the percentile and scoring maths (CI on the pull request; 90 tests)
+
+### Publish gate as built (§4)
+
+Nothing is published unless all of these pass: England has the expected number of areas, every area has a score row, no score is empty, constant or outside 0 to 100, every covered district has areas; no median uses fewer than 8 sales, all four house types per area, at most 2% of sales with an unknown postcode; census figures present for every area, each group's parts between 0 and 100% and adding up to 100%; flood zones present for every covered area, all three zones occur, shapes loaded and the districts inside the box they were requested for; known places land in their bands; no map tile over 200 KB; the database under 400 MB. In the database load, row counts must be within 10% of the last version, and no loaded median may use fewer than 8 sales. Still to come as the data arrives: the UK HPI check and a score-column check for each new score.
+
+### Price Paid notes (2026-12-02)
+
+- **Data used:** 4.76 million standard sales of the four house types, January 2021 to 30 October 2026; 3.82 million fall in the five-year period kept, and 3.62 million of those are in England. Only 709 (0.02%) have a postcode that isn't in the postcode directory.
+- **Most areas show a neighbourhood median, not their own.** Splitting 24 months of sales by house type, an Output Area has 8 or more sales of one type only occasionally (England: detached 6%, flats 4%). In the 12 coverage boroughs, of 8,915 areas:
+
+  | | Detached | Semi-detached | Terraced | Flats |
+  |---|---|---|---|---|
+  | Own sales | 97 | 149 | 328 | 1,158 |
+  | Neighbourhood (LSOA) | 1,161 | 2,550 | 4,140 | 5,004 |
+  | Wider neighbourhood (MSOA) | 2,013 | 3,765 | 4,102 | 2,506 |
+  | Not enough sales | 5,646 | 2,453 | 347 | 249 |
+
+  The rule is working as designed (§6.1), but a detached-house price filter will leave most inner-London areas without a price. Worth knowing when the price filter is designed in phase 4.
+- **Spot checks look right:** Kensington terraced £3.1m, central Hull flats £137k, central Croydon flats £223k.
+- **A few sales have odd prices** (18 under £1,000 or over £100 million, including £1 transfers). They're stored as they are, and medians aren't affected.
+- **Database size: 74 MB** of the 400 MB budget after loading 165,011 sales (`property_sales` 45 MB). Flood areas, schools, stops and the HPI are still to add.
+- **Rehearsals leave dead rows.** `run.py --rehearse` rolls its load back, but the space stays until the table is vacuumed (the rehearsal made the database look 24 MB bigger than it was). Run `VACUUM FULL` on the loaded tables after rehearsing. The version number also advances, so the first real publish was version 3.
+- **The map file is unchanged.** Medians go into the map files in phase 3 or 4, once larger areas exist for low zooms (tile budget, §15).
+- **Postcode directory credits:** ONS requires Royal Mail, OS and National Statistics lines, which are in `sources.yaml` and will appear on the attribution page. They're not on the map until prices are.
+
+### Census notes (2026-12-02)
+
+- **Eight tables** from Nomis, each declared in `sources.yaml`; which headings make up each figure is in `metrics.yaml` (`census`). For every area: residents, then for seven groups (household types, homes, cars, tenure, work, qualifications, occupations) the number it's based on and the percentage in each part. The parts of a group add up to 100%, and the gate checks that.
+- **England adds up:** 56.49 million residents in 178,605 areas (98 to 4,502 each). Averages look right, for example 23.4% of households without a car, 32.8% owning outright, 22.9% in detached homes.
+- **Kept out on purpose (§6.4):** ethnicity, religion and country of birth are never read (a test enforces it). Anything about disability or age is folded away too: "long-term sick or disabled" sits inside "other" for work, and the age-based household categories aren't used.
+- **Occupation classes** (NS-SeC) are included because the blueprint lists them. They're report-only context, and worth a second look at the wording in phase 6a.
+- **Downloads are slow:** Nomis took 1 to 3 minutes a file.
+
+### Flood notes (2026-12-02)
+
+- **Source:** Environment Agency Flood Zones 2 and 3 (rivers and sea), revision of 21 October 2026, through its map service, asked for the coverage box only. The national file is about 1 GB and downloads at around 80 KB/s, which is why. 6,584 shapes, 98 MB, took about 15 minutes. About one in eight shapes is invalid as published, so each is repaired when loaded (all 6,584 were).
+- **Result for the 12 boroughs** (8,917 areas, zone = the highest zone covering more than 10% of the area): 6,845 in zone 1, 526 in zone 2, 1,546 in zone 3. Southwark is 608 of 959 in zone 3 (the tidal Thames), Lambeth 176, Wandsworth 287. Spot checks look right: Lambeth riverside and London Bridge zone 3, Wandsworth by the Wandle zone 3, Kingston centre zone 3, Sutton and Bromley centres zone 1.
+- **The Environment Agency's wording matters.** The zones "are not suitable for showing whether an individual property is at risk". `flood_areas` holds the shapes for later point lookups, but reports must say "this area" and not claim anything about a single property. Decide the wording in phase 6a.
+- **Credit line:** the Environment Agency's own wording, "© Environment Agency copyright and/or database right 2025. All rights reserved.", is in `sources.yaml`. It sits oddly beside the Open Government Licence it's published under; worth checking before launch.
+- **Uploaded shapes are simplified** (about 5 m, `shape_tolerance_degrees` in `metrics.yaml`) and cut into small pieces in the database: 204,823 pieces, 50 MB. The full-detail shapes are used for the zone of each area. Shapes are only uploaded again when the source or the tolerance changes, as the upload takes minutes. The full-detail upload timed out the database's default statement limit, which is why the load now allows 30 minutes.
+- **Eight shapes have no area** (they repair to lines) and are left out. The gate allows up to 0.5%.
+- **Surface water** is in the next section.
+
+### Surface water notes (2026-12-02)
+
+- **Source:** Environment Agency Risk of Flooding from Surface Water, the `rofsw` extent layer (High, Medium and Low bands), revision of 10 November 2026. It can only be downloaded by hand: on its page, upload the coverage box as a shapefile, choose the layer and GeoPackage, and save the 77 MB zip as `ea_surface_water.zip` in the folder named for the version. `download.py` says so if the file is missing (`manual_download` in `sources.yaml`). The page's own steps are in the source's notes. The coverage box shapefile can be remade from `bbox` in `coverage.yaml`.
+- **Shapes:** 4,713, with 33 million points (the river flood zones have 4.5 million). They aren't stored in the database; only each area's risk is. The `sw_*` kinds in `flood_areas` stay unused.
+- **Method:** an area's risk is the highest level at which more than 10% of it is at that level or worse (High 3, Medium 2, Low 1, otherwise 0). The 10% is a draft, copied from flood zones (`area_share_threshold` in `metrics.yaml`). Each shape is cut to each area first, which takes 2.5 minutes; unioning the whole shapes took hours.
+- **The bands are nested:** the Low extent contains the Medium and High ones (in central Croydon 99% of one area is in the Low extent and 27% in the High).
+- **Result for the 12 boroughs:** 3,424 areas at risk 0, 2,779 at 1, 1,511 at 2 and 1,203 at 3. On average 4.9% of an area is High, 9.4% Medium or worse, 20.6% Low or worse. The inner boroughs are higher (Merton, Southwark and Wandsworth about 17 to 19% at risk 3, against 5 to 8% in Reigate, Tandridge and Epsom).
+- **Worth reviewing:** 13% of areas at the top level is a lot. Surface water pools on roads and in small low spots, and Output Areas are small in towns, so a tenth of an area is easy to reach. A higher share for the top level, or a separate one, may suit better. Decide with the price filter and tags in phase 4.
+- **Area only:** the Environment Agency says this isn't suitable for individual properties. Same wording rule as flood zones.
+
+### Database size after phase 2's loads (2026-12-02)
+
+**161 MB of 400 MB** after a clean-up (data version 9), with the 12 boroughs: flood shapes 50 MB, sales 45 MB, area scores and figures 23 MB (three versions), area shapes 5 MB. Schools, stops, crime, streets and the HPI are still to come (crime and streets were about 64 MB in the E4 measurement), so roughly 210 MB expected, with room to spare.
+
+- **Old versions add up.** Each version keeps its own `oa_metrics` rows (about 8 MB now, with census figures). Versions 1, 3 and 7 are still there (four copies in all, 42 MB). Pruning old versions needs a decision on how many to keep; not done.
+- **Rehearsals and failed loads leave dead rows**, so the size looks larger until `VACUUM FULL`. The 270 MB seen at publish time fell to 142 MB.
+
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
 
