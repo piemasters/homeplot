@@ -40,11 +40,11 @@ describe('reading an area from the map file', () => {
 });
 
 describe('house-price shading', () => {
-  it('has five bands for each type, from cheaper to dearer, on the slate ramp', () => {
+  it('has five bands for each type, from cheaper to dearer, on the blue ramp', () => {
     for (const type of ['D', 'S', 'T', 'F'] as const) {
       const bands = priceBands(type);
       expect(bands).toHaveLength(5);
-      expect(bands.map((b) => b.colour)).toEqual(metrics.legend.slate);
+      expect(bands.map((b) => b.colour)).toEqual(metrics.legend.palettes.blue);
       const edges = bands.map((b) => b.min);
       expect(edges).toEqual([...edges].sort((a, b) => a - b));
     }

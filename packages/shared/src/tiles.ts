@@ -81,7 +81,7 @@ export function priceBasis(figure: PriceFigure): string {
   return `based on ${sales} ${figure.sales === 1 ? 'sale' : 'sales'} ${BASIS[figure.level]}`;
 }
 
-/** The five house-price bands for a type, on the slate-blue ramp (labels in £ thousands or millions). */
+/** The five house-price bands for a type, on the blue ramp (labels in £ thousands or millions). */
 export function priceBands(type: HouseType): Band[] {
   const edges: readonly number[] = metrics.prices.shading_bands_k[type];
   const money = (k: number) => (k >= 1000 ? `£${+(k / 1000).toFixed(1)}m` : `£${k}k`);
@@ -91,7 +91,7 @@ export function priceBands(type: HouseType): Band[] {
       min,
       max: next === undefined ? Number.POSITIVE_INFINITY : next - 1,
       label: i === 0 ? `under ${money(edges[1]!)}` : next === undefined ? `${money(min)}+` : `${money(min)}–${money(next)}`,
-      colour: metrics.legend.slate[i]!,
+      colour: metrics.legend.palettes.blue[i]!,
     };
   });
 }
@@ -109,4 +109,4 @@ export function priceColourExpression(type: HouseType): unknown[] {
 }
 
 /** The match bands, for places that show a score; here so the app has one import for map colours. */
-export const matchBands = bands;
+export const matchBands = bands; // takes a palette name: 'default' and 'high_contrast' for the match, 'blue' for every other shading

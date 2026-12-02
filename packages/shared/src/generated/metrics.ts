@@ -22,16 +22,16 @@ export const metrics = {
         "#1c807b",
         "#3b528b",
         "#440154"
+      ],
+      "blue": [
+        "#d6e6f8",
+        "#9ec5ee",
+        "#5a9ad8",
+        "#2468b0",
+        "#0e3f7a"
       ]
     },
-    "no_data": "#d4d4d4",
-    "slate": [
-      "#e8ecf4",
-      "#c0cbe0",
-      "#8fa1c6",
-      "#5c72a5",
-      "#33487c"
-    ]
+    "no_data": "#d4d4d4"
   },
   "criteria": {
     "levels": [

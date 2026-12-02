@@ -52,11 +52,46 @@ test('changes what the map is coloured by, and what is drawn on top', async ({ p
   await layers.getByLabel('Flood zones 2 and 3').check();
   await layers.getByLabel('Surface water risk: medium or high').check();
   if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText('Median flat price')).toBeVisible();
+  await expect(page.getByText('Median flat price · darker is dearer')).toBeVisible();
   await expect(page.getByText('£250k–£350k')).toBeVisible();
+  // What is drawn on top is explained beside the colours, and the two look different.
+  const key = page.getByRole('list', { name: 'On top' });
+  await expect(key).toContainText('Flood zones 2 and 3');
+  await expect(key).toContainText('Surface water risk');
   await tapMiddle(page);
-  await expect(panel(page)).toContainText('£250,000');
-  await expect(panel(page)).toContainText('based on 99+ sales in this area');
+  // The figure the map is coloured by comes first, then the green-space score is just one of the figures.
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Median flat price: £250,000');
+  await expect(panel(page)).toContainText('Based on 99+ sales in this area');
+  await expect(panel(page).getByRole('heading', { name: 'Green space' })).toBeVisible();
+  await expect(panel(page)).toContainText('Score 72 out of 100');
+});
+
+test.describe('show my location', () => {
+  const here = async (page: Page, at: { latitude: number; longitude: number } | null) => {
+    if (at) {
+      await page.context().grantPermissions(['geolocation']);
+      await page.context().setGeolocation(at);
+    }
+    await page.goto('/');
+    await ready(page);
+    await page.getByRole('button', { name: 'Show my location' }).click();
+  };
+
+  test('moves the map when the visitor is inside the preview', async ({ page }) => {
+    await here(page, { latitude: 51.3, longitude: 0.01 });
+    await expect(page.getByText('Finding your location')).toBeHidden();
+    await expect(page.getByText('outside the preview')).toBeHidden();
+  });
+
+  test('says so when the visitor is outside it', async ({ page }) => {
+    await here(page, { latitude: 52.48, longitude: -1.9 });
+    await expect(page.getByText('You’re outside the preview')).toBeVisible();
+  });
+
+  test('explains when the browser says no', async ({ page }) => {
+    await here(page, null);
+    await expect(page.getByText('Location is switched off for this site')).toBeVisible();
+  });
 });
 
 test('finds a place and says so when it is outside the preview', async ({ page }) => {
@@ -99,6 +134,10 @@ test('has the main navigation, and its pages that are not built yet say so', asy
   if (isMobile) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'More' }).click();
     await expect(page.getByRole('heading', { name: 'More' })).toBeVisible();
+    // Your account first, privacy last.
+    const rows = page.getByRole('main').getByRole('listitem');
+    await expect(rows.first()).toContainText('Your account');
+    await expect(rows.last()).toContainText('Privacy');
   }
 });
 

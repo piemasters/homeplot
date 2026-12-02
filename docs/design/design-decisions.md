@@ -18,7 +18,8 @@ Agreed direction for phase 0c ([§18](../blueprint/18-design.md)). The images ar
 ## Colour
 
 - **Match:** five greens, light to dark, so darker means a closer match. Failed filters are hatched grey. A high-contrast setting swaps in a more distinct set. Values are in §18.2.
-- **Other shadings:** one slate-blue ramp.
+- **Other shadings:** one blue ramp, from `#d6e6f8` to `#0e3f7a` (it was a paler slate-blue; changed 2026-12-02 because its lowest band looked grey). Until the match exists the green-space score uses it too, so the green palette stays the match's alone.
+- **Water overlays:** flood zones as deep-blue stripes with a white edge, surface water as a see-through teal wash (they were brown and orange hatching).
 - The first proposal (the viridis ramp) was dropped because yellow didn't read as the best result.
 - Checked by calculation: the plum differs clearly from every match band and the grey, white text on it is 8.7:1, and the match bands get steadily darker. Under simulated colour-blindness, neighbouring bands remain different but less distinct than with viridis, hence the high-contrast setting.
 

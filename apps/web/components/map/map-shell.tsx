@@ -30,6 +30,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
   const [sheet, setSheet] = useState<SheetState>('peek');
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lng: number; lat: number } | null>(null);
   const layers = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -66,6 +67,34 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
     setFlyTo({ lng: place.lng, lat: place.lat, zoom: 14, id: Date.now() });
   }
 
+  // Asks the browser where the visitor is. It never leaves the device: it only moves the map and draws a dot.
+  function locate() {
+    if (!navigator.geolocation) {
+      setNotice('Your browser can’t share your location.');
+      return;
+    }
+    setNotice('Finding your location…');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const here = { lng: coords.longitude, lat: coords.latitude };
+        if (loaded && !isCovered(here, loaded.manifest.areas.bounds)) {
+          setNotice('You’re outside the preview. It only covers part of south London and Surrey so far.');
+          return;
+        }
+        setNotice(null);
+        setUserLocation(here);
+        setFlyTo({ ...here, zoom: 14, id: Date.now() });
+      },
+      (error) =>
+        setNotice(
+          error.code === error.PERMISSION_DENIED ? 'Location is switched off for this site. Allow it in your browser’s settings to use this button.'
+          : error.code === error.TIMEOUT ? 'Finding your location took too long. Try again.'
+          : 'Your location isn’t available just now.',
+        ),
+      { timeout: 10_000, maximumAge: 60_000 },
+    );
+  }
+
   const layerPanel = <LayerPanel shading={shading} onShading={setShading} overlays={overlays} onOverlays={setOverlays} />;
   const closeArea = () => choose(null);
 
@@ -79,6 +108,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
         {loaded && (
           <MapView manifest={loaded.manifest} tilesBase={loaded.base}
             shading={shading} overlays={overlays} selectedCode={selected?.code ?? null} flyTo={flyTo}
+            userLocation={userLocation} onLocate={locate} bottomOffset={desktop ? '0px' : `calc(${SHEET_HEIGHT[sheet]} + 0.25rem)`}
             onReady={() => setStatus((s) => (s === 'loading' ? 'ready' : s))} onFailed={() => setStatus('error')} onSelect={choose} />
         )}
 
@@ -114,12 +144,12 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
         )}
 
         <div className="pointer-events-none absolute left-3 z-10 md:bottom-4" style={desktop ? undefined : { bottom: `calc(${SHEET_HEIGHT[sheet]} + 0.5rem)` }}>
-          <div className="pointer-events-auto"><Legend shading={shading} /></div>
+          <div className="pointer-events-auto"><Legend shading={shading} overlays={overlays} /></div>
         </div>
 
         {!desktop && (
           <BottomSheet state={sheet} onState={setSheet} title="Area details">
-            {selected ? <AreaPanel area={selected} onClose={closeArea} /> : (
+            {selected ? <AreaPanel area={selected} shading={shading} onClose={closeArea} /> : (
               <p className="px-4 pb-4 text-sm text-muted-foreground">Tap an area on the map to see its figures.</p>
             )}
           </BottomSheet>
@@ -128,7 +158,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
 
       {desktop && selected && (
         <aside aria-label="Selected area" className="w-96 flex-none overflow-y-auto border-l border-border bg-background">
-          <AreaPanel area={selected} onClose={closeArea} />
+          <AreaPanel area={selected} shading={shading} onClose={closeArea} />
         </aside>
       )}
 

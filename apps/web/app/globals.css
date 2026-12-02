@@ -17,6 +17,19 @@
   --font-sans: var(--font-figtree), system-ui, sans-serif;
 }
 
+/* The map's own buttons sit clear of the search row at the top, and of the bottom sheet at the bottom (phones). */
+.maplibregl-ctrl-top-right {
+  margin-top: 4.5rem;
+}
+.maplibregl-ctrl-bottom-right {
+  margin-bottom: var(--map-bottom, 0);
+}
+@media (min-width: 768px) {
+  .maplibregl-ctrl-top-right {
+    margin-top: 0;
+  }
+}
+
 html,
 body {
   height: 100%;
