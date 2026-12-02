@@ -198,8 +198,8 @@ Limits:
 Done as small pull requests, one source at a time.
 
 - [x] Price Paid: sales placed in their Output Area through the postcode directory, a median per area and house type with the small-numbers rule (§6.1), `property_sales` table, publish checks. Migration applied and data version 3 published on 2026-12-02
-- [ ] Census 2021 tables into `demographics`
-- [ ] Flood zones and surface water into `flood_zone`, `surface_water_risk` and `flood_areas`
+- [x] Census 2021 tables into `demographics` and `output_areas.population`. Built and tested; to publish with the flood step
+- [x] Flood zones into `flood_zone` and `flood_areas`. Migration applied and data version 7 (with census and flood) published on 2026-12-02. Surface water (`surface_water_risk`) is left for later: see the flood notes
 - [ ] Shared percentile maths with tests, spot-check fixtures, final publish gate (§4)
 
 ### Price Paid notes (2026-12-02)
@@ -221,6 +221,31 @@ Done as small pull requests, one source at a time.
 - **Rehearsals leave dead rows.** `run.py --rehearse` rolls its load back, but the space stays until the table is vacuumed (the rehearsal made the database look 24 MB bigger than it was). Run `VACUUM FULL` on the loaded tables after rehearsing. The version number also advances, so the first real publish was version 3.
 - **The map file is unchanged.** Medians go into the map files in phase 3 or 4, once larger areas exist for low zooms (tile budget, §15).
 - **Postcode directory credits:** ONS requires Royal Mail, OS and National Statistics lines, which are in `sources.yaml` and will appear on the attribution page. They're not on the map until prices are.
+
+### Census notes (2026-12-02)
+
+- **Eight tables** from Nomis, each declared in `sources.yaml`; which headings make up each figure is in `metrics.yaml` (`census`). For every area: residents, then for seven groups (household types, homes, cars, tenure, work, qualifications, occupations) the number it's based on and the percentage in each part. The parts of a group add up to 100%, and the gate checks that.
+- **England adds up:** 56.49 million residents in 178,605 areas (98 to 4,502 each). Averages look right, for example 23.4% of households without a car, 32.8% owning outright, 22.9% in detached homes.
+- **Kept out on purpose (§6.4):** ethnicity, religion and country of birth are never read (a test enforces it). Anything about disability or age is folded away too: "long-term sick or disabled" sits inside "other" for work, and the age-based household categories aren't used.
+- **Occupation classes** (NS-SeC) are included because the blueprint lists them. They're report-only context, and worth a second look at the wording in phase 6a.
+- **Downloads are slow:** Nomis took 1 to 3 minutes a file.
+
+### Flood notes (2026-12-02)
+
+- **Source:** Environment Agency Flood Zones 2 and 3 (rivers and sea), revision of 21 October 2026, through its map service, asked for the coverage box only. The national file is about 1 GB and downloads at around 80 KB/s, which is why. 6,584 shapes, 98 MB, took about 15 minutes. About one in eight shapes is invalid as published, so each is repaired when loaded (all 6,584 were).
+- **Result for the 12 boroughs** (8,917 areas, zone = the highest zone covering more than 10% of the area): 6,845 in zone 1, 526 in zone 2, 1,546 in zone 3. Southwark is 608 of 959 in zone 3 (the tidal Thames), Lambeth 176, Wandsworth 287. Spot checks look right: Lambeth riverside and London Bridge zone 3, Wandsworth by the Wandle zone 3, Kingston centre zone 3, Sutton and Bromley centres zone 1.
+- **The Environment Agency's wording matters.** The zones "are not suitable for showing whether an individual property is at risk". `flood_areas` holds the shapes for later point lookups, but reports must say "this area" and not claim anything about a single property. Decide the wording in phase 6a.
+- **Credit line:** the Environment Agency's own wording, "© Environment Agency copyright and/or database right 2025. All rights reserved.", is in `sources.yaml`. It sits oddly beside the Open Government Licence it's published under; worth checking before launch.
+- **Uploaded shapes are simplified** (about 5 m, `shape_tolerance_degrees` in `metrics.yaml`) and cut into small pieces in the database: 204,823 pieces, 50 MB. The full-detail shapes are used for the zone of each area. Shapes are only uploaded again when the source or the tolerance changes, as the upload takes minutes. The full-detail upload timed out the database's default statement limit, which is why the load now allows 30 minutes.
+- **Eight shapes have no area** (they repair to lines) and are left out. The gate allows up to 0.5%.
+- **Surface water is not done.** The Environment Agency offers it only as an order for an area, through a page that needs a browser, with no direct file or query service. Left as `null` for now.
+
+### Database size after phase 2's loads (2026-12-02)
+
+**142 MB of 400 MB** after a clean-up, with the 12 boroughs: flood shapes 50 MB, sales 45 MB, area scores and figures 23 MB (three versions), area shapes 5 MB. Schools, stops, crime, streets and the HPI are still to come (crime and streets were about 64 MB in the E4 measurement), so roughly 210 MB expected, with room to spare.
+
+- **Old versions add up.** Each version keeps its own `oa_metrics` rows (about 8 MB now, with census figures). Versions 1 and 3 are still there. Pruning old versions needs a decision on how many to keep; not done.
+- **Rehearsals and failed loads leave dead rows**, so the size looks larger until `VACUUM FULL`. The 270 MB seen at publish time fell to 142 MB.
 
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.

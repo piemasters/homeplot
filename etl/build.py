@@ -1,10 +1,13 @@
 """Prepares England's areas and scores them. Output: tables in data/stage/etl.duckdb."""
 import duckdb
 
+import census
 import config
 import download
+import flood
 import prices
 import scoring
+from build_tiles import quoted
 
 
 def connect(path=None):
@@ -62,6 +65,10 @@ def main():
         print(f"areas scored {count}, score {low} to {high}, median green space {area:.0f} m2, median distance to a park {park:.0f} m")
     print("prices", flush=True)
     prices.build_prices(con, sources, config.metrics()["prices"])
+    print("census", flush=True)
+    census.build_census(con, sources, config.metrics()["census"])
+    print("flood zones", flush=True)
+    flood.build_flood(con, sources, config.metrics()["measures"], quoted(config.coverage()["districts"]))
     con.close()
 
 

@@ -29,6 +29,10 @@ def main(argv):
     settings = config.metrics()["prices"]
     fail(gate.check_prices(con, settings["min_sales"], settings["levels"]))
     print("price checks passed", flush=True)
+    fail(gate.check_census(con, config.metrics()["census"]))
+    print("census checks passed", flush=True)
+    fail(gate.check_flood(con, cover["districts"], cover["bbox"]))
+    print("flood checks passed", flush=True)
     built = build_tiles.build(con)
     sizes = build_tiles.tile_sizes(built["mbtiles"])
     for zoom in range(build_tiles.MIN_ZOOM, build_tiles.MAX_ZOOM + 1):

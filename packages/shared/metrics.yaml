@@ -127,7 +127,7 @@ metrics:
 
 # Values used as filters or shown on their own, not scored.
 measures:
-  flood_zone:           { label: Flood zone, in_tiles: true, values: [1, 2, 3], area_share_threshold: 0.1, sources: [ea_flood_zones] }
+  flood_zone:           { label: Flood zone, in_tiles: true, values: [1, 2, 3], area_share_threshold: 0.1, shape_tolerance_degrees: 0.00005, sources: [ea_flood_zones] }
   surface_water_risk:   { label: Surface water risk, in_tiles: true, values: [0, 1, 2, 3], sources: [ea_surface_water] }
   nearest_station_m:    { label: Distance to a station, in_tiles: true, sources: [naptan] }
   in_conservation_area: { label: Conservation area, in_tiles: true, sources: [planning_conservation_areas] }
@@ -142,6 +142,93 @@ prices:
   round_to_gbp: 1000                  # in map files (§15.3)
   sample_size_cap: 99
   sources: [price_paid, onspd]
+
+# Census 2021 figures per Output Area (§2, §5 `demographics`). Each group's parts are separate categories that add up to
+# its base, as percentages. Headings are the table's own, without "; measures: Value". "rest" is whatever the other parts leave.
+# Never ethnicity (TS021), religion (TS030) or country of birth (TS012), and nothing about disability or age (§6.4).
+census:
+  residents: { source: census_ts001, total: "Residence type: Total" }
+  groups:
+    household_types:
+      source: census_ts003
+      total: "Household composition: Total"
+      parts:
+        one_person: ["Household composition: One person household"]
+        with_dependent_children:
+          - "Household composition: Single family household: Married or civil partnership couple: Dependent children"
+          - "Household composition: Single family household: Cohabiting couple family: With dependent children"
+          - "Household composition: Single family household: Lone parent family: With dependent children"
+          - "Household composition: Other household types: With dependent children"
+        other: rest
+    homes:
+      source: census_ts044
+      total: "Accommodation type: Total: All households"
+      parts:
+        detached: ["Accommodation type: Detached"]
+        semi_detached: ["Accommodation type: Semi-detached"]
+        terraced: ["Accommodation type: Terraced"]
+        flat:
+          - "Accommodation type: In a purpose-built block of flats or tenement"
+          - "Accommodation type: Part of a converted or shared house, including bedsits"
+          - "Accommodation type: Part of another converted building, for example, former school, church or warehouse"
+          - "Accommodation type: In a commercial building, for example, in an office building, hotel or over a shop"
+        other: ["Accommodation type: A caravan or other mobile or temporary structure"]
+    cars:
+      source: census_ts045
+      total: "Number of cars or vans: Total: All households"
+      parts:
+        none: ["Number of cars or vans: No cars or vans in household"]
+        one: ["Number of cars or vans: 1 car or van in household"]
+        two: ["Number of cars or vans: 2 cars or vans in household"]
+        three_or_more: ["Number of cars or vans: 3 or more cars or vans in household"]
+    tenure:
+      source: census_ts054
+      total: "Tenure of household: Total: All households"
+      parts:
+        owned_outright: ["Tenure of household: Owned: Owns outright"]
+        mortgage: ["Tenure of household: Owned: Owns with a mortgage or loan"]
+        shared_ownership: ["Tenure of household: Shared ownership"]
+        social_rented: ["Tenure of household: Social rented"]
+        private_rented: ["Tenure of household: Private rented"]
+        rent_free: ["Tenure of household: Lives rent free"]
+    work:
+      source: census_ts066
+      total: "Economic activity status: Total: All usual residents aged 16 years and over"
+      parts:
+        employed:
+          - "Economic activity status: Economically active (excluding full-time students):In employment"
+          - "Economic activity status: Economically active and a full-time student:In employment"
+        unemployed:
+          - "Economic activity status: Economically active (excluding full-time students): Unemployed"
+          - "Economic activity status: Economically active and a full-time student: Unemployed"
+        retired: ["Economic activity status: Economically inactive: Retired"]
+        student: ["Economic activity status: Economically inactive: Student"]
+        home_or_family: ["Economic activity status: Economically inactive: Looking after home or family"]
+        other: rest
+    qualifications:
+      source: census_ts067
+      total: "Highest level of qualification: Total: All usual residents aged 16 years and over"
+      parts:
+        none: ["Highest level of qualification: No qualifications"]
+        level_1: ["Highest level of qualification: Level 1 and entry level qualifications"]
+        level_2: ["Highest level of qualification: Level 2 qualifications"]
+        apprenticeship: ["Highest level of qualification: Apprenticeship"]
+        level_3: ["Highest level of qualification: Level 3 qualifications"]
+        level_4_plus: ["Highest level of qualification: Level 4 qualifications and above"]
+        other: ["Highest level of qualification: Other qualifications"]
+    occupations:
+      source: census_ts062
+      total: "National Statistics Socio-economic Classification (NS-SEC): Total: All usual residents aged 16 years and over"
+      parts:
+        higher_professional: ["National Statistics Socio-economic Classification (NS-SEC): L1, L2 and L3 Higher managerial, administrative and professional occupations"]
+        lower_professional: ["National Statistics Socio-economic Classification (NS-SEC): L4, L5 and L6 Lower managerial, administrative and professional occupations"]
+        intermediate: ["National Statistics Socio-economic Classification (NS-SEC): L7 Intermediate occupations"]
+        small_employers: ["National Statistics Socio-economic Classification (NS-SEC): L8 and L9 Small employers and own account workers"]
+        lower_supervisory: ["National Statistics Socio-economic Classification (NS-SEC): L10 and L11 Lower supervisory and technical occupations"]
+        semi_routine: ["National Statistics Socio-economic Classification (NS-SEC): L12 Semi-routine occupations"]
+        routine: ["National Statistics Socio-economic Classification (NS-SEC): L13 Routine occupations"]
+        never_worked: ["National Statistics Socio-economic Classification (NS-SEC): L14.1 and L14.2 Never worked and long-term unemployed"]
+        full_time_students: ["National Statistics Socio-economic Classification (NS-SEC): L15 Full-time students"]
 
 crime:
   window_months: 24

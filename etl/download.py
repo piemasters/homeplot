@@ -18,6 +18,7 @@ import config
 
 PAGE = 2000  # the most asked for at once; services may allow fewer
 ARCGIS = ("arcgis", "arcgis_table")
+OGC = "ogc_features"  # an OGC API Features service, asked for the coverage box only
 REQUIRED = ("name", "publisher", "version", "format", "licence", "licence_url", "attribution")
 BY_YEAR = "csv_by_year"  # one file a year, from `url_template` and `years`
 
@@ -39,6 +40,8 @@ def target(key, source):
     """The file the ETL reads for a source."""
     if source["format"] in ARCGIS:
         return folder(key, source) / f"{key}.{'geojsonl' if source['format'] == 'arcgis' else 'jsonl'}"
+    if source["format"] == OGC:
+        return folder(key, source) / f"{key}.geojsonl"
     if source["format"] == BY_YEAR:
         return folder(key, source) / "files"  # a folder, with one file for each year
     member = source["member"]
@@ -65,6 +68,17 @@ def year_files(key, source):
 def combined_checksum(checksums):
     """One checksum for a set of files, from each file's name and checksum."""
     return hashlib.sha256("\n".join(f"{name} {digest}" for name, digest in sorted(checksums.items())).encode()).hexdigest()
+
+
+def fetch_json(url):
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response:
+                return json.load(response)
+        except (OSError, ValueError):
+            if attempt == 4:
+                raise
+            time.sleep(5 * (attempt + 1))
 
 
 def get_json(url, params):
@@ -120,6 +134,28 @@ def download_arcgis(source, destination):
     part.rename(destination)
 
 
+def download_ogc(source, destination):
+    """Pages through an OGC API Features service for the coverage box. Lines are sorted so repeated runs give the same file."""
+    bbox = config.coverage()["bbox"] if source["bbox"] == "coverage" else source["bbox"]
+    query = urllib.parse.urlencode({"f": "json", "limit": 1000, "bbox": ",".join(str(v) for v in bbox),
+                                    "bbox-crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"})
+    url, lines, matched = f"{source['url']}?{query}", [], None
+    while url:
+        page = fetch_json(url)
+        matched = page.get("numberMatched", matched)
+        for feature in page["features"]:
+            properties = {field: feature["properties"][field] for field in source["fields"]}
+            # "type" comes first: the geometry reader tells a file of lines from one big document by it.
+            lines.append(json.dumps({"type": "Feature", "properties": properties, "geometry": feature["geometry"]},
+                                    separators=(",", ":")))
+        url = next((link["href"] for link in page.get("links", []) if link.get("rel") == "next"), None)
+    if matched is not None and len(lines) != matched:
+        raise SystemExit(f"expected {matched} features, got {len(lines)}")
+    part = destination.with_suffix(".part")
+    part.write_text("\n".join(sorted(lines)) + "\n")
+    part.rename(destination)
+
+
 def download_file(url, destination):
     part = destination.with_suffix(destination.suffix + ".part")
     # curl resumes a partial file and retries stalled transfers.
@@ -141,10 +177,10 @@ def fetch(key, source):
         if source.get("sha256") and source["sha256"] != checksum:
             raise SystemExit(f"{key}: the files differ from the recorded checksum. Check the source, then update its version.")
         return checksum
-    if source["format"] in ARCGIS:
+    if source["format"] in ARCGIS or source["format"] == OGC:
         downloaded = target(key, source)
         if not downloaded.exists():
-            download_arcgis(source, downloaded)
+            (download_arcgis if source["format"] in ARCGIS else download_ogc)(source, downloaded)
     else:
         downloaded = directory / f"{key}.zip"
         if not downloaded.exists():
