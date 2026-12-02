@@ -106,3 +106,33 @@ def test_a_choice_follows_where_the_sales_are_not_the_average_of_the_types():
     # Nine of the twelve sales are detached, so the middle is a detached price. Averaging the two types' medians
     # (804,000 and 201,000) would give 502,500, which no home sold near.
     assert median == pytest.approx(802_500)
+
+
+def one_area(**sales):
+    """A statistics table for one neighbourhood-sized row, with the number of sales for some choices of types."""
+    con = duckdb.connect()
+    columns = []
+    for key in prices.subsets():
+        columns += [f"CAST({sales.get(key, 'NULL')} AS BIGINT) AS n_{key}", f"CAST({1000 * (len(key) + 1) * 100} AS DOUBLE) AS m_{key}"]
+    con.execute(f"CREATE TABLE ps_oa AS SELECT 'A' AS code, {', '.join(columns)}")
+    return con
+
+
+def tile_row(con, min_sales=8):
+    sql = build_tiles.price_sql([("po", "o")], min_sales)
+    cursor = con.execute(f"SELECT {sql} FROM ps_oa po")
+    return {column[0]: row for column, row in zip(cursor.description, cursor.fetchone(), strict=True)}
+
+
+def test_an_area_without_enough_sales_has_no_median_no_count_and_no_geography():
+    row = tile_row(one_area(t=5))
+    assert (row["pt"], row["pt_n"], row["pt_l"]) == (None, None, None)
+    # A choice with no sales at all behaves the same way.
+    assert (row["pd"], row["pd_n"], row["pd_l"]) == (None, None, None)
+
+
+def test_an_area_with_enough_sales_has_all_three_and_the_count_is_capped_at_99():
+    row = tile_row(one_area(t=8, f=250))
+    assert (row["pt_n"], row["pt_l"]) == (8, "o")
+    assert row["pf_n"] == 99
+    assert row["pt"] == round(1000 * 2 * 100 / 1000)

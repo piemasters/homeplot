@@ -48,7 +48,9 @@ def price_sql(levels, min_sales):
         median, sales, level = price_names(key)
         letters = "CASE " + " ".join(f"WHEN {alias}.n_{key} >= {min_sales} THEN '{letter}'" for alias, letter in levels) + " END"
         parts.append(f"CAST(round({first_with_enough(levels, key, 'm', min_sales)} / 1000.0) AS INTEGER) AS {median}")
-        parts.append(f"least({first_with_enough(levels, key, 'n', min_sales)}, 99) AS {sales}")
+        # `least` ignores an empty value, so the cap is applied inside each branch: no median means no sales count either.
+        capped = "CASE " + " ".join(f"WHEN {alias}.n_{key} >= {min_sales} THEN least({alias}.n_{key}, 99)" for alias, _ in levels) + " END"
+        parts.append(f"{capped} AS {sales}")
         parts.append(f"{letters} AS {level}")
     return ", ".join(parts)
 
