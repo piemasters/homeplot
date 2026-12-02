@@ -233,6 +233,7 @@ After trying the live map on a phone:
 - **Green space is no longer green.** It looked too much like the match in the designs, so until the match exists it uses the blue ramp, and the match's green palette stays reserved for it (§18.2). The area panel's score tile takes the colour of whatever the map is coloured by.
 - **The panel leads with what the map shows:** with house-price shading its first line is the median price for the chosen house type, with its basis; green space is then one of the figures.
 - **Water overlays:** flood zones are deep-blue stripes with a white edge; surface water is a see-through teal wash; the legend names each one.
+- **Descriptions** under every layer option, in plain English: what flood zones and surface-water risk are, how they differ, what "medium or high" and "zone 3" mean in chances per year, and that an area is marked when more than a tenth of it is affected.
 - **More:** your account first, privacy last.
 - **Show my location:** a button under the zoom buttons. Your browser asks first; the location only moves the map and draws a dot, and isn't sent anywhere (on the privacy page). Outside the covered area it says so. The map's buttons moved to the top right under the search row, and the credits button now sits above the sheet, because the sheet was covering them on phones.
 
