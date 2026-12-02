@@ -46,7 +46,7 @@ test('after consent, sends the event without the search part of the address', as
   await tapArea(page);
   const events = () => analytics(sent).filter((s) => s.body.includes('area_opened'));
   await expect.poll(() => events().length, { timeout: 15_000 }).toBeGreaterThan(0);
-  expect(events()[0]!.body).toContain('TEST00001');
+  expect(events()[0]!.body).toContain('E02000001');
   // Page speed measurements arrive a few seconds later.
   await expect.poll(() => analytics(sent).some((s) => s.body.includes('$web_vitals')), { timeout: 20_000 }).toBe(true);
   for (const request of sent) {
@@ -69,16 +69,16 @@ test('lets the answer be changed, stops sending and deletes what was stored', as
   await expect(page.getByRole('status')).toHaveText('Analytics is off.');
   await page.waitForTimeout(4000);
   sent.length = 0;
-  await page.getByRole('link', { name: 'Back to the map' }).click();
+  await page.goto('/');
   await ready(page);
   await tapArea(page);
   await page.waitForTimeout(4000);
   expect(analytics(sent)).toEqual([]);
   expect(await stored()).toEqual(['consent.analytics']);
   // And it works again if allowed a second time.
-  await page.getByRole('link', { name: 'Privacy' }).click();
+  await page.goto('/privacy');
   await page.getByRole('button', { name: 'Allow analytics' }).click();
-  await page.getByRole('link', { name: 'Back to the map' }).click();
+  await page.goto('/');
   await ready(page);
   await tapArea(page);
   await expect.poll(() => analytics(sent).some((s) => s.body.includes('area_opened')), { timeout: 15_000 }).toBe(true);

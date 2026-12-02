@@ -102,7 +102,7 @@ Some settings live only in a dashboard (Supabase auth, Resend, PostHog, Sentry).
   - Allowed headers: `range`.
   - Exposed headers: `Content-Range`, `Content-Length`, `ETag`.
 - **API token** for the upload script: object read and write, ideally limited to this one bucket. It produces the `R2_*` variables.
-- **What's in it:** `tiles.json` (the current-version list, read without caching) and `areas-v{N}.pmtiles` files (cached for a year, so each new version gets a new name).
+- **What's in it:** `tiles.json` (the current-version list, read without caching), `areas-v{N}.pmtiles` files (the shapes and figures) and `basemap-{date}.pmtiles` (the background map, 73 MB). All but `tiles.json` are cached for a year, so each new version gets a new name; the basemap is only uploaded once for each date.
 - **Check:** `curl -I -H "Origin: https://whereroost.co.uk" <public address>/tiles.json` returns an `Access-Control-Allow-Origin` header; asking a `.pmtiles` file for a byte range with a `Range` header returns `206`.
 
 ### GitHub (code, checks, scheduled job)

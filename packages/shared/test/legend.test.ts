@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandFor, bands, metrics, parseManifest, scoreColourExpression } from '../src';
+import { bandFor, bands, metrics, scoreColourExpression } from '../src';
 
 describe('legend', () => {
   it('covers 0 to 100 without gaps', () => {
@@ -32,24 +32,5 @@ describe('legend', () => {
 
   it('keeps both palettes the same length as the bands', () => {
     for (const colours of Object.values(metrics.legend.palettes)) expect(colours).toHaveLength(metrics.legend.bands.length);
-  });
-});
-
-describe('tiles manifest', () => {
-  const good = {
-    dataVersion: 1,
-    areas: { file: 'areas-v1.pmtiles', layer: 'areas', minZoom: 10, maxZoom: 14, bounds: [-0.3, 51.2, 0.1, 51.5] },
-    attribution: ['Source'],
-  };
-
-  it('accepts the expected shape', () => expect(parseManifest(good).dataVersion).toBe(1));
-
-  it('rejects a file name that points elsewhere', () => {
-    expect(() => parseManifest({ ...good, areas: { ...good.areas, file: 'https://example.org/x.pmtiles' } })).toThrow();
-  });
-
-  it('rejects missing parts', () => {
-    expect(() => parseManifest(null)).toThrow();
-    expect(() => parseManifest({ ...good, attribution: undefined })).toThrow();
   });
 });

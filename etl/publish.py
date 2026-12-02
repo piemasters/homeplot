@@ -13,6 +13,7 @@ import psycopg
 import build_tiles
 import census
 import config
+import download
 import gate
 
 IMMUTABLE = "public, max-age=31536000, immutable"
@@ -21,13 +22,14 @@ SHORT = "public, max-age=60"
 
 def manifest(version, bounds, sources, used):
     """The tiles.json content (packages/shared `TilesManifest`)."""
+    layers = [{"id": layer["id"], "minZoom": layer["min_zoom"], "maxZoom": layer["max_zoom"]} for layer in build_tiles.settings()["layers"]]
     lines = []
     for key in used:
         lines += [line for line in sources[key]["attribution"] if line not in lines]
     return {
         "dataVersion": version,
-        "areas": {"file": f"areas-v{version}.pmtiles", "layer": build_tiles.LAYER, "minZoom": build_tiles.MIN_ZOOM,
-                  "maxZoom": build_tiles.MAX_ZOOM, "bounds": bounds},
+        "areas": {"file": f"areas-v{version}.pmtiles", "layers": layers, "bounds": bounds},
+        "basemap": {"file": f"basemap-{sources['basemap']['version']}.pmtiles", "maxZoom": sources["basemap"]["maxzoom"]},
         "attribution": lines,
     }
 
@@ -201,6 +203,14 @@ def readable(name):
         return response.status == 206 and response.read() == b"PMTiles"
 
 
+def exists(client, bucket, key):
+    try:
+        client.head_object(Bucket=bucket, Key=key)
+        return True
+    except client.exceptions.ClientError:
+        return False
+
+
 def make_current(version):
     with database() as db, db.cursor() as cur:
         cur.execute("UPDATE public.data_versions SET is_current = false WHERE is_current")
@@ -213,10 +223,14 @@ def publish(con, built):
     data = manifest(version, built["bounds"], sources, [key for key, s in sources.items() if s.get("in_map_file")])
     bucket, client = config.env("R2_BUCKET_NAME"), r2()
     name = data["areas"]["file"]
-    client.upload_file(str(built["pmtiles"]), bucket, name,
-                       ExtraArgs={"ContentType": "application/vnd.pmtiles", "CacheControl": IMMUTABLE})
-    if not readable(name):
-        raise SystemExit("the uploaded map file can't be read from the public address; nothing was made current")
+    uploads = [(built["pmtiles"], name)]
+    basemap_name = data["basemap"]["file"]
+    if not exists(client, bucket, basemap_name):  # named for its version, so only uploaded once
+        uploads.append((download.target("basemap", sources["basemap"]), basemap_name))
+    for path, key in uploads:
+        client.upload_file(str(path), bucket, key, ExtraArgs={"ContentType": "application/vnd.pmtiles", "CacheControl": IMMUTABLE})
+        if not readable(key):
+            raise SystemExit(f"{key} can't be read from the public address; nothing was made current")
     make_current(version)
     client.put_object(Bucket=bucket, Key="tiles.json", Body=json.dumps(data, indent=2).encode(),
                       ContentType="application/json", CacheControl=SHORT)

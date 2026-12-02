@@ -51,7 +51,7 @@ Distances are measured from the OA's **population-weighted centroid**.
   - `flood_zone`, `surface_water_risk` and `nearest_station_m`
   - median prices by type, with their sample size (`n`)
   - the population-weighted centroid (latitude and longitude), for the "near places" filter (added in phase 4, once low zooms use larger areas; with it the widest Output Area tiles exceed the budget)
-- At low zoom, LSOA/MSOA layers carry population-weighted averages; OA polygons appear from about zoom 12.
+- At low zoom, LSOA/MSOA layers carry population-weighted averages; OA polygons appear from zoom 13 (MSOA at zoom 9 and 10, LSOA at 11 and 12).
 - **Criteria model** (TypeScript, also serialised into the URL):
   ```ts
   type Criteria = {
@@ -87,7 +87,7 @@ Distances are measured from the OA's **population-weighted centroid**.
   - The result is set on the area as MapLibre `feature-state`, using the area code as the feature ID (`promoteId`). The fill layer has one fixed paint rule that reads that state.
   - Areas in newly loaded tiles are coloured as they arrive. The same applies to the LSOA/MSOA layers.
   - A data-driven paint expression that changes with the criteria isn't used: MapLibre rebuilds every tile each time (experiment E2, `PROGRESS.md`: 1.2 s for the demo coverage on a recent iPhone).
-  - To settle in phase 3: how hard filters (e.g. flood zone, near places) apply to the averaged LSOA/MSOA areas.
+  - **Larger areas and hard filters (phase 3 working rule, to confirm in phase 4):** the neighbourhood (LSOA) and wider neighbourhood (MSOA) shapes carry population-weighted scores, but the *worst* flood-zone and surface-water value among the areas inside them, and prices from their own sales. So a flood filter greys a larger area if any part of it fails, which is the cautious reading. "Near places" is applied to the Output Areas only, so it takes effect from the zoom where those appear.
 - **"Compare within" toggle (England / my region):**
   - It switches which percentile properties the scoring function reads.
   - "Region" uses each OA's own region, so areas near a regional border are each ranked within their own region.

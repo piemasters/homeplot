@@ -30,7 +30,7 @@ With 5 testers, these numbers are directional. Present them next to the qualitat
 | `search_performed` | `result_type` (postcode, place, street), `result_count` |
 | `criteria_changed` | `changed` (list of criteria IDs), `weights` (id → 0–3), `filters_active` (list), `compare_within`, `pins_count` |
 | `results_list_opened` | `scope` (view, near_place), `result_count` |
-| `area_opened` | `source` (map, list, search), `oa_code`, `match_pct`, `rank` (if from list) |
+| `area_opened` | `source` (map, list, search), `oa_code` (the code of the area tapped, which is a larger area's when zoomed out), `level` (oa, lsoa, msoa), `match_pct`, `rank` (if from list) |
 | `why_colour_opened` | `oa_code` |
 | `compare_within_toggled` | `to` (england, region) |
 | `pin_added` | `pins_count`, `max_km` |

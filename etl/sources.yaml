@@ -277,3 +277,22 @@ ea_surface_water:
   notes: "Downloaded by hand: on the page above, upload the coverage box (a shapefile made from `bbox` in coverage.yaml), choose the layer `rofsw` and GeoPackage, and save the zip as ea_surface_water.zip in the folder named for the version. The version is the dataset's revision date. The Environment Agency says it isn't suitable for individual properties."
   sha256: de115fa019a42500e2f6dd5e595d5728762d845e96c45efd1b45f4d0d10121be
   downloaded_at: '2026-12-02'
+
+basemap:
+  name: Protomaps basemap (OpenStreetMap), coverage area
+  publisher: Protomaps, from OpenStreetMap data
+  url: https://build.protomaps.com/20261201.pmtiles
+  version: "20261201"
+  format: pmtiles_extract
+  bbox: coverage
+  maxzoom: 15
+  refresh: quarterly
+  licence: ODbL-1.0
+  licence_url: https://opendatacommons.org/licenses/odbl/1-0/
+  attribution:
+    - "© OpenStreetMap contributors"
+    - "Basemap by Protomaps"
+  in_map_file: true
+  notes: The daily Protomaps build of that date, cut to the coverage box (zoom 0 to 15) with `pmtiles extract`. A new version is a new date.
+  sha256: ea57978dee0e31466e0fd45f3a2b59c2ca0abdafefdad868378e460a38f8dedc
+  downloaded_at: '2026-12-02'

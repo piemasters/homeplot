@@ -204,6 +204,28 @@ Done as small pull requests, one source at a time.
 - [x] Shared percentile maths with tests, spot-check fixtures (`etl/spot_checks.yaml`), publish gate (§4)
 - [x] Check: the validation passes and pytest covers the percentile and scoring maths (CI on the pull request; 90 tests)
 
+## Phase 3: map
+
+Built on the branch `phase-3/tiles-and-basemap`, on top of phase 2's.
+
+- [x] Areas map file in three layers (MSOA zoom 9 and 10, LSOA 11 and 12, OA 13 and 14) with the figures the panel needs; publish gate checks tile sizes and that no area is lost in any layer
+- [x] Background map: Protomaps cut to the coverage box (73 MB), fonts and icons copied into the app, styled with `@protomaps/basemaps`; areas drawn under water, roads and labels
+- [x] Map page: search (postcodes.io), layers panel (one colour and up to three layers on top), legend, area panel, bottom sheet on phones and side panels on larger screens, coverage veil and message, top and bottom navigation
+- [x] Browser tests on phone and desktop sizes, including accessibility; Lighthouse CI on the map and privacy pages
+- [ ] Publish the new map files and deploy the app together; check the live map on a phone (waiting for the go-ahead: the old app can't read the new files)
+
+### Phase 3 notes (2026-12-02)
+
+- **Map file size:** 2.3 MB for the 12 boroughs, largest tile 59 KB, average 4 KB (budget 200 KB and 80 KB). With every figure the panel needs: green space (both comparisons), prices for four house types with sales and geography, flood zone, surface-water risk and residents.
+- **Larger areas:** MSOA and LSOA shapes are the Output Areas joined up. Scores are averaged by residents; flood and surface-water values are the worst inside; prices are medians of their own sales, rolled up like Output Areas. How hard filters treat them is a working rule recorded in §6.2, to confirm in phase 4.
+- **Basemap:** `pmtiles extract` of the 1 December 2026 Protomaps build, zoom 0 to 15. The download is slow from here (about 120 KB/s, ten minutes for 73 MB). Fonts (Noto Sans, OFL) and icons (MIT) come from `protomaps/basemaps-assets` at a pinned commit, in `apps/web/public/map-assets`.
+- **No tile server yet:** in Stage 0 the browser reads the files straight from R2, as before.
+- **Search** asks postcodes.io, a free service, from the browser (disclosed on the privacy page). Postcode, outcode and place name. A place outside the covered box gets a message instead of a move.
+- **Layers:** the match shading needs phase 4, so the green-space score stands in, with a house-price shading by house type on the slate ramp. Overlays: flood zones 2 and 3, and surface-water risk medium or high, drawn as hatching (flood warnings use the danger and warning colours, never a shading colour). Draft price bands are in `metrics.yaml`.
+- **Page size:** the map page now downloads 692 KB of JavaScript against the 700 KB budget, so phase 4 will need to split code or the budget be revisited.
+- **Speed:** Lighthouse (simulated slow mobile, test map files) puts the map page's largest paint at 3.7 to 4.3 seconds and blocking time at about 7 seconds. Those two are warnings in CI, not failures. Accessibility, layout shift and the page-size test do fail the build. The 3-second target is still unmet (see the earlier speed notes).
+- **Analytics:** `area_opened` carries the area's code at whatever size was tapped, and a new `level` property.
+
 ### Publish gate as built (§4)
 
 Nothing is published unless all of these pass: England has the expected number of areas, every area has a score row, no score is empty, constant or outside 0 to 100, every covered district has areas; no median uses fewer than 8 sales, all four house types per area, at most 2% of sales with an unknown postcode; census figures present for every area, each group's parts between 0 and 100% and adding up to 100%; flood zones present for every covered area, all three zones occur, shapes loaded and the districts inside the box they were requested for; known places land in their bands; no map tile over 200 KB; the database under 400 MB. In the database load, row counts must be within 10% of the last version, and no loaded median may use fewer than 8 sales. Still to come as the data arrives: the UK HPI check and a score-column check for each new score.

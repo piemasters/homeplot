@@ -11,6 +11,8 @@ legend:
     default: ["#f2edd5", "#cbdc9c", "#85bd84", "#35805f", "#124a38"]   # darker = closer
     high_contrast: ["#fde725", "#5ec962", "#1c807b", "#3b528b", "#440154"]
   no_data: "#d4d4d4"
+  # One slate-blue ramp for every shading that isn't the match, so it's never mistaken for it (§18.2).
+  slate: ["#e8ecf4", "#c0cbe0", "#8fa1c6", "#5c72a5", "#33487c"]
 
 criteria:
   # The importance a user can give a metric: the weight used in the match score (§6.2).
@@ -137,6 +139,13 @@ prices:
   window_months: 24
   stored_months: 60                   # sales kept in the database: 5 years in Stage 0 (§11.4), 10 at launch
   min_sales: 8                        # §6.1: otherwise roll up
+  # House-price shading: the lower edge of each of the five bands, in thousands of pounds, for each house type. DRAFT,
+  # chosen so each band holds a fair share of the 12 boroughs; reviewed with the price filter in phase 4.
+  shading_bands_k:
+    D: [0, 800, 1200, 1800, 2800]
+    S: [0, 550, 750, 1000, 1500]
+    T: [0, 450, 650, 900, 1400]
+    F: [0, 250, 350, 500, 800]
   levels: [oa, lsoa, msoa]
   in_tiles: true
   round_to_gbp: 1000                  # in map files (§15.3)
@@ -229,6 +238,25 @@ census:
         routine: ["National Statistics Socio-economic Classification (NS-SEC): L13 Routine occupations"]
         never_worked: ["National Statistics Socio-economic Classification (NS-SEC): L14.1 and L14.2 Never worked and long-term unemployed"]
         full_time_students: ["National Statistics Socio-economic Classification (NS-SEC): L15 Full-time students"]
+
+# What goes into the areas map file (§6.2, §15.3). Three sets of shapes: the big neighbourhood areas (MSOA) when zoomed
+# out, smaller ones (LSOA) in between, and the Output Areas up close. Each carries the same figures, so the colours and
+# lists work at every zoom. Bigger areas carry population-weighted scores, the worst flood and surface-water value, and
+# prices worked out for their own sales. Property names are short because there are many features.
+tiles:
+  id_property: code
+  layers:
+    - { id: msoa, min_zoom: 9, max_zoom: 10 }
+    - { id: lsoa, min_zoom: 11, max_zoom: 12 }
+    - { id: oa, min_zoom: 13, max_zoom: 14 }
+  properties:
+    greenspace: greenspace
+    greenspace_region: greenspace_region
+    flood_zone: fz
+    surface_water_risk: sw
+    population: pop
+  # Median price in thousands of pounds, then _n (sales behind it, at most 99) and _l (geography: o, l or m).
+  prices: { D: pd, S: ps, T: pt, F: pf }
 
 crime:
   window_months: 24

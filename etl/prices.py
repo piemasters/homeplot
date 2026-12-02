@@ -46,30 +46,51 @@ def load_sales(con, files, postcodes_csv, stored_months):
 
 
 def medians(con, window_months, min_sales):
-    """Table `price_medians`. An area's median uses its own sales if there are enough, otherwise its
-    neighbourhood's (LSOA), otherwise its wider neighbourhood's (MSOA). The sales behind a median are always
-    at least `min_sales`, in the last `window_months` months to the latest sale."""
+    """Tables `price_medians` (each area), `lsoa_medians` and `msoa_medians` (each larger area).
+
+    An area's median uses its own sales if there are enough, otherwise its neighbourhood's (LSOA), otherwise its wider
+    neighbourhood's (MSOA). A neighbourhood uses its own, otherwise the wider neighbourhood's; a wider neighbourhood its
+    own or nothing. The sales behind a median are always at least `min_sales`, in the last `window_months` months to the
+    latest sale. Each row has the median, the number of sales and the geography they came from."""
     enough = int(min_sales)
     con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE recent AS
+        SELECT s.property_type, s.price, a.oa_code, a.lsoa_code, a.msoa_code
+        FROM sales s JOIN areas a USING (oa_code)
+        WHERE s.transfer_date >= (SELECT date_trunc('month', max(transfer_date)) FROM sales) - INTERVAL '{int(window_months) - 1} months'""")
+    for level in ("oa", "lsoa", "msoa"):
+        con.execute(f"""
+            CREATE OR REPLACE TEMP TABLE by_{level} AS
+            SELECT {level}_code, property_type, count(*) AS n, median(price) AS m FROM recent GROUP BY ALL""")
+    con.execute("CREATE OR REPLACE TEMP TABLE types AS SELECT * FROM (VALUES ('D'), ('S'), ('T'), ('F')) t(property_type)")
+
+    con.execute(f"""
         CREATE OR REPLACE TABLE price_medians AS
-        WITH recent AS (
-            SELECT s.property_type, s.price, a.oa_code, a.lsoa_code, a.msoa_code
-            FROM sales s JOIN areas a USING (oa_code)
-            WHERE s.transfer_date >= (SELECT date_trunc('month', max(transfer_date)) FROM sales) - INTERVAL '{int(window_months) - 1} months'
-        ),
-        by_oa AS (SELECT oa_code, property_type, count(*) AS n, median(price) AS m FROM recent GROUP BY ALL),
-        by_lsoa AS (SELECT lsoa_code, property_type, count(*) AS n, median(price) AS m FROM recent GROUP BY ALL),
-        by_msoa AS (SELECT msoa_code, property_type, count(*) AS n, median(price) AS m FROM recent GROUP BY ALL),
-        grid AS (SELECT a.oa_code, a.lsoa_code, a.msoa_code, t.property_type
-                 FROM areas a CROSS JOIN (VALUES ('D'), ('S'), ('T'), ('F')) t(property_type))
         SELECT g.oa_code, g.property_type,
                CASE WHEN o.n >= {enough} THEN 'oa' WHEN l.n >= {enough} THEN 'lsoa' WHEN m.n >= {enough} THEN 'msoa' END AS level,
                CAST(round(CASE WHEN o.n >= {enough} THEN o.m WHEN l.n >= {enough} THEN l.m WHEN m.n >= {enough} THEN m.m END)
                     AS INTEGER) AS median,
                CASE WHEN o.n >= {enough} THEN o.n WHEN l.n >= {enough} THEN l.n WHEN m.n >= {enough} THEN m.n END AS n
-        FROM grid g
+        FROM (SELECT a.oa_code, a.lsoa_code, a.msoa_code, t.property_type FROM areas a CROSS JOIN types t) g
         LEFT JOIN by_oa o USING (oa_code, property_type)
         LEFT JOIN by_lsoa l ON l.lsoa_code = g.lsoa_code AND l.property_type = g.property_type
+        LEFT JOIN by_msoa m ON m.msoa_code = g.msoa_code AND m.property_type = g.property_type""")
+    con.execute(f"""
+        CREATE OR REPLACE TABLE lsoa_medians AS
+        SELECT g.lsoa_code, g.property_type,
+               CASE WHEN l.n >= {enough} THEN 'lsoa' WHEN m.n >= {enough} THEN 'msoa' END AS level,
+               CAST(round(CASE WHEN l.n >= {enough} THEN l.m WHEN m.n >= {enough} THEN m.m END) AS INTEGER) AS median,
+               CASE WHEN l.n >= {enough} THEN l.n WHEN m.n >= {enough} THEN m.n END AS n
+        FROM (SELECT DISTINCT a.lsoa_code, a.msoa_code, t.property_type FROM areas a CROSS JOIN types t) g
+        LEFT JOIN by_lsoa l ON l.lsoa_code = g.lsoa_code AND l.property_type = g.property_type
+        LEFT JOIN by_msoa m ON m.msoa_code = g.msoa_code AND m.property_type = g.property_type""")
+    con.execute(f"""
+        CREATE OR REPLACE TABLE msoa_medians AS
+        SELECT g.msoa_code, g.property_type,
+               CASE WHEN m.n >= {enough} THEN 'msoa' END AS level,
+               CAST(round(CASE WHEN m.n >= {enough} THEN m.m END) AS INTEGER) AS median,
+               CASE WHEN m.n >= {enough} THEN m.n END AS n
+        FROM (SELECT DISTINCT a.msoa_code, t.property_type FROM areas a CROSS JOIN types t) g
         LEFT JOIN by_msoa m ON m.msoa_code = g.msoa_code AND m.property_type = g.property_type""")
 
 

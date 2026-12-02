@@ -6,5 +6,7 @@ export * from '../analytics/events';
 export * from './manifest';
 export * from './privacy';
 export * from './rate-limit';
+export * from './search';
 export * from './stage';
+export * from './tiles';
 export type { Feature, Plan, Tier, Value } from './registry';

@@ -2,15 +2,33 @@
   "dataVersion": 0,
   "areas": {
     "file": "areas-v0.pmtiles",
-    "layer": "areas",
-    "minZoom": 10,
-    "maxZoom": 14,
+    "layers": [
+      {
+        "id": "msoa",
+        "minZoom": 9,
+        "maxZoom": 10
+      },
+      {
+        "id": "lsoa",
+        "minZoom": 11,
+        "maxZoom": 12
+      },
+      {
+        "id": "oa",
+        "minZoom": 13,
+        "maxZoom": 14
+      }
+    ],
     "bounds": [
-      -0.11,
-      51.36,
-      -0.08,
-      51.38
+      -0.1,
+      51.2,
+      0.1,
+      51.4
     ]
+  },
+  "basemap": {
+    "file": "basemap-v0.pmtiles",
+    "maxZoom": 15
   },
   "attribution": [
     "Made-up test data"

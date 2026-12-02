@@ -16,7 +16,7 @@ A mid-range Android phone on 4G: Lighthouse's default mobile throttling (simulat
 | Criteria change → map recoloured | ≤ 100 ms | Vitest benchmark of scoring the loaded areas + manual check on a phone |
 | Criteria/view change → ranked list updated | ≤ 200 ms for the top 20 of the loaded features | Vitest benchmark |
 | Map page JavaScript (gzipped, first load) | ≤ 700 KB including MapLibre (raised from 450 KB on 2026-12-01: MapLibre GL JS 6 alone is about 460 KB, and staying on the current version was preferred) | A browser test in CI (`e2e/size.spec.ts`) that adds up what a first visit downloads. Code loaded only after consent isn't counted |
-| Other pages' JavaScript (gzipped) | ≤ 150 KB | `size-limit` in CI |
+| Other pages' JavaScript (gzipped) | ≤ 150 KB | A browser test in CI like the map page's, added with the first content pages |
 | Areas map file: single tile | ≤ 200 KB max, ≤ 80 KB average | ETL publish gate (§4) |
 | Plots map file: single tile | ≤ 500 KB max | ETL publish gate |
 | API: area panel (CDN-cached) | p95 ≤ 300 ms | Sentry performance |
@@ -36,7 +36,7 @@ A mid-range Android phone on 4G: Lighthouse's default mobile throttling (simulat
 - **Map style:** a minimal set of background-map layers. Data layers use simple fills, with no per-feature images.
 - **CI gates:**
   - Lighthouse CI runs on the map page, one place page, the home dashboard and the pricing page.
-  - `size-limit` checks bundle sizes.
+  - Page size is checked by a browser test (`e2e/size.spec.ts`), and Lighthouse CI also runs on the map and privacy pages: accessibility (≥ 95) and layout shift (≤ 0.1) fail the build; largest paint and blocking time are warnings until the 3 s target is met.
   - The ETL publish gate checks tile sizes, using per-tile size statistics from `pmtiles` / `tippecanoe` output.
   - Failing any budget fails the build or the publish.
 - **Budgets can change**, but only deliberately: edit this file and the CI thresholds in the same pull request, with the reason.

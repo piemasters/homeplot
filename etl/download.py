@@ -19,6 +19,7 @@ import config
 PAGE = 2000  # the most asked for at once; services may allow fewer
 ARCGIS = ("arcgis", "arcgis_table")
 OGC = "ogc_features"  # an OGC API Features service, asked for the coverage box only
+EXTRACT = "pmtiles_extract"  # the coverage box cut out of a large PMTiles file with `pmtiles extract`
 REQUIRED = ("name", "publisher", "version", "format", "licence", "licence_url", "attribution")
 BY_YEAR = "csv_by_year"  # one file a year, from `url_template` and `years`
 
@@ -42,6 +43,8 @@ def target(key, source):
         return folder(key, source) / f"{key}.{'geojsonl' if source['format'] == 'arcgis' else 'jsonl'}"
     if source["format"] == OGC:
         return folder(key, source) / f"{key}.geojsonl"
+    if source["format"] == EXTRACT:
+        return folder(key, source) / f"{key}.pmtiles"
     if source["format"] == BY_YEAR:
         return folder(key, source) / "files"  # a folder, with one file for each year
     member = source["member"]
@@ -156,6 +159,16 @@ def download_ogc(source, destination):
     part.rename(destination)
 
 
+def download_extract(source, destination):
+    """Cuts the coverage box out of a planet-sized PMTiles file, reading only the tiles needed."""
+    west, south, east, north = config.coverage()["bbox"]
+    part = destination.with_suffix(".part")
+    part.unlink(missing_ok=True)
+    subprocess.run(["pmtiles", "extract", source["url"], str(part), f"--bbox={west},{south},{east},{north}",
+                    f"--maxzoom={source['maxzoom']}"], check=True)
+    part.rename(destination)
+
+
 def download_file(url, destination):
     part = destination.with_suffix(destination.suffix + ".part")
     # curl resumes a partial file and retries stalled transfers.
@@ -179,10 +192,10 @@ def fetch(key, source):
         if source.get("sha256") and source["sha256"] != checksum:
             raise SystemExit(f"{key}: the files differ from the recorded checksum. Check the source, then update its version.")
         return checksum
-    if source["format"] in ARCGIS or source["format"] == OGC:
+    if source["format"] in ARCGIS or source["format"] in (OGC, EXTRACT):
         downloaded = target(key, source)
         if not downloaded.exists():
-            (download_arcgis if source["format"] in ARCGIS else download_ogc)(source, downloaded)
+            {OGC: download_ogc, EXTRACT: download_extract}.get(source["format"], download_arcgis)(source, downloaded)
     else:
         downloaded = directory / f"{key}.zip"
         if not downloaded.exists():
