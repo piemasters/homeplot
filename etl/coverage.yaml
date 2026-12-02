@@ -16,3 +16,7 @@ districts:
 # A box around the districts (west, south, east, north), a little wider than they are. Sources that can be asked for
 # one part of England are asked for this part only. The publish gate fails if the districts reach outside it.
 bbox: [-0.34, 51.13, 0.17, 51.51]
+
+# Data versions kept in the database: the current one and the ones just before it, to roll back to. Older ones' scores are
+# deleted after each publish, since every version carries its own copy of every area's figures (about 8 MB for the 12 boroughs).
+versions_kept: 2

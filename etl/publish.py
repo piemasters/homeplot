@@ -211,6 +211,34 @@ def exists(client, bucket, key):
         return False
 
 
+def versions_to_prune(ids, current, keep):
+    """The data versions to delete: all but the current one and the `keep - 1` newest others. Never the current one."""
+    if keep < 2:
+        raise ValueError("keep at least the current version and the one before it")
+    others = sorted((i for i in ids if i != current), reverse=True)
+    return sorted(others[keep - 1:])
+
+
+def prune_versions(keep):
+    """Deletes the scores of old data versions, then reclaims their space. Returns the versions removed."""
+    with database() as db, db.cursor() as cur:
+        cur.execute("SELECT id, is_current FROM public.data_versions")
+        rows = cur.fetchall()
+        current = next((i for i, is_current in rows if is_current), None)
+        if current is None:
+            return []
+        old = versions_to_prune([i for i, _ in rows], current, keep)
+        if old:
+            cur.execute("DELETE FROM public.oa_metrics WHERE data_version_id = ANY(%s)", (old,))
+            cur.execute("DELETE FROM public.data_versions WHERE id = ANY(%s)", (old,))
+    if old:
+        # Plain VACUUM can't run inside a transaction. It makes the freed space reusable by the next version.
+        with psycopg.connect(connection_string(config.env("DIRECT_DATABASE_URL")), sslmode="require", autocommit=True) as db:
+            db.execute("VACUUM public.oa_metrics")
+            db.execute("VACUUM public.data_versions")
+    return old
+
+
 def make_current(version):
     with database() as db, db.cursor() as cur:
         cur.execute("UPDATE public.data_versions SET is_current = false WHERE is_current")
@@ -235,3 +263,8 @@ def publish(con, built):
     client.put_object(Bucket=bucket, Key="tiles.json", Body=json.dumps(data, indent=2).encode(),
                       ContentType="application/json", CacheControl=SHORT)
     print(f"published {name} and tiles.json")
+    try:
+        removed = prune_versions(config.coverage()["versions_kept"])
+        print(f"removed old data versions: {removed or 'none'}")
+    except (psycopg.Error, OSError) as error:  # the new version is already live, so a failed tidy-up mustn't look like a failed publish
+        print(f"couldn't remove old data versions ({type(error).__name__}); they stay until the next publish")

@@ -282,7 +282,7 @@ Nothing is published unless all of these pass: England has the expected number o
 
 **161 MB of 400 MB** after a clean-up (data version 9), with the 12 boroughs: flood shapes 50 MB, sales 45 MB, area scores and figures 23 MB (three versions), area shapes 5 MB. Schools, stops, crime, streets and the HPI are still to come (crime and streets were about 64 MB in the E4 measurement), so roughly 210 MB expected, with room to spare.
 
-- **Old versions add up.** Each version keeps its own `oa_metrics` rows (about 8 MB now, with census figures). Versions 1, 3 and 7 are still there (four copies in all, 42 MB). Pruning old versions needs a decision on how many to keep; not done.
+- **Old versions are pruned.** Each version keeps its own `oa_metrics` rows (about 8 MB, with census figures), so after each publish only the current version and the one before it are kept (`versions_kept` in `coverage.yaml`). Versions 1, 3 and 7 were removed by hand on 2026-12-02, taking the database from 230 MB to 157 MB.
 - **Rehearsals and failed loads leave dead rows**, so the size looks larger until `VACUUM FULL`. The 270 MB seen at publish time fell to 142 MB.
 
 ### Draft values to review
