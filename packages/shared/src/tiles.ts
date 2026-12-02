@@ -12,9 +12,36 @@ export const TILE_PROPERTY = {
   ...metrics.tiles.properties,
 } as const;
 
-/** The three property names for a house type: the median (£ thousands), the sales behind it, and the geography. */
-export const priceProperty = (type: HouseType) => {
-  const name = metrics.tiles.prices[type];
+/** A choice of house types as the letters that name it in the map file: "t" is terraced, "ds" detached and semi-detached. */
+export const typesKey = (types: readonly HouseType[]): string =>
+  HOUSE_TYPES.filter((type) => types.includes(type)).map((type) => type.toLowerCase()).join('');
+
+/** Every choice of one to four house types: 15 of them, each with its own median in the map file. */
+export const PRICE_KEYS: readonly string[] = (() => {
+  const keys: string[] = [];
+  for (let mask = 1; mask < 1 << HOUSE_TYPES.length; mask++) keys.push(typesKey(HOUSE_TYPES.filter((_, i) => mask & (1 << i))));
+  return keys.sort((a, b) => a.length - b.length || a.localeCompare(b));
+})();
+
+/** The chosen types in a fixed order, with duplicates gone; nothing chosen means all four. */
+export const normaliseTypes = (types: readonly HouseType[]): HouseType[] => {
+  const chosen = HOUSE_TYPES.filter((type) => types.includes(type));
+  return chosen.length ? chosen : [...HOUSE_TYPES];
+};
+
+const PLURAL: Record<HouseType, string> = { D: 'detached', S: 'semi-detached', T: 'terraced', F: 'flats' };
+
+/** "all types of home", "flats", "detached and semi-detached", "detached, semi-detached and terraced". */
+export function typesName(types: readonly HouseType[]): string {
+  const chosen = normaliseTypes(types);
+  if (chosen.length === HOUSE_TYPES.length) return 'all types of home';
+  const names = chosen.map((type) => PLURAL[type]);
+  return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** The three property names for a choice of house types: the median (£ thousands), the sales behind it, and the geography. */
+export const priceProperty = (types: readonly HouseType[]) => {
+  const name = `${metrics.tiles.price_property_prefix}${typesKey(types)}`;
   return { median: name, sales: `${name}_n`, level: `${name}_l` } as const;
 };
 
@@ -35,8 +62,12 @@ export interface AreaFigures {
   greenspaceRegion: number | null;
   floodZone: 1 | 2 | 3 | null;
   surfaceWaterRisk: 0 | 1 | 2 | 3 | null;
-  prices: Record<HouseType, PriceFigure | null>;
+  /** The median price for every choice of house types, by its key ("t", "ds", "dstf"). */
+  prices: Record<string, PriceFigure | null>;
 }
+
+/** The median price for a choice of house types, or null where there isn't enough to show. */
+export const priceFor = (area: AreaFigures, types: readonly HouseType[]): PriceFigure | null => area.prices[typesKey(types)] ?? null;
 
 const LEVEL_OF_LETTER: Record<string, AreaLevel> = { o: 'oa', l: 'lsoa', m: 'msoa' };
 const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -52,13 +83,13 @@ export function levelOf(code: string): AreaLevel | null {
 
 /** Reads an area's figures from a map feature's properties. Anything missing or odd becomes null. */
 export function areaFigures(properties: Record<string, unknown>): AreaFigures {
-  const prices = {} as Record<HouseType, PriceFigure | null>;
-  for (const type of HOUSE_TYPES) {
-    const names = priceProperty(type);
+  const prices: Record<string, PriceFigure | null> = {};
+  for (const key of PRICE_KEYS) {
+    const names = priceProperty(HOUSE_TYPES.filter((type) => key.includes(type.toLowerCase())));
     const thousands = number(properties[names.median]);
     const sales = number(properties[names.sales]);
     const level = LEVEL_OF_LETTER[String(properties[names.level])];
-    prices[type] = thousands !== null && sales !== null && level ? { median: Math.round(thousands) * 1000, sales, level } : null;
+    prices[key] = thousands !== null && sales !== null && level ? { median: Math.round(thousands) * 1000, sales, level } : null;
   }
   const code = String(properties[TILE_PROPERTY.code] ?? '');
   return {
@@ -81,9 +112,8 @@ export function priceBasis(figure: PriceFigure): string {
   return `based on ${sales} ${figure.sales === 1 ? 'sale' : 'sales'} ${BASIS[figure.level]}`;
 }
 
-/** The five house-price bands for a type, on the blue ramp (labels in £ thousands or millions). */
-export function priceBands(type: HouseType): Band[] {
-  const edges: readonly number[] = metrics.prices.shading_bands_k[type];
+/** The five house-price bands from their lower edges (in thousands of pounds), on the blue ramp. */
+export function priceBands(edges: readonly number[]): Band[] {
   const money = (k: number) => (k >= 1000 ? `£${+(k / 1000).toFixed(1)}m` : `£${k}k`);
   return edges.map((min, i) => {
     const next = edges[i + 1];
@@ -96,10 +126,10 @@ export function priceBands(type: HouseType): Band[] {
   });
 }
 
-/** A MapLibre colour rule for the median price of one house type (thousands of pounds in the feature). */
-export function priceColourExpression(type: HouseType): unknown[] {
-  const property = priceProperty(type).median;
-  const [first, ...rest] = priceBands(type);
+/** A MapLibre colour rule for the median price of a choice of house types (thousands of pounds in the feature). */
+export function priceColourExpression(types: readonly HouseType[], edges: readonly number[]): unknown[] {
+  const property = priceProperty(types).median;
+  const [first, ...rest] = priceBands(edges);
   return [
     'case',
     ['has', property],

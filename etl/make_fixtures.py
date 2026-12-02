@@ -3,8 +3,10 @@ commit the result, whenever the shape of the real map files changes (metrics.yam
 
     uv run python make_fixtures.py
 
-One square area sits in the middle of the map, in all three layers, scored 72 (England) and 40 (region), with prices for
-terraced houses and flats, flood zone 3 and surface water risk 1. The basemap has land, a lake, a road and one place name.
+One square area sits in the middle of the map, in all three layers, scored 72 (England) and 40 (region), with a price for
+every choice of house types except detached, semi-detached and the two together (so "not enough sales" can be tested), flood
+zone 3 and surface water risk 1. Prices are the average of the types' made-up medians (D 800, S 600, T 450, F 250 thousand).
+The basemap has land, a lake, a road and one place name.
 """
 import json
 import subprocess
@@ -12,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 import config
+import prices
 
 OUT = config.ROOT / "apps" / "web" / "public" / "tiles" / "fixtures"
 CENTRE = (0.0, 51.3)
@@ -30,8 +33,13 @@ def lines(features):
 
 
 def areas(tmp):
-    props = {"greenspace": 72, "greenspace_region": 40, "fz": 3, "sw": 1, "pop": 300,
-             "pt": 450, "pt_n": 12, "pt_l": "l", "pf": 250, "pf_n": 99, "pf_l": "o"}
+    singles = {"d": 800, "s": 600, "t": 450, "f": 250}
+    props = {"greenspace": 72, "greenspace_region": 40, "fz": 3, "sw": 1, "pop": 300}
+    for key in prices.subsets():
+        if key in ("d", "s", "ds"):
+            continue
+        sales, level = {"f": (99, "o"), "dstf": (40, "o")}.get(key, (12, "l"))
+        props.update({f"p{key}": round(sum(singles[k] for k in key) / len(key)), f"p{key}_n": sales, f"p{key}_l": level})
     tiles = config.metrics()["tiles"]
     codes = {"msoa": "E02000001", "lsoa": "E01000001", "oa": "E00000001"}
     pieces = []
@@ -73,7 +81,8 @@ def main():
         basemap(tmp)
     layers = [{"id": layer["id"], "minZoom": layer["min_zoom"], "maxZoom": layer["max_zoom"]} for layer in config.metrics()["tiles"]["layers"]]
     manifest = {"dataVersion": 0, "areas": {"file": "areas-v0.pmtiles", "layers": layers, "bounds": BOUNDS},
-                "basemap": {"file": "basemap-v0.pmtiles", "maxZoom": 15}, "attribution": ["Made-up test data"]}
+                "basemap": {"file": "basemap-v0.pmtiles", "maxZoom": 15},
+                "shading": {"prices": {key: [0, 200, 300, 450, 700] for key in prices.subsets()}}, "attribution": ["Made-up test data"]}
     (OUT / "tiles.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for path in sorted(OUT.iterdir()):
         print(path.name, path.stat().st_size, "bytes")

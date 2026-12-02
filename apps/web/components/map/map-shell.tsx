@@ -12,7 +12,7 @@ import { SearchBox } from '@/components/map/search-box';
 import { Button } from '@/components/ui/button';
 import { track } from '@/lib/analytics';
 import { reportError } from '@/lib/errors';
-import type { OverlayId, Shading } from '@/lib/map-style';
+import { priceEdges, type OverlayId, type Shading } from '@/lib/map-style';
 import { useMediaQuery } from '@/lib/use-media-query';
 
 type Status = 'loading' | 'ready' | 'error';
@@ -97,6 +97,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
 
   const layerPanel = <LayerPanel shading={shading} onShading={setShading} overlays={overlays} onOverlays={setOverlays} />;
   const closeArea = () => choose(null);
+  const panelEdges = shading.kind === 'price' && loaded ? priceEdges(loaded.manifest, shading.types) : undefined;
 
   return (
     <div className="relative flex min-h-0 flex-1" data-status={status}>
@@ -144,12 +145,12 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
         )}
 
         <div className="pointer-events-none absolute left-3 z-10 md:bottom-4" style={desktop ? undefined : { bottom: `calc(${SHEET_HEIGHT[sheet]} + 0.5rem)` }}>
-          <div className="pointer-events-auto"><Legend shading={shading} overlays={overlays} /></div>
+          <div className="pointer-events-auto"><Legend shading={shading} overlays={overlays} priceEdges={panelEdges} /></div>
         </div>
 
         {!desktop && (
           <BottomSheet state={sheet} onState={setSheet} title="Area details">
-            {selected ? <AreaPanel area={selected} shading={shading} onClose={closeArea} /> : (
+            {selected ? <AreaPanel area={selected} shading={shading} priceEdges={panelEdges} onClose={closeArea} /> : (
               <p className="px-4 pb-4 text-sm text-muted-foreground">Tap an area on the map to see its figures.</p>
             )}
           </BottomSheet>
@@ -158,7 +159,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
 
       {desktop && selected && (
         <aside aria-label="Selected area" className="w-96 flex-none overflow-y-auto border-l border-border bg-background">
-          <AreaPanel area={selected} shading={shading} onClose={closeArea} />
+          <AreaPanel area={selected} shading={shading} priceEdges={panelEdges} onClose={closeArea} />
         </aside>
       )}
 

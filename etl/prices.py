@@ -5,8 +5,19 @@ Reads table `areas(oa_code, lsoa_code, msoa_code)` in data/stage/etl.duckdb and 
   price_medians  one row per area and house type: the median, the number of sales behind it, and the
                  geography those sales came from ('oa', 'lsoa' or 'msoa'); null when even the MSOA is too small
 """
+import itertools
+
 import config
 import download
+
+TYPES = ("D", "S", "T", "F")
+
+
+def subsets():
+    """Every choice of one to four house types, as lower-case keys in the order D, S, T, F: "t", "ds", "dstf" (15 of them)."""
+    return ["".join(t.lower() for t, on in zip(TYPES, mask, strict=True) if on)
+            for mask in itertools.product((False, True), repeat=len(TYPES)) if any(mask)]
+
 
 PPD_COLUMNS = ["id", "price", "date", "postcode", "type", "new", "tenure", "paon", "saon", "street", "locality", "town", "district",
                "county", "category", "status"]
@@ -58,6 +69,11 @@ def medians(con, window_months, min_sales):
         SELECT s.property_type, s.price, a.oa_code, a.lsoa_code, a.msoa_code
         FROM sales s JOIN areas a USING (oa_code)
         WHERE s.transfer_date >= (SELECT date_trunc('month', max(transfer_date)) FROM sales) - INTERVAL '{int(window_months) - 1} months'""")
+    # The median and the number of sales for every choice of house types, at every size of area (for the map file).
+    stats = [f"""SELECT '{level}' AS level, {level}_code AS code, '{key}' AS subset, count(*) AS n, median(price) AS m
+                 FROM recent WHERE property_type IN ({", ".join(repr(t.upper()) for t in key)}) GROUP BY {level}_code"""
+             for key in subsets() for level in ("oa", "lsoa", "msoa")]
+    con.execute("CREATE OR REPLACE TABLE price_stats AS " + " UNION ALL ".join(stats))
     for level in ("oa", "lsoa", "msoa"):
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE by_{level} AS

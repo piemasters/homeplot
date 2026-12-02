@@ -11,6 +11,7 @@ import build
 import build_tiles
 import config
 import gate
+import prices
 import publish
 
 
@@ -47,6 +48,9 @@ def main(argv):
             print(f"{layer['id']} zoom {zoom}: {len(at)} tiles, largest {max(at) / 1000:.0f} KB, {found} areas", flush=True)
             if found != built["counts"][layer["id"]]:
                 problems.append(f"{layer['id']} at zoom {zoom} holds {found} of {built['counts'][layer['id']]} areas")
+    settings_prices = config.metrics()["prices"]
+    problems += gate.check_tile_prices(con, build_tiles.price_names, prices.subsets(), settings_prices["min_sales"])
+    problems += gate.check_price_bands(built["price_bands"], prices.subsets())
     fail(problems)
     print(f"map checks passed: {built['counts']}, {built['pmtiles'].stat().st_size / 1e6:.1f} MB, "
           f"average tile {sum(size for size, _ in sizes) / len(sizes) / 1000:.0f} KB")

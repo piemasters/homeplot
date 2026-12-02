@@ -140,13 +140,10 @@ prices:
   window_months: 24
   stored_months: 60                   # sales kept in the database: 5 years in Stage 0 (§11.4), 10 at launch
   min_sales: 8                        # §6.1: otherwise roll up
-  # House-price shading: the lower edge of each of the five bands, in thousands of pounds, for each house type. DRAFT,
-  # chosen so each band holds a fair share of the 12 boroughs; reviewed with the price filter in phase 4.
-  shading_bands_k:
-    D: [0, 800, 1200, 1800, 2800]
-    S: [0, 550, 750, 1000, 1500]
-    T: [0, 450, 650, 900, 1400]
-    F: [0, 250, 350, 500, 800]
+  # House-price shading: the five bands for any choice of house types are worked out from the data, so each band holds a
+  # fair share of the covered areas (the lower edge of each is a fifth of the areas' medians, rounded to this many
+  # thousand pounds). They travel in tiles.json with the map files.
+  shading_round_k: 10
   levels: [oa, lsoa, msoa]
   in_tiles: true
   round_to_gbp: 1000                  # in map files (§15.3)
@@ -256,8 +253,10 @@ tiles:
     flood_zone: fz
     surface_water_risk: sw
     population: pop
-  # Median price in thousands of pounds, then _n (sales behind it, at most 99) and _l (geography: o, l or m).
-  prices: { D: pd, S: ps, T: pt, F: pf }
+  # Each choice of house types (15 of them) has a median price in thousands of pounds, then _n (sales behind it, at most 99)
+  # and _l (geography: o, l or m). The name is this prefix and the letters of the types in the order D, S, T, F, in lower case:
+  # "pt" is terraced alone, "pds" detached and semi-detached together, "pdstf" all four.
+  price_property_prefix: p
 
 crime:
   window_months: 24

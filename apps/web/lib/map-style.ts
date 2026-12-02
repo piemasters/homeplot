@@ -1,9 +1,9 @@
 import { layers as basemapLayers, namedFlavor } from '@protomaps/basemaps';
-import { metrics, priceColourExpression, scoreColourExpression, type HouseType, type TilesManifest } from '@app/shared';
+import { metrics, priceColourExpression, scoreColourExpression, typesKey, type HouseType, type TilesManifest } from '@app/shared';
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
 /** What the areas are coloured by. The match shading arrives in phase 4; until then the green-space score stands in. */
-export type Shading = { kind: 'greenspace' } | { kind: 'price'; type: HouseType } | { kind: 'none' };
+export type Shading = { kind: 'greenspace' } | { kind: 'price'; types: HouseType[] } | { kind: 'none' };
 
 /** Things drawn over the shading, switched on and off. Each marks the areas where the figure is above the threshold. */
 export const OVERLAYS = {
@@ -24,10 +24,16 @@ export const lineId = (layer: string) => `${layer}-line`;
 export const selectedId = (layer: string) => `${layer}-selected`;
 export const overlayId = (layer: string, overlay: OverlayId) => `${layer}-${overlay}`;
 
-export function fillColour(shading: Shading): ExpressionSpecification | string {
+/** The lower edges (£ thousands) of the five price bands for a choice of house types, from the map files' list. */
+export const priceEdges = (manifest: TilesManifest, types: readonly HouseType[]): number[] | undefined => manifest.shading.prices[typesKey(types)];
+
+export function fillColour(shading: Shading, manifest: TilesManifest): ExpressionSpecification | string {
   if (shading.kind === 'none') return 'rgba(0,0,0,0)';
-  const expression = shading.kind === 'price' ? priceColourExpression(shading.type) : scoreColourExpression(metrics.tiles.properties.greenspace, 'blue');
-  return expression as ExpressionSpecification;
+  if (shading.kind === 'price') {
+    const edges = priceEdges(manifest, shading.types);
+    return edges ? (priceColourExpression(shading.types, edges) as ExpressionSpecification) : metrics.legend.no_data;
+  }
+  return scoreColourExpression(metrics.tiles.properties.greenspace, 'blue') as ExpressionSpecification;
 }
 
 /** The world with a hole where the data is, to veil what isn't covered yet. */
@@ -54,7 +60,7 @@ function dataLayers(manifest: TilesManifest, shading: Shading, overlays: readonl
   const out: LayerSpecification[] = [];
   manifest.areas.layers.forEach((layer, i) => {
     const common = { source: 'areas', 'source-layer': layer.id, ...zoom(i) };
-    out.push({ id: fillId(layer.id), type: 'fill', ...common, paint: { 'fill-color': fillColour(shading), 'fill-opacity': 0.9 } });
+    out.push({ id: fillId(layer.id), type: 'fill', ...common, paint: { 'fill-color': fillColour(shading, manifest), 'fill-opacity': 0.9 } });
     for (const [name, overlay] of Object.entries(OVERLAYS) as [OverlayId, (typeof OVERLAYS)[OverlayId]][]) {
       out.push({
         id: overlayId(layer.id, name), type: 'fill', ...common,

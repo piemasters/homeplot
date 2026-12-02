@@ -48,22 +48,65 @@ test('changes what the map is coloured by, and what is drawn on top', async ({ p
   if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
   const layers = isMobile ? page.getByRole('dialog', { name: 'Layers' }) : page.getByRole('complementary', { name: 'Layers' });
   await layers.getByLabel('Median house price').check();
-  await layers.getByRole('button', { name: 'Flat' }).click();
   await layers.getByLabel('Flood zones 2 and 3').check();
   await layers.getByLabel('Surface water risk: medium or high').check();
   if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText('Median flat price · darker is dearer')).toBeVisible();
-  await expect(page.getByText('£250k–£350k')).toBeVisible();
+  await expect(page.getByText('Median price: all types of home · darker is dearer')).toBeVisible();
+  await expect(page.getByText('£300k–£450k')).toBeVisible();
   // What is drawn on top is explained beside the colours, and the two look different.
   const key = page.getByRole('list', { name: 'On top' });
   await expect(key).toContainText('Flood zones 2 and 3');
   await expect(key).toContainText('Surface water risk');
   await tapMiddle(page);
   // The figure the map is coloured by comes first, then the green-space score is just one of the figures.
-  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Median flat price: £250,000');
-  await expect(panel(page)).toContainText('Based on 99+ sales in this area');
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Median price, all types of home: £525,000');
+  await expect(panel(page)).toContainText('Based on 40 sales in this area');
   await expect(panel(page).getByRole('heading', { name: 'Green space' })).toBeVisible();
   await expect(panel(page)).toContainText('Score 72 out of 100');
+});
+
+test('shows the price of any types of home switched on together', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await ready(page);
+  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
+  const layers = isMobile ? page.getByRole('dialog', { name: 'Layers' }) : page.getByRole('complementary', { name: 'Layers' });
+  await layers.getByLabel('Median house price').check();
+  const types = layers.getByRole('group', { name: 'Types of home' });
+  const on = (name: string) => expect(types.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const off = (name: string) => expect(types.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'false');
+  // Everything is on to begin with.
+  for (const name of ['All', 'Detached', 'Semi-detached', 'Terraced', 'Flats']) await on(name);
+
+  // Flats alone. The last type can't be switched off.
+  for (const name of ['Detached', 'Semi-detached', 'Terraced']) await types.getByRole('button', { name, exact: true }).click();
+  await off('All');
+  await types.getByRole('button', { name: 'Flats', exact: true }).click({ force: true }); // it's marked unavailable, so a click does nothing
+  await on('Flats');
+  if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Median price: flats · darker is dearer')).toBeVisible();
+  await tapMiddle(page);
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Median price, flats: £250,000');
+  await expect(panel(page)).toContainText('Based on 99+ sales in this area');
+
+  // Detached and semi-detached together have no price in this area, and the panel says so.
+  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
+  await types.getByRole('button', { name: 'Detached', exact: true }).click();
+  await types.getByRole('button', { name: 'Semi-detached', exact: true }).click();
+  await types.getByRole('button', { name: 'Flats', exact: true }).click();
+  if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Median price: detached and semi-detached · darker is dearer')).toBeVisible();
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Median price, detached and semi-detached: not enough sales');
+  // The choice leads the list, then the overall price, then each type.
+  await expect(panel(page).getByRole('listitem').first()).toContainText('Detached and semi-detached');
+  await expect(panel(page).getByRole('listitem').nth(1)).toContainText('All types of home');
+  await expect(panel(page).getByRole('listitem').nth(1)).toContainText('£525,000');
+
+  // "All" puts everything back.
+  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
+  await types.getByRole('button', { name: 'All', exact: true }).click();
+  await on('Semi-detached');
+  if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Median price, all types of home: £525,000');
 });
 
 test.describe('show my location', () => {

@@ -1,4 +1,5 @@
 """The publish gate (§4): nothing goes live unless every check passes. Phase 2 adds more checks."""
+import itertools
 
 TILE_MAX_BYTES = 200_000          # areas map file, §15.2
 TILE_AVERAGE_BYTES = 80_000       # and on average
@@ -163,6 +164,34 @@ def check_surface_water(con, districts, bands):
     levels = {row[0] for row in con.execute("SELECT DISTINCT surface_water_risk FROM surface_water WHERE surface_water_risk IS NOT NULL").fetchall()}
     if not {0, 3} <= levels:
         problems.append(f"covered areas have surface water risks {sorted(levels)}, expected at least 0 and 3")
+    return problems
+
+
+def check_tile_prices(con, names, keys, min_sales):
+    """Checks the price columns of tables `tile_oa`, `tile_lsoa` and `tile_msoa` (§6.1): no median may rest on fewer than
+    `min_sales` sales, and a median, its sales and its geography are all there or all absent. `names(key)` gives the three
+    column names of a choice of house types."""
+    problems = []
+    for level in ("oa", "lsoa", "msoa"):
+        for key in keys:
+            median, sales, geography = names(key)
+            few, mixed = con.execute(f"""
+                SELECT count(*) FILTER (WHERE {median} IS NOT NULL AND {sales} < {int(min_sales)}),
+                       count(*) FILTER (WHERE ({median} IS NULL) <> ({sales} IS NULL) OR ({median} IS NULL) <> ({geography} IS NULL))
+                FROM tile_{level}""").fetchone()
+            if few:
+                problems.append(f"{level} {key}: {few} medians use fewer than {min_sales} sales")
+            if mixed:
+                problems.append(f"{level} {key}: {mixed} areas have a median, its sales and its geography only in part")
+    return problems
+
+
+def check_price_bands(bands, keys):
+    """Shading bands (§4): one set for every choice of house types, five edges each, starting at 0 and rising."""
+    problems = [f"no price bands for {key}" for key in keys if key not in bands]
+    for key, edges in bands.items():
+        if len(edges) != 5 or edges[0] != 0 or any(b <= a for a, b in itertools.pairwise(edges)):
+            problems.append(f"price bands for {key} are {edges}: expected five rising edges starting at 0")
     return problems
 
 

@@ -237,6 +237,16 @@ After trying the live map on a phone:
 - **More:** your account first, privacy last.
 - **Show my location:** a button under the zoom buttons. Your browser asks first; the location only moves the map and draws a dot, and isn't sent anywhere (on the privacy page). Outside the covered area it says so. The map's buttons moved to the top right under the search row, and the credits button now sits above the sheet, because the sheet was covering them on phones.
 
+### House types on and off (2026-12-02)
+
+- **Any choice of house types:** the price shading now has switches for detached, semi-detached, terraced and flats (and "All"), at least one always on, so you can see all types together or, say, detached and semi-detached while ignoring the rest. The panel leads with your choice, then all types, then each type.
+- **True medians, not averages of medians.** A median of two types together can't be worked out from their separate medians, so the map file carries a median for each of the 15 choices, each with the sales behind it and the geography it came from, under the same minimum-sales rule (§6.1). A test shows the difference.
+- **Better coverage:** all types together has a price for every one of the 8,917 areas; detached alone has one for 3,271.
+- **Size:** the map file went from 2.3 MB to 3.4 MB, largest tile 95 KB (budget 200 KB), average 5 KB.
+- **Shading bands come from the data now:** each of the five bands holds a fifth of the areas, for each choice of types, rounded to £10,000, and they travel in `tiles.json`. They replace the draft fixed bands in `metrics.yaml`.
+- **Safe to publish before deploying:** the new map files keep the single-type names the live app reads, and the old app ignores the new `shading` list, so publishing first doesn't break the live map.
+- **Map page JavaScript: 698 KB of 700 KB.** The next feature has to split code or the budget has to be revisited.
+
 ### Publish gate as built (§4)
 
 Nothing is published unless all of these pass: England has the expected number of areas, every area has a score row, no score is empty, constant or outside 0 to 100, every covered district has areas; no median uses fewer than 8 sales, all four house types per area, at most 2% of sales with an unknown postcode; census figures present for every area, each group's parts between 0 and 100% and adding up to 100%; flood zones present for every covered area, all three zones occur, shapes loaded and the districts inside the box they were requested for; known places land in their bands; no map tile over 200 KB; the database under 400 MB. In the database load, row counts must be within 10% of the last version, and no loaded median may use fewer than 8 sales. Still to come as the data arrives: the UK HPI check and a score-column check for each new score.

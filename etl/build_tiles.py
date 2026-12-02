@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 
 import config
+import prices
 
 LOW_DETAIL = 11  # coarser shapes below the closest zoom, to stay within the tile budget (§15.2)
 LEVEL = {"oa": ("oa_code", "E00"), "lsoa": ("lsoa_code", "E01"), "msoa": ("msoa_code", "E02")}
@@ -28,61 +29,109 @@ def zoom_range():
     return min(layer["min_zoom"] for layer in layers), max(layer["max_zoom"] for layer in layers)
 
 
-def price_columns():
-    """SELECT parts for the four house types: median in thousands, sales (at most 99), and the geography letter."""
+def price_names(key):
+    """The map file's three property names for a choice of house types: median, sales and geography."""
+    name = f"{settings()['price_property_prefix']}{key}"
+    return name, f"{name}_n", f"{name}_l"
+
+
+def first_with_enough(levels, key, column, min_sales):
+    """SQL for the value of `column` from the first size of area with at least `min_sales` sales for this choice of types."""
+    return "CASE " + " ".join(f"WHEN {alias}.n_{key} >= {min_sales} THEN {alias}.{column}_{key}" for alias, _ in levels) + " END"
+
+
+def price_sql(levels, min_sales):
+    """SELECT parts for every choice of house types. `levels` are the statistics tables to try, own area first, as pairs of
+    (alias, geography letter): the first with enough sales is used, so a small area borrows its neighbours' (§6.1)."""
     parts = []
-    for name in settings()["prices"].values():
-        alias = f"p_{name}"
-        parts.append(f"CAST(round({alias}.median / 1000.0) AS INTEGER) AS {name}")
-        parts.append(f"least({alias}.n, 99) AS {name}_n")
-        parts.append(f"{LEVEL_LETTER.format(col=f'{alias}.level')} AS {name}_l")
+    for key in prices.subsets():
+        median, sales, level = price_names(key)
+        letters = "CASE " + " ".join(f"WHEN {alias}.n_{key} >= {min_sales} THEN '{letter}'" for alias, letter in levels) + " END"
+        parts.append(f"CAST(round({first_with_enough(levels, key, 'm', min_sales)} / 1000.0) AS INTEGER) AS {median}")
+        parts.append(f"least({first_with_enough(levels, key, 'n', min_sales)}, 99) AS {sales}")
+        parts.append(f"{letters} AS {level}")
     return ", ".join(parts)
 
 
-def price_joins(table, key, source):
-    return " ".join(
-        f"LEFT JOIN {table} p_{name} ON p_{name}.{key} = {source} AND p_{name}.property_type = '{kind}'"
-        for kind, name in settings()["prices"].items())
+def statistics_tables(con, covered):
+    """Tables `ps_oa`, `ps_lsoa` and `ps_msoa`: for the covered areas, one row each, with the number of sales (n_*) and the
+    median (m_*) for every choice of house types, from the long table `price_stats`."""
+    for level, column in (("oa", "oa_code"), ("lsoa", "lsoa_code"), ("msoa", "msoa_code")):
+        columns = ", ".join(
+            f"max(CASE WHEN subset = '{key}' THEN n END) AS n_{key}, max(CASE WHEN subset = '{key}' THEN m END) AS m_{key}"
+            for key in prices.subsets())
+        con.execute(f"""
+            CREATE OR REPLACE TEMP TABLE ps_{level} AS
+            SELECT code, {columns} FROM price_stats
+            WHERE level = '{level}' AND code IN (SELECT {column} FROM areas WHERE lad_code IN ({covered}))
+            GROUP BY code""")
 
 
 def layer_tables(con, districts):
     """Tables `tile_oa`, `tile_lsoa` and `tile_msoa`: one row per area, with its shape and the map file's properties."""
-    props = settings()["properties"]
-    names = {key: props[key] for key in props}
+    names = settings()["properties"]
     covered = quoted(districts)
+    min_sales = config.metrics()["prices"]["min_sales"]
+    statistics_tables(con, covered)
     base = f"""
         FROM areas a
         JOIN census_totals t USING (oa_code) JOIN greenspace g USING (oa_code) JOIN flood f USING (oa_code)
         JOIN surface_water s USING (oa_code)
         WHERE a.lad_code IN ({covered})"""
+    # Output Areas try their own sales, then their neighbourhood's, then the wider neighbourhood's; larger areas the same
+    # from their own size up (§6.1).
+    plans = {"oa": [("po", "o"), ("pl", "l"), ("pm", "m")], "lsoa": [("pl", "l"), ("pm", "m")], "msoa": [("pm", "m")]}
+    joins = {
+        "oa": "LEFT JOIN ps_oa po ON po.code = x.code LEFT JOIN ps_lsoa pl ON pl.code = x.lsoa_code LEFT JOIN ps_msoa pm ON pm.code = x.msoa_code",
+        "lsoa": "LEFT JOIN ps_lsoa pl ON pl.code = x.code LEFT JOIN ps_msoa pm ON pm.code = x.msoa_code",
+        "msoa": "LEFT JOIN ps_msoa pm ON pm.code = x.code",
+    }
     con.execute(f"""
-        CREATE OR REPLACE TABLE tile_oa AS
+        CREATE OR REPLACE TABLE x_oa AS
         SELECT a.oa_code AS code, a.lsoa_code, a.msoa_code, a.geom, t.residents AS {names['population']},
                g.greenspace_pct AS {names['greenspace']}, g.greenspace_pct_region AS {names['greenspace_region']},
                f.flood_zone AS {names['flood_zone']}, s.surface_water_risk AS {names['surface_water_risk']}
         {base}""")
     # Larger areas: shapes joined up, scores averaged by population, the worst flood and surface-water value.
-    for level, table in (("lsoa", "lsoa_medians"), ("msoa", "msoa_medians")):
+    for level in ("lsoa", "msoa"):
         key = LEVEL[level][0]
         con.execute(f"""
-            CREATE OR REPLACE TABLE tile_{level} AS
-            SELECT a.{key} AS code, ST_Union_Agg(a.geom) AS geom, CAST(sum(t.residents) AS INTEGER) AS {names['population']},
+            CREATE OR REPLACE TABLE x_{level} AS
+            SELECT a.{key} AS code, any_value(a.msoa_code) AS msoa_code, ST_Union_Agg(a.geom) AS geom,
+                   CAST(sum(t.residents) AS INTEGER) AS {names['population']},
                    CAST(round(sum(g.greenspace_pct * t.residents) / nullif(sum(t.residents), 0)) AS INTEGER) AS {names['greenspace']},
                    CAST(round(sum(g.greenspace_pct_region * t.residents) / nullif(sum(t.residents), 0)) AS INTEGER) AS {names['greenspace_region']},
                    max(f.flood_zone) AS {names['flood_zone']}, max(s.surface_water_risk) AS {names['surface_water_risk']}
             {base}
             GROUP BY a.{key}""")
+    leave_out = {"oa": "lsoa_code, msoa_code", "lsoa": "msoa_code", "msoa": None}
+    for level in ("oa", "lsoa", "msoa"):
+        kept = f"x.* EXCLUDE ({leave_out[level]})" if leave_out[level] else "x.*"
         con.execute(f"""
-            CREATE OR REPLACE TABLE tile_{level}_final AS
-            SELECT x.*, {price_columns()} FROM tile_{level} x {price_joins(table, key, 'x.code')}""")
-        con.execute(f"DROP TABLE tile_{level}")
-        con.execute(f"ALTER TABLE tile_{level}_final RENAME TO tile_{level}")
-    con.execute(f"""
-        CREATE OR REPLACE TABLE tile_oa_final AS
-        SELECT x.* EXCLUDE (lsoa_code, msoa_code), {price_columns()}
-        FROM tile_oa x {price_joins('price_medians', 'oa_code', 'x.code')}""")
-    con.execute("DROP TABLE tile_oa")
-    con.execute("ALTER TABLE tile_oa_final RENAME TO tile_oa")
+            CREATE OR REPLACE TABLE tile_{level} AS
+            SELECT {kept}, {price_sql(plans[level], min_sales)}
+            FROM x_{level} x {joins[level]}""")
+        con.execute(f"DROP TABLE x_{level}")
+
+
+def price_bands(con):
+    """The lower edges (in thousands of pounds) of the five shading bands for each choice of house types: a fifth of the
+    Output Areas' medians fall in each band, rounded to `shading_round_k`. Strictly rising, starting at 0."""
+    step = config.metrics()["prices"]["shading_round_k"]
+    bands = {}
+    for key in prices.subsets():
+        column = price_names(key)[0]
+        row = con.execute(f"SELECT quantile_cont({column}, [0.2, 0.4, 0.6, 0.8]) FROM tile_oa WHERE {column} IS NOT NULL").fetchone()[0]
+        bands[key] = rising_edges(row or [], step)
+    return bands
+
+
+def rising_edges(quantiles, step):
+    """[0, then four edges] from quantiles, each rounded to `step` and kept above the one before."""
+    edges = [0]
+    for value in quantiles or [step * (i + 1) for i in range(4)]:
+        edges.append(max(round(value / step) * step, edges[-1] + step))
+    return edges[:5]
 
 
 def export_layer(con, level, path):
@@ -142,4 +191,4 @@ def build(con):
         SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e)
         FROM (SELECT ST_Extent_Agg(geom) AS e FROM areas WHERE lad_code IN ({quoted(districts)}))""").fetchone()
     counts = {level: con.execute(f"SELECT count(*) FROM tile_{level}").fetchone()[0] for level in LEVEL}
-    return {"bounds": [round(v, 5) for v in bounds], "mbtiles": mbtiles, "pmtiles": pmtiles, "counts": counts}
+    return {"bounds": [round(v, 5) for v in bounds], "mbtiles": mbtiles, "pmtiles": pmtiles, "counts": counts, "price_bands": price_bands(con)}
