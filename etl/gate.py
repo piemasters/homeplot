@@ -87,6 +87,27 @@ def check_amenities(con, min_places, categories):
     return problems
 
 
+def check_tags(con, districts, tag_ids, grades):
+    """Checks table `area_tags` (§4): every covered area has a score and a grade, every grade and tag is used somewhere, and
+    no tag is on every area."""
+    problems = []
+    covered = ", ".join(repr(d) for d in districts)
+    total, empty = con.execute(f"""SELECT count(*), count(*) FILTER (WHERE t.overall_score IS NULL OR t.grade IS NULL)
+                                   FROM area_tags t JOIN areas a USING (oa_code) WHERE a.lad_code IN ({covered})""").fetchone()
+    if total == 0 or empty:
+        problems.append(f"tags: {empty} of {total} covered areas have no overall score or grade")
+    used = {row[0] for row in con.execute("SELECT DISTINCT grade FROM area_tags").fetchall()}
+    for grade in sorted(set(grades) - used):
+        problems.append(f"tags: no area has grade {grade}")
+    for tag in tag_ids:
+        count = con.execute(f"SELECT count(*) FROM area_tags t JOIN areas a USING (oa_code) WHERE a.lad_code IN ({covered}) AND list_contains(t.tags, ?)", [tag]).fetchone()[0]
+        if count == 0:
+            problems.append(f"tags: no covered area has the tag {tag}")
+        elif count == total:
+            problems.append(f"tags: every covered area has the tag {tag}")
+    return problems
+
+
 def check_tiles(sizes):
     """`sizes` is a list of compressed tile sizes in bytes."""
     if not sizes:

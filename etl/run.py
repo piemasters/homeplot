@@ -44,6 +44,8 @@ def main(argv):
     print("school checks passed", flush=True)
     fail(gate.check_amenities(con, config.metrics()["metrics"]["amenities"]["method"]["min_places"], config.metrics()["metrics"]["amenities"]["method"]["categories"]))
     print("amenity checks passed", flush=True)
+    fail(gate.check_tags(con, cover["districts"], config.metrics()["tags"], config.metrics()["overall"]["grades"]))
+    print("tag checks passed", flush=True)
     fail(gate.check_conservation(con, cover["districts"]))
     fail(gate.check_hpi(con, cover["districts"], config.metrics()["home"]["hpi_provisional_months"]))
     print("conservation and price index checks passed", flush=True)

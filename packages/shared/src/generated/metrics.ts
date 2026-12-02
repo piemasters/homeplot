@@ -59,7 +59,7 @@ export const metrics = {
       "label": "Schools",
       "description": "State schools close by, weighted by inspection result and distance.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "schools_pct",
       "default_weight": 1,
@@ -78,15 +78,42 @@ export const metrics = {
           "ungraded_named_grade",
           "distance_only"
         ],
-        "outcome_weights": null,
-        "distance_decay": null
+        "outcome_weights": {
+          "report_card": {
+            "Exceptional": 1,
+            "Strong standard": 0.85,
+            "Expected standard": 0.6,
+            "Needs attention": 0.3,
+            "Urgent improvement": 0
+          },
+          "legacy": {
+            "1": 1,
+            "2": 0.75,
+            "3": 0.35,
+            "4": 0
+          },
+          "ungraded": {
+            "School remains Outstanding": 1,
+            "School remains Good": 0.75,
+            "School remains Good (Improving) - S5 Next": 0.75
+          },
+          "unknown_quality": 0.5
+        },
+        "distance_decay": "linear",
+        "top_n": 3,
+        "phase_weights": {
+          "primary": 0.5,
+          "secondary": 0.5
+        },
+        "min_schools": 15000,
+        "max_distance_only_share": 0.3
       }
     },
     "safety": {
       "label": "Safety",
       "description": "Recorded crime per 1,000 residents over 24 months. Lower rates score higher.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "safety_pct",
       "default_weight": 1,
@@ -96,7 +123,8 @@ export const metrics = {
       ],
       "method": {
         "months": 24,
-        "smoothing": "neighbouring_areas"
+        "roll_up": true,
+        "max_unscored_share": 0.06
       }
     },
     "transport": {
@@ -135,28 +163,62 @@ export const metrics = {
       "label": "Amenities",
       "description": "Everyday shops and services within a walk.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "amenities_pct",
       "default_weight": 1,
       "sources": [
-        "openstreetmap",
+        "osm_england",
         "oa_centroids"
       ],
       "method": {
         "radius_m": 800,
-        "categories": [
-          "supermarket",
-          "cafe",
-          "restaurant",
-          "pub",
-          "gym",
-          "gp",
-          "pharmacy",
-          "park",
-          "playground"
-        ],
-        "diminishing_returns": null
+        "categories": {
+          "supermarket": {
+            "shop": [
+              "supermarket"
+            ]
+          },
+          "cafe": {
+            "amenity": [
+              "cafe"
+            ]
+          },
+          "restaurant": {
+            "amenity": [
+              "restaurant"
+            ]
+          },
+          "pub": {
+            "amenity": [
+              "pub",
+              "bar"
+            ]
+          },
+          "gym": {
+            "leisure": [
+              "fitness_centre",
+              "sports_centre"
+            ]
+          },
+          "gp": {
+            "amenity": [
+              "doctors"
+            ]
+          },
+          "pharmacy": {
+            "amenity": [
+              "pharmacy"
+            ]
+          },
+          "playground": {
+            "leisure": [
+              "playground"
+            ]
+          }
+        },
+        "cap_per_category": 3,
+        "min_places": 100000
       }
     },
     "greenspace": {
@@ -490,11 +552,36 @@ export const metrics = {
   "crime": {
     "window_months": 24,
     "min_count": 20,
+    "min_forces": 40,
+    "left_out": [
+      "Anti-social behaviour"
+    ],
     "levels": [
       "oa",
       "lsoa",
       "msoa"
     ]
+  },
+  "tag_measures": {
+    "households_without_car": {
+      "group": "cars",
+      "parts": [
+        "none"
+      ]
+    },
+    "households_with_dependent_children": {
+      "group": "household_types",
+      "parts": [
+        "with_dependent_children"
+      ]
+    },
+    "owner_occupied_share": {
+      "group": "tenure",
+      "parts": [
+        "owned_outright",
+        "mortgage"
+      ]
+    }
   },
   "tags": {
     "great-high-street": {

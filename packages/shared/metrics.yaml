@@ -298,7 +298,15 @@ crime:
   left_out: [Anti-social behaviour]   # not recorded crime
   levels: [oa, lsoa, msoa]
 
-# Area tags (§6.3), computed by the data pipeline. DRAFT thresholds, checked in phase 5.
+# Census figures a tag rule can name: the share of households (or residents) in one or more parts of a census group.
+tag_measures:
+  households_without_car:                { group: cars, parts: [none] }
+  households_with_dependent_children:    { group: household_types, parts: [with_dependent_children] }
+  owner_occupied_share:                  { group: tenure, parts: [owned_outright, mortgage] }
+
+# Area tags (§6.3), computed by the data pipeline. DRAFT thresholds (D7). A rule's conditions must all hold; a sub-score
+# or figure an area doesn't have makes the condition false. `at_least` on a sub-score is its national percentile; on a
+# census figure it is a share from 0 to 1. `top_share: 0.3` means the 30% of areas with the highest figure.
 tags:
   great-high-street:     { label: Great high street, all: [ { metric: amenities, at_least: 75 } ] }
   green-and-leafy:       { label: Green and leafy, all: [ { metric: greenspace, at_least: 70 } ] }

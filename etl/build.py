@@ -13,6 +13,7 @@ import prices
 import schools
 import scoring
 import surface_water
+import tags
 from build_tiles import quoted
 
 
@@ -93,6 +94,8 @@ def main():
     hpi.build_hpi(con, download.target("uk_hpi", sources["uk_hpi"]), [*districts, *regions], "2015-01-01", config.metrics()["home"]["hpi_provisional_months"])
     print("surface water", flush=True)
     surface_water.build_surface_water(con, sources, config.metrics()["measures"], quoted(config.coverage()["districts"]))
+    print("tags and grades", flush=True)
+    tags.build_tags(con, config.metrics())
     con.close()
 
 
