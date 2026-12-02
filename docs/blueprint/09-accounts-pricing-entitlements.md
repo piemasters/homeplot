@@ -53,7 +53,8 @@ A pass gives the same entitlements as the matching subscription until it ends.
 | Map, search and core layers (recorded-crime shading, schools, transport, flooding, green space, conservation areas, amenities) | ✓ | ✓ | ✓ | none |
 | Starting profiles (§6.2) | ✓ | ✓ | ✓ | none (browser) |
 | Shortlist of areas and plots, with notes, in this browser | ✓ | ✓ | ✓ | none (browser) |
-| House-price shading and sold prices on the map (protection: D28) | | ✓ | ✓ | low |
+| Sold prices on the map: the last 3 months (a static file, D28) | ✓ | ✓ | ✓ | none |
+| House-price shading, and sold prices on the map older than 3 months (app-only lock; sold prices in their own file so a server check can be added, D28) | | ✓ | ✓ | low |
 | Planning applications layer _(planned, §3)_ | | | ✓ | varies |
 | Match engine (criteria → colour map), share via URL | ✓ | ✓ | ✓ | none |
 | Ranked results list (top 20 matching areas) | ✓ | ✓ | ✓ | none |

@@ -22,6 +22,7 @@
 **Tiles:** `tippecanoe` → `.pmtiles`, stored on Cloudflare R2. Use `public/tiles/` in local development. There are three tilesets:
 
 - `basemap-{date}.pmtiles`: Protomaps UK extract, refreshed every few months.
+- `sales-recent-{dataVersion}.pmtiles` and `sales-{dataVersion}.pmtiles` _(planned)_: individual sold prices as points at their postcodes, from about zoom 15. The first holds the last 3 months and is free; the second holds the whole stored period and is the file a server check would protect if D28 moves to option B. Kept apart from the areas file on purpose.
 - `areas-{dataVersion}.pmtiles`: OA/LSOA/MSOA scores for the match engine. Rebuilt with each data version.
 - `plots-{yyyymm}.pmtiles`: INSPIRE property boundaries, z16 only, attributes `inspire_id` and `area_m2`. It will be several GB nationally and is rebuilt monthly. Build it per region and merge with `tile-join`.
 

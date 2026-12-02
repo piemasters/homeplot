@@ -325,6 +325,7 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 | 2026-11-29 | Working name is WhereRoost; final name and domain still open (D1) |
 | 2026-11-29 | D6: school scores use the report card, then older grades, then distance only |
 | 2026-11-29 | D3: the demo covers 12 south London and Surrey boroughs and districts |
+| 2026-12-02 | D28 decided: area medians and shading under an app-only lock; individual sold prices in their own map files so a server check can be added later; the last 3 months of sold prices are free, older ones Starter and above |
 | 2026-11-29 | D4: the prototype is hosted on Netlify free for now; its server region is revisited before real users |
 | 2026-12-01 | Stay on MapLibre 6; map page size budget raised to 700 KB |
 | 2026-12-01 | Domain whereroost.co.uk bought |

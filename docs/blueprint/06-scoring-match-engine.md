@@ -210,7 +210,7 @@ Many layers will be added over time, so they're switched on and off rather than 
 - Markers are told apart by **icon**, not colour. Non-match shading uses its own single-hue ramp, never the match palette (§18.2).
 - Layers that aren't built yet are listed as **Coming soon** (near) or **Planned** (distant). They show no made-up data.
 - Plan access per layer is in §9.1. A locked layer opens a preview with example data and "Register interest".
-- **Data limits:** recorded crime is only ever shading by area, never points (§6.5). Sold prices are placed by postcode. Planning applications wait for the data (§3).
+- **Data limits:** recorded crime is only ever shading by area, never points (§6.5). Sold prices are placed by postcode: dots from street level, each at its postcode, with several sales at one postcode stacked and listed when tapped (date, price, type and address, as public records). The last 3 months are free; older sales are Starter and above (D28). They live in their own map files (§4). Planning applications wait for the data (§3).
 
 ## 6.7 Reports and data views
 
