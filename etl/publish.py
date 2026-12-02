@@ -43,19 +43,56 @@ def database():
     return psycopg.connect(connection_string(config.env("DIRECT_DATABASE_URL")), sslmode="require", connect_timeout=30)
 
 
-def load(con, sources):
-    """Inserts a new, not yet current, data version with the coverage area's rows. Returns its id."""
+def json_text(medians):
+    """`oa_metrics.median_price` (§5): per house type the median, its sample size and geography, or null."""
+    kinds = {kind: None for kind in gate.HOUSE_TYPES}
+    for kind, median, n, level in medians:
+        if median is not None:
+            kinds[kind] = {"median": median, "n": n, "level": level}
+    return json.dumps(kinds, separators=(",", ":"))
+
+
+def table_sizes(cur):
+    cur.execute("""SELECT c.relname, pg_total_relation_size(c.oid) FROM pg_class c
+                   WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace ORDER BY 2 DESC""")
+    return cur.fetchall()
+
+
+def load(con, sources, keep=True):
+    """Inserts a new, not yet current, data version with the coverage area's rows. Returns its id.
+
+    Everything happens in one transaction: any failed check rolls the whole load back. With `keep=False` it is
+    always rolled back at the end, to rehearse a load."""
     districts = build_tiles.quoted(config.coverage()["districts"])
+    prices = config.metrics()["prices"]
     areas = con.execute(f"""
         SELECT oa_code, lsoa_code, msoa_code, lad_code, region_code, ST_AsHEXWKB(geom), ST_AsHEXWKB(centre_lnglat)
         FROM areas WHERE lad_code IN ({districts}) ORDER BY oa_code""").fetchall()
     scores = con.execute(f"""
         SELECT g.oa_code, g.greenspace_pct, g.greenspace_pct_region
         FROM greenspace g JOIN areas a USING (oa_code) WHERE a.lad_code IN ({districts}) ORDER BY g.oa_code""").fetchall()
+    medians = {}
+    for code, kind, median, n, level in con.execute(f"""
+            SELECT m.oa_code, m.property_type, m.median, m.n, m.level FROM price_medians m JOIN areas a USING (oa_code)
+            WHERE a.lad_code IN ({districts}) ORDER BY m.oa_code, m.property_type""").fetchall():
+        medians.setdefault(code, []).append((kind, median, n, level))
+    sales = con.execute(f"""
+        SELECT s.transaction_id, s.price, s.transfer_date, s.postcode, s.property_type, s.new_build, s.tenure, s.paon, s.saon,
+               s.street, s.oa_code, CASE WHEN s.lng IS NULL THEN NULL ELSE ST_AsHEXWKB(ST_Point(s.lng, s.lat)) END
+        FROM sales s JOIN areas a USING (oa_code) WHERE a.lad_code IN ({districts}) ORDER BY s.transaction_id""").fetchall()
     record = {key: {"version": str(s["version"]), "sha256": s["sha256"]} for key, s in sources.items()}
+    counts = {"output_areas": len(areas), "oa_metrics": len(scores), "property_sales": len(sales)}
     with database() as db, db.cursor() as cur:
         cur.execute("SET search_path = public, extensions")
-        cur.execute("INSERT INTO data_versions (sources) VALUES (%s) RETURNING id", (json.dumps(record),))
+        cur.execute("SELECT row_counts FROM data_versions WHERE is_current")
+        before = cur.fetchone()
+        problems = gate.check_counts(before[0] if before else {}, counts)
+        cur.execute("SELECT count(*) FROM property_sales")
+        problems += gate.check_counts({"property_sales": cur.fetchone()[0]}, {"property_sales": len(sales)})
+        if problems:
+            raise SystemExit("row count check failed: " + "; ".join(problems))
+        cur.execute("INSERT INTO data_versions (sources, row_counts) VALUES (%s, %s) RETURNING id",
+                    (json.dumps(record), json.dumps(counts)))
         version = cur.fetchone()[0]
         cur.execute("""CREATE TEMP TABLE incoming (oa_code text, lsoa_code text, msoa_code text, lad_code text,
                        region_code text, geom text, centroid text) ON COMMIT DROP""")
@@ -71,19 +108,54 @@ def load(con, sources):
             ON CONFLICT (oa_code) DO UPDATE SET lsoa_code = excluded.lsoa_code, msoa_code = excluded.msoa_code,
                 lad_code = excluded.lad_code, region_code = excluded.region_code, geom = excluded.geom,
                 pop_centroid = excluded.pop_centroid""")
-        with cur.copy("COPY oa_metrics (oa_code, data_version_id, greenspace_pct, greenspace_pct_region) FROM STDIN") as copy:
+        with cur.copy("COPY oa_metrics (oa_code, data_version_id, greenspace_pct, greenspace_pct_region, median_price) FROM STDIN") as copy:
             for code, national, regional in scores:
-                copy.write_row((code, version, national, regional))
+                copy.write_row((code, version, national, regional, json_text(medians.get(code, []))))
+        cur.execute("""CREATE TEMP TABLE incoming_sales (transaction_id uuid, price integer, transfer_date date, postcode text,
+                       property_type text, new_build boolean, tenure text, paon text, saon text, street text, oa_code text,
+                       geom text) ON COMMIT DROP""")
+        with cur.copy("COPY incoming_sales FROM STDIN") as copy:
+            for row in sales:
+                copy.write_row(row)
+        # Sales are facts, so they're updated in place. Any no longer in the data (corrections, sales that have aged
+        # out of the stored period) are removed.
+        cur.execute("""
+            INSERT INTO property_sales (transaction_id, price, transfer_date, postcode, property_type, new_build, tenure, paon,
+                                        saon, street, oa_code, geom)
+            SELECT transaction_id, price, transfer_date, postcode, property_type, new_build, tenure, paon, saon, street, oa_code,
+                   CASE WHEN geom IS NULL THEN NULL ELSE ST_SetSRID(ST_GeomFromWKB(decode(geom, 'hex')), 4326) END
+            FROM incoming_sales
+            ON CONFLICT (transaction_id) DO UPDATE SET price = excluded.price, transfer_date = excluded.transfer_date,
+                postcode = excluded.postcode, property_type = excluded.property_type, new_build = excluded.new_build,
+                tenure = excluded.tenure, paon = excluded.paon, saon = excluded.saon, street = excluded.street,
+                oa_code = excluded.oa_code, geom = excluded.geom""")
+        cur.execute("DELETE FROM property_sales p WHERE NOT EXISTS (SELECT 1 FROM incoming_sales i WHERE i.transaction_id = p.transaction_id)")
         cur.execute("SELECT count(*) FROM oa_metrics WHERE data_version_id = %s", (version,))
         loaded = cur.fetchone()[0]
+        cur.execute("SELECT count(*) FROM property_sales")
+        stored = cur.fetchone()[0]
+        # The small-numbers rule (§6.1), checked on what was loaded: no median may rest on too few sales.
+        cur.execute("""SELECT count(*) FROM oa_metrics m, jsonb_each(m.median_price) e
+                       WHERE m.data_version_id = %s AND jsonb_typeof(e.value) = 'object' AND (e.value->>'n')::int < %s""",
+                    (version, prices["min_sales"]))
+        small = cur.fetchone()[0]
         cur.execute("SELECT pg_database_size(current_database())")
         size = cur.fetchone()[0]
         problems = gate.check_database(size)
         if loaded != len(areas):
             problems.append(f"loaded {loaded} score rows for {len(areas)} areas")
+        if stored != len(sales):
+            problems.append(f"stored {stored} sales, expected {len(sales)}")
+        if small:
+            problems.append(f"{small} loaded medians use fewer than {prices['min_sales']} sales")
         if problems:
             raise SystemExit("database check failed: " + "; ".join(problems))  # rolls the load back
-    print(f"database: version {version}, {loaded} areas, {size / 1e6:.0f} MB")
+        sizes = table_sizes(cur)
+        if not keep:
+            db.rollback()
+    print(f"{'database' if keep else 'rehearsal, rolled back'}: version {version}, {loaded} areas, {stored} sales, {size / 1e6:.0f} MB of {gate.DATABASE_MAX_BYTES / 1e6:.0f} MB")
+    for name, bytes_ in sizes:
+        print(f"  {name}: {bytes_ / 1e6:.1f} MB")
     return version
 
 
@@ -110,7 +182,7 @@ def make_current(version):
 def publish(con, built):
     sources = config.load_yaml(config.SOURCES)
     version = load(con, sources)
-    data = manifest(version, built["bounds"], sources, list(sources))
+    data = manifest(version, built["bounds"], sources, [key for key, s in sources.items() if s.get("in_map_file")])
     bucket, client = config.env("R2_BUCKET_NAME"), r2()
     name = data["areas"]["file"]
     client.upload_file(str(built["pmtiles"]), bucket, name,

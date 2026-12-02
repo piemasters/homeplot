@@ -235,6 +235,7 @@ export const metrics = {
       "F": "Flat"
     },
     "window_months": 24,
+    "stored_months": 60,
     "min_sales": 8,
     "levels": [
       "oa",

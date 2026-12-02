@@ -135,6 +135,7 @@ measures:
 prices:
   property_types: { D: Detached, S: Semi-detached, T: Terraced, F: Flat }
   window_months: 24
+  stored_months: 60                   # sales kept in the database: 5 years in Stage 0 (§11.4), 10 at launch
   min_sales: 8                        # §6.1: otherwise roll up
   levels: [oa, lsoa, msoa]
   in_tiles: true

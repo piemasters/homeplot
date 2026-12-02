@@ -3,6 +3,7 @@ import duckdb
 
 import config
 import download
+import prices
 import scoring
 
 
@@ -59,6 +60,8 @@ def main():
             FROM greenspace""").fetchall():
         count, low, high, area, park = row
         print(f"areas scored {count}, score {low} to {high}, median green space {area:.0f} m2, median distance to a park {park:.0f} m")
+    print("prices", flush=True)
+    prices.build_prices(con, sources, config.metrics()["prices"])
     con.close()
 
 

@@ -17,6 +17,7 @@ oa_boundaries:
     - "Contains OS data © Crown copyright and database right 2026"
   sha256: 144e13d27769aac852adbd40bfe950387a7d083c162c9737afaea83dbe97b43d
   downloaded_at: '2026-12-01'
+  in_map_file: true
 
 oa_centroids:
   name: Output Areas (2021) population-weighted centroids
@@ -34,6 +35,7 @@ oa_centroids:
   notes: Published on the ONS portal that was in alpha in 2026; the older portal's copy needed a sign-in.
   sha256: b86d2576a4dfe6728d2f88cc6e6ff9cb60cd651ab6af33c928bd9882984d599c
   downloaded_at: '2026-12-01'
+  in_map_file: true
 
 oa_lsoa_msoa:
   name: Output Area to LSOA and MSOA lookup (December 2021)
@@ -51,6 +53,7 @@ oa_lsoa_msoa:
   notes: Exact-fit official lookup.
   sha256: 765ed7b9e60003751ea0f1e7bd57b32bb683856a7f1a4c28d2ae205604530c4d
   downloaded_at: '2026-12-01'
+  in_map_file: true
 
 oa_district_region:
   name: Output Area to district and region lookup (2025)
@@ -68,6 +71,7 @@ oa_district_region:
   notes: Exact-fit official lookup; district codes as in 2025.
   sha256: 1445e7570171feba8376ec681009529b3441b40c3cd9b199f374d74cb132084a
   downloaded_at: '2026-12-01'
+  in_map_file: true
 
 os_open_greenspace:
   name: OS Open Greenspace
@@ -83,3 +87,39 @@ os_open_greenspace:
     - "Contains OS data © Crown copyright and database right 2026"
   sha256: a73b6048d06450ee14d5b9dbafb1061cc38698ad680ed0d333d3f2c72c1d2b25
   downloaded_at: '2026-12-01'
+  in_map_file: true
+
+onspd:
+  name: ONS Postcode Directory (August 2026)
+  publisher: Office for National Statistics
+  url: https://www.arcgis.com/sharing/rest/content/items/9e5a92a3cfb14dc7ad43d6ea7a7b8c7f/data
+  version: "2026-08"
+  format: zip
+  member: "*_UK.csv"
+  refresh: quarterly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Office for National Statistics licensed under the Open Government Licence v.3.0"
+    - "Contains OS data © Crown copyright and database right 2026"
+    - "Contains Royal Mail data © Royal Mail copyright and database right 2026"
+    - "Contains National Statistics data © Crown copyright and database right 2026"
+  notes: Used only to place each sale at its postcode and so in its Output Area. The attribution lines are those ONS requires.
+
+  sha256: ab51f1e82bd5beeb1089c3732ea6e11d62eb5693d619e2c4f4dd8c4baaa69293
+  downloaded_at: '2026-12-02'
+price_paid:
+  name: HM Land Registry Price Paid Data
+  publisher: HM Land Registry
+  url_template: http://prod.publicdata.landregistry.gov.uk.s3-website-eu-west-1.amazonaws.com/pp-{year}.csv
+  years: [2021, 2022, 2023, 2024, 2025, 2026]
+  version: "2026-10"
+  format: csv_by_year
+  refresh: monthly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains HM Land Registry data © Crown copyright and database right 2026. This data is licensed under the Open Government Licence v3.0."
+  notes: Standard (category A) sales of the four house types only. Version is the month of the latest sale in the files.
+  sha256: 0b619ed5ab8eba94ba2a0ef9b894d37b8c0385c31f458d394c3777067f131aa8
+  downloaded_at: '2026-11-29'

@@ -3,6 +3,7 @@ import concurrent.futures
 import datetime
 import hashlib
 import json
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -17,12 +18,15 @@ import config
 
 PAGE = 2000  # the most asked for at once; services may allow fewer
 ARCGIS = ("arcgis", "arcgis_table")
-REQUIRED = ("name", "publisher", "url", "version", "format", "licence", "licence_url", "attribution")
+REQUIRED = ("name", "publisher", "version", "format", "licence", "licence_url", "attribution")
+BY_YEAR = "csv_by_year"  # one file a year, from `url_template` and `years`
 
 
 def check_manifest(sources):
     """Every source needs a licence, licence URL and attribution (§2.1)."""
     problems = [f"{key}: missing {field}" for key, source in sources.items() for field in REQUIRED if not source.get(field)]
+    problems += [f"{key}: needs a url (or a url_template and years)" for key, source in sources.items()
+                 if not source.get("url") and not (source.get("url_template") and source.get("years"))]
     problems += [f"{key}: licence is unknown" for key, source in sources.items() if source.get("licence") == "unknown"]
     return problems
 
@@ -35,6 +39,8 @@ def target(key, source):
     """The file the ETL reads for a source."""
     if source["format"] in ARCGIS:
         return folder(key, source) / f"{key}.{'geojsonl' if source['format'] == 'arcgis' else 'jsonl'}"
+    if source["format"] == BY_YEAR:
+        return folder(key, source) / "files"  # a folder, with one file for each year
     member = source["member"]
     if "*" in member:
         matches = sorted((folder(key, source) / "files").rglob(member))
@@ -48,6 +54,17 @@ def sha256(path):
         for block in iter(lambda: handle.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def year_files(key, source):
+    """Each year's address and where its file is kept."""
+    return [(source["url_template"].format(year=year), target(key, source) / pathlib.PurePosixPath(source["url_template"].format(year=year)).name)
+            for year in source["years"]]
+
+
+def combined_checksum(checksums):
+    """One checksum for a set of files, from each file's name and checksum."""
+    return hashlib.sha256("\n".join(f"{name} {digest}" for name, digest in sorted(checksums.items())).encode()).hexdigest()
 
 
 def get_json(url, params):
@@ -114,6 +131,16 @@ def download_file(url, destination):
 def fetch(key, source):
     directory = folder(key, source)
     directory.mkdir(parents=True, exist_ok=True)
+    if source["format"] == BY_YEAR:
+        target(key, source).mkdir(parents=True, exist_ok=True)
+        files = year_files(key, source)
+        for url, path in files:
+            if not path.exists():
+                download_file(url, path)
+        checksum = combined_checksum({path.name: sha256(path) for _, path in files})
+        if source.get("sha256") and source["sha256"] != checksum:
+            raise SystemExit(f"{key}: the files differ from the recorded checksum. Check the source, then update its version.")
+        return checksum
     if source["format"] in ARCGIS:
         downloaded = target(key, source)
         if not downloaded.exists():

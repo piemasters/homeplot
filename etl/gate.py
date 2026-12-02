@@ -3,6 +3,9 @@
 TILE_MAX_BYTES = 200_000          # areas map file, §15.2
 DATABASE_MAX_BYTES = 400_000_000  # Stage 0 budget, §11.4
 SCORES = ("greenspace_pct", "greenspace_pct_region")
+ROW_COUNT_TOLERANCE = 0.10        # each dataset's rows may change by this much between versions, §4
+MAX_UNPLACED_SALES = 0.02         # sales whose postcode isn't in the postcode directory
+HOUSE_TYPES = ("D", "S", "T", "F")
 
 
 def check_scores(con, expected_england, districts):
@@ -44,3 +47,36 @@ def check_tiles(sizes):
 
 def check_database(size):
     return [f"database is {size} bytes, over the {DATABASE_MAX_BYTES} budget"] if size > DATABASE_MAX_BYTES else []
+
+
+def check_counts(previous, current, tolerance=ROW_COUNT_TOLERANCE):
+    """Row counts per dataset must stay within `tolerance` of the previous version's. No history means no check."""
+    problems = []
+    for name, count in current.items():
+        before = previous.get(name)
+        if before and abs(count - before) / before > tolerance:
+            problems.append(f"{name} has {count} rows, {before} in the last version (more than {tolerance:.0%} different)")
+    return problems
+
+
+def check_prices(con, min_sales, levels):
+    """Checks tables `areas`, `price_medians` and `sales_checks` (§4, §6.1). Returns a list of problems."""
+    problems = []
+    areas = con.execute("SELECT count(*) FROM areas").fetchone()[0]
+    rows, kinds = con.execute("SELECT count(*), count(DISTINCT property_type) FROM price_medians").fetchone()
+    if rows != areas * len(HOUSE_TYPES) or kinds != len(HOUSE_TYPES):
+        problems.append(f"price medians have {rows} rows for {areas} areas and {kinds} house types")
+    small = con.execute("SELECT count(*) FROM price_medians WHERE median IS NOT NULL AND n < ?", [min_sales]).fetchone()[0]
+    if small:
+        problems.append(f"{small} medians use fewer than {min_sales} sales")
+    bad_level = con.execute(f"""SELECT count(*) FROM price_medians WHERE
+        (median IS NULL) <> (level IS NULL) OR (median IS NULL) <> (n IS NULL) OR median <= 0
+        OR level NOT IN ({", ".join(repr(x) for x in levels)})""").fetchone()[0]
+    if bad_level:
+        problems.append(f"{bad_level} medians have a missing or unknown geography, sample size or value")
+    if con.execute("SELECT count(*) FROM price_medians WHERE median IS NOT NULL").fetchone()[0] == 0:
+        problems.append("no area has a median price")
+    in_period, unplaced = con.execute("SELECT in_period, no_postcode FROM sales_checks").fetchone()
+    if not in_period or unplaced / in_period > MAX_UNPLACED_SALES:
+        problems.append(f"{unplaced} of {in_period} sales have a postcode that isn't in the directory (limit {MAX_UNPLACED_SALES:.0%})")
+    return problems

@@ -193,6 +193,35 @@ Limits:
   - [x] `DATABASE_URL` Actions secret; keep-awake job run once, succeeded
   - [x] whereroost.co.uk points at Netlify; allowed in the map storage's CORS rules and Supabase
 
+## Phase 2: data core
+
+Done as small pull requests, one source at a time.
+
+- [x] Price Paid: sales placed in their Output Area through the postcode directory, a median per area and house type with the small-numbers rule (§6.1), `property_sales` table, publish checks. Migration applied and data version 3 published on 2026-12-02
+- [ ] Census 2021 tables into `demographics`
+- [ ] Flood zones and surface water into `flood_zone`, `surface_water_risk` and `flood_areas`
+- [ ] Shared percentile maths with tests, spot-check fixtures, final publish gate (§4)
+
+### Price Paid notes (2026-12-02)
+
+- **Data used:** 4.76 million standard sales of the four house types, January 2021 to 30 October 2026; 3.82 million fall in the five-year period kept, and 3.62 million of those are in England. Only 709 (0.02%) have a postcode that isn't in the postcode directory.
+- **Most areas show a neighbourhood median, not their own.** Splitting 24 months of sales by house type, an Output Area has 8 or more sales of one type only occasionally (England: detached 6%, flats 4%). In the 12 coverage boroughs, of 8,915 areas:
+
+  | | Detached | Semi-detached | Terraced | Flats |
+  |---|---|---|---|---|
+  | Own sales | 97 | 149 | 328 | 1,158 |
+  | Neighbourhood (LSOA) | 1,161 | 2,550 | 4,140 | 5,004 |
+  | Wider neighbourhood (MSOA) | 2,013 | 3,765 | 4,102 | 2,506 |
+  | Not enough sales | 5,646 | 2,453 | 347 | 249 |
+
+  The rule is working as designed (§6.1), but a detached-house price filter will leave most inner-London areas without a price. Worth knowing when the price filter is designed in phase 4.
+- **Spot checks look right:** Kensington terraced £3.1m, central Hull flats £137k, central Croydon flats £223k.
+- **A few sales have odd prices** (18 under £1,000 or over £100 million, including £1 transfers). They're stored as they are, and medians aren't affected.
+- **Database size: 74 MB** of the 400 MB budget after loading 165,011 sales (`property_sales` 45 MB). Flood areas, schools, stops and the HPI are still to add.
+- **Rehearsals leave dead rows.** `run.py --rehearse` rolls its load back, but the space stays until the table is vacuumed (the rehearsal made the database look 24 MB bigger than it was). Run `VACUUM FULL` on the loaded tables after rehearsing. The version number also advances, so the first real publish was version 3.
+- **The map file is unchanged.** Medians go into the map files in phase 3 or 4, once larger areas exist for low zooms (tile budget, §15).
+- **Postcode directory credits:** ONS requires Royal Mail, OS and National Statistics lines, which are in `sources.yaml` and will appear on the attribution page. They're not on the map until prices are.
+
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
 
