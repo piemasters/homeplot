@@ -39,7 +39,8 @@ def test_an_area_without_a_region_fails():
 
 
 def test_size_limits():
-    assert gate.check_tiles([1000, gate.TILE_MAX_BYTES]) == []
+    assert gate.check_tiles([1000] * 9 + [gate.TILE_MAX_BYTES]) == []
+    assert any("average" in p for p in gate.check_tiles([gate.TILE_AVERAGE_BYTES + 1] * 3))
     assert gate.check_tiles([gate.TILE_MAX_BYTES + 1])
     assert gate.check_tiles([])
     assert gate.check_database(gate.DATABASE_MAX_BYTES + 1)

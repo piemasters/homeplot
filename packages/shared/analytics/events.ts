@@ -5,7 +5,7 @@ export interface Events {
   search_performed: { result_type: 'postcode' | 'place' | 'street'; result_count: number };
   criteria_changed: { changed: string[]; weights: Record<string, number>; filters_active: string[]; compare_within: 'england' | 'region'; pins_count: number };
   results_list_opened: { scope: 'view' | 'near_place'; result_count: number };
-  area_opened: { source: 'map' | 'list' | 'search'; oa_code: string; match_pct?: number; rank?: number };
+  area_opened: { source: 'map' | 'list' | 'search'; oa_code: string; level?: 'oa' | 'lsoa' | 'msoa'; match_pct?: number; rank?: number };
   why_colour_opened: { oa_code: string };
   compare_within_toggled: { to: 'england' | 'region' };
   pin_added: { pins_count: number; max_km: number };
@@ -52,7 +52,7 @@ export const EVENT_PROPERTIES: PropertyList = {
   search_performed: { result_type: true, result_count: true },
   criteria_changed: { changed: true, weights: true, filters_active: true, compare_within: true, pins_count: true },
   results_list_opened: { scope: true, result_count: true },
-  area_opened: { source: true, oa_code: true, match_pct: true, rank: true },
+  area_opened: { source: true, oa_code: true, level: true, match_pct: true, rank: true },
   why_colour_opened: { oa_code: true },
   compare_within_toggled: { to: true },
   pin_added: { pins_count: true, max_km: true },

@@ -1,26 +1,39 @@
 /** `tiles.json`: which map files are current. Written by the ETL only after its checks pass (§4). */
+export interface TilesLayer {
+  /** The layer's name inside the areas file: "msoa", "lsoa" or "oa". */
+  id: string;
+  minZoom: number;
+  maxZoom: number;
+}
+
 export interface TilesManifest {
   dataVersion: number;
   areas: {
     file: string;
-    layer: string;
-    minZoom: number;
-    maxZoom: number;
+    /** Coarsest first: the shapes to draw as the map zooms in. */
+    layers: TilesLayer[];
     /** west, south, east, north */
     bounds: [number, number, number, number];
   };
+  basemap: { file: string; maxZoom: number };
   attribution: string[];
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isFile = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]+\.pmtiles$/.test(value);
+const isLayer = (value: unknown): value is TilesLayer => {
+  const l = value as Partial<TilesLayer> | null;
+  return !!l && typeof l.id === 'string' && /^\w+$/.test(l.id) && isNumber(l.minZoom) && isNumber(l.maxZoom) && l.minZoom <= l.maxZoom;
+};
 
 export function parseManifest(value: unknown): TilesManifest {
   const m = value as Partial<TilesManifest> | null;
   const a = m?.areas;
+  const b = m?.basemap;
   if (
-    !m || !isNumber(m.dataVersion) || !a || typeof a.file !== 'string' || !/^[\w.-]+\.pmtiles$/.test(a.file) ||
-    typeof a.layer !== 'string' || !isNumber(a.minZoom) || !isNumber(a.maxZoom) ||
+    !m || !isNumber(m.dataVersion) || !a || !isFile(a.file) || !Array.isArray(a.layers) || a.layers.length === 0 || !a.layers.every(isLayer) ||
     !Array.isArray(a.bounds) || a.bounds.length !== 4 || !a.bounds.every(isNumber) ||
+    !b || !isFile(b.file) || !isNumber(b.maxZoom) ||
     !Array.isArray(m.attribution) || !m.attribution.every((line) => typeof line === 'string')
   ) {
     throw new Error('tiles.json is not in the expected shape');

@@ -1,6 +1,7 @@
 """The publish gate (§4): nothing goes live unless every check passes. Phase 2 adds more checks."""
 
 TILE_MAX_BYTES = 200_000          # areas map file, §15.2
+TILE_AVERAGE_BYTES = 80_000       # and on average
 DATABASE_MAX_BYTES = 400_000_000  # Stage 0 budget, §11.4
 SCORES = ("greenspace_pct", "greenspace_pct_region")
 ROW_COUNT_TOLERANCE = 0.10        # each dataset's rows may change by this much between versions, §4
@@ -42,8 +43,12 @@ def check_tiles(sizes):
     """`sizes` is a list of compressed tile sizes in bytes."""
     if not sizes:
         return ["the map file has no tiles"]
-    largest = max(sizes)
-    return [f"largest map tile is {largest} bytes, over {TILE_MAX_BYTES}"] if largest > TILE_MAX_BYTES else []
+    problems = []
+    if max(sizes) > TILE_MAX_BYTES:
+        problems.append(f"largest map tile is {max(sizes)} bytes, over {TILE_MAX_BYTES}")
+    if sum(sizes) / len(sizes) > TILE_AVERAGE_BYTES:
+        problems.append(f"average map tile is {sum(sizes) // len(sizes)} bytes, over {TILE_AVERAGE_BYTES}")
+    return problems
 
 
 def check_database(size):

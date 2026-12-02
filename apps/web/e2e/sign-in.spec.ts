@@ -43,8 +43,8 @@ const enterCode = async (page: Page, code: string) => {
 test('signs in with an emailed code, stays signed in, and signs out', async ({ page }) => {
   await catchOutside(page);
   const requests = await accountService(page);
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.goto('/more');
+  await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
   await askForCode(page, EMAIL);
   await expect(page.getByRole('status')).toContainText(EMAIL);
   expect(requests[0]!.body).toMatchObject({ email: EMAIL, create_user: false });
@@ -56,12 +56,12 @@ test('signs in with an emailed code, stays signed in, and signs out', async ({ p
 
   await page.reload();
   await expect(page.getByRole('status')).toHaveText(`Signed in as ${EMAIL}.`);
-  await page.getByRole('link', { name: 'Back to the map' }).click();
-  await page.getByRole('link', { name: 'Account' }).click();
+  await page.goto('/more');
+  await page.getByRole('main').getByRole('link', { name: 'Account' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the map' }).click();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await page.goto('/more');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
 
 test('answers the same way for an address that isn’t invited', async ({ page }) => {

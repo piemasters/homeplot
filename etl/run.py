@@ -39,18 +39,17 @@ def main(argv):
     print("spot checks passed", flush=True)
     built = build_tiles.build(con)
     sizes = build_tiles.tile_sizes(built["mbtiles"])
-    for zoom in range(build_tiles.MIN_ZOOM, build_tiles.MAX_ZOOM + 1):
-        at = [size for size, z in sizes if z == zoom]
-        print(f"zoom {zoom}: {len(at)} tiles, largest {max(at) / 1000:.0f} KB")
     problems = gate.check_tiles([size for size, _ in sizes])
-    expected = con.execute(f"""SELECT count(*) FROM areas
-        WHERE lad_code IN ({build_tiles.quoted(cover["districts"])})""").fetchone()[0]
-    for zoom in (build_tiles.MIN_ZOOM, build_tiles.MAX_ZOOM):
-        found = len(build_tiles.codes_in_tiles(built["mbtiles"], zoom))
-        if found != expected:
-            problems.append(f"zoom {zoom} holds {found} of {expected} areas")
+    for layer in build_tiles.settings()["layers"]:
+        for zoom in range(layer["min_zoom"], layer["max_zoom"] + 1):
+            at = [size for size, z in sizes if z == zoom]
+            found = len(build_tiles.codes_in_tiles(built["mbtiles"], zoom, layer["id"]))
+            print(f"{layer['id']} zoom {zoom}: {len(at)} tiles, largest {max(at) / 1000:.0f} KB, {found} areas", flush=True)
+            if found != built["counts"][layer["id"]]:
+                problems.append(f"{layer['id']} at zoom {zoom} holds {found} of {built['counts'][layer['id']]} areas")
     fail(problems)
-    print(f"map checks passed: {expected} areas, {built['pmtiles'].stat().st_size / 1e6:.1f} MB")
+    print(f"map checks passed: {built['counts']}, {built['pmtiles'].stat().st_size / 1e6:.1f} MB, "
+          f"average tile {sum(size for size, _ in sizes) / len(sizes) / 1000:.0f} KB")
     if "--rehearse" in argv:
         publish.load(con, config.load_yaml(config.SOURCES), keep=False)
     if "--publish" in argv:

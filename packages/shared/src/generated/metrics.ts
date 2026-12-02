@@ -24,7 +24,14 @@ export const metrics = {
         "#440154"
       ]
     },
-    "no_data": "#d4d4d4"
+    "no_data": "#d4d4d4",
+    "slate": [
+      "#e8ecf4",
+      "#c0cbe0",
+      "#8fa1c6",
+      "#5c72a5",
+      "#33487c"
+    ]
   },
   "criteria": {
     "levels": [
@@ -244,6 +251,36 @@ export const metrics = {
     "window_months": 24,
     "stored_months": 60,
     "min_sales": 8,
+    "shading_bands_k": {
+      "D": [
+        0,
+        800,
+        1200,
+        1800,
+        2800
+      ],
+      "S": [
+        0,
+        550,
+        750,
+        1000,
+        1500
+      ],
+      "T": [
+        0,
+        450,
+        650,
+        900,
+        1400
+      ],
+      "F": [
+        0,
+        250,
+        350,
+        500,
+        800
+      ]
+    },
     "levels": [
       "oa",
       "lsoa",
@@ -429,6 +466,39 @@ export const metrics = {
           ]
         }
       }
+    }
+  },
+  "tiles": {
+    "id_property": "code",
+    "layers": [
+      {
+        "id": "msoa",
+        "min_zoom": 9,
+        "max_zoom": 10
+      },
+      {
+        "id": "lsoa",
+        "min_zoom": 11,
+        "max_zoom": 12
+      },
+      {
+        "id": "oa",
+        "min_zoom": 13,
+        "max_zoom": 14
+      }
+    ],
+    "properties": {
+      "greenspace": "greenspace",
+      "greenspace_region": "greenspace_region",
+      "flood_zone": "fz",
+      "surface_water_risk": "sw",
+      "population": "pop"
+    },
+    "prices": {
+      "D": "pd",
+      "S": "ps",
+      "T": "pt",
+      "F": "pf"
     }
   },
   "crime": {

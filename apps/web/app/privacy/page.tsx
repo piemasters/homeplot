@@ -25,6 +25,12 @@ export default function Privacy() {
         receive your internet address and browser details, as any website host does, to send you the pages and keep them secure.
       </p>
 
+      <h2 className={heading}>Searching</h2>
+      <p>
+        When you search for a postcode or place, what you type is sent to postcodes.io, a free lookup service, to find where it
+        is. We don’t store it, and it isn’t sent anywhere else.
+      </p>
+
       <h2 className={heading}>Accounts, for invited testers</h2>
       <p>
         If you’re invited and sign in, your email address and the dates you signed up and signed in are held by Supabase in
