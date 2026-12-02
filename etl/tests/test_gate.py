@@ -1,4 +1,5 @@
 import duckdb
+import pytest
 
 import gate
 
@@ -88,3 +89,23 @@ def test_the_real_spot_checks_are_well_formed():
         bands = [spot.get("greenspace_pct"), spot.get("flood_zone"), spot.get("surface_water_risk"), *spot.get("prices", {}).values()]
         for band in filter(None, bands):
             assert len(band) == 2 and band[0] <= band[1]
+
+
+def test_old_data_versions_are_pruned_but_never_the_current_one():
+    import config
+    import publish
+
+    assert publish.versions_to_prune([1, 3, 7, 9, 10], current=10, keep=2) == [1, 3, 7]
+    assert publish.versions_to_prune([9, 10], current=10, keep=2) == []
+    assert publish.versions_to_prune([10], current=10, keep=2) == []
+    assert publish.versions_to_prune([1, 3, 7, 9, 10], current=10, keep=3) == [1, 3]
+    # A current version that isn't the newest is kept, and the newest others after it.
+    assert publish.versions_to_prune([4, 5, 6, 7], current=5, keep=2) == [4, 6]
+    assert config.coverage()["versions_kept"] >= 2
+
+
+def test_keeping_fewer_than_two_versions_is_refused():
+    import publish
+
+    with pytest.raises(ValueError):
+        publish.versions_to_prune([1, 2], current=2, keep=1)
