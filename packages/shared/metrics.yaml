@@ -128,7 +128,7 @@ metrics:
 # Values used as filters or shown on their own, not scored.
 measures:
   flood_zone:           { label: Flood zone, in_tiles: true, values: [1, 2, 3], area_share_threshold: 0.1, shape_tolerance_degrees: 0.00005, sources: [ea_flood_zones] }
-  surface_water_risk:   { label: Surface water risk, in_tiles: true, values: [0, 1, 2, 3], sources: [ea_surface_water] }
+  surface_water_risk:   { label: Surface water risk, in_tiles: true, values: [0, 1, 2, 3], area_share_threshold: 0.1, bands: { High: 3, Medium: 2, Low: 1 }, sources: [ea_surface_water] }
   nearest_station_m:    { label: Distance to a station, in_tiles: true, sources: [naptan] }
   in_conservation_area: { label: Conservation area, in_tiles: true, sources: [planning_conservation_areas] }
 

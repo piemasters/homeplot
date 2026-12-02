@@ -209,6 +209,12 @@ export const metrics = {
         2,
         3
       ],
+      "area_share_threshold": 0.1,
+      "bands": {
+        "High": 3,
+        "Medium": 2,
+        "Low": 1
+      },
       "sources": [
         "ea_surface_water"
       ]

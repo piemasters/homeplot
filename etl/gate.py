@@ -139,6 +139,28 @@ def check_flood(con, districts, bbox):
     return problems
 
 
+def check_surface_water(con, districts, bands):
+    """Checks tables `areas`, `sw_features`, `sw_checks` and `surface_water` (§4). `bands` maps band names to levels."""
+    problems = []
+    covered = con.execute("SELECT count(*) FROM areas WHERE list_contains(?, lad_code)", [list(districts)]).fetchone()[0]
+    rows, bad = con.execute("""SELECT count(*), count(*) FILTER (WHERE surface_water_risk IS NULL OR surface_water_risk NOT IN (0, 1, 2, 3))
+                               FROM surface_water""").fetchone()
+    if rows != covered or bad:
+        problems.append(f"surface water: {rows} rows for {covered} covered areas, {bad} without a risk from 0 to 3")
+    found = {row[0] for row in con.execute("SELECT DISTINCT band FROM sw_features").fetchall()}
+    for band in bands:
+        if band not in found:
+            problems.append(f"no {band} surface water shapes were loaded")
+    read = con.execute("SELECT shapes_read FROM sw_checks").fetchone()[0]
+    kept = con.execute("SELECT count(*) FROM sw_features").fetchone()[0]
+    if read == 0 or (read - kept) / read > MAX_DROPPED_SHAPES:
+        problems.append(f"{read - kept} of {read} surface water shapes couldn't be used (limit {MAX_DROPPED_SHAPES:.1%})")
+    levels = {row[0] for row in con.execute("SELECT DISTINCT surface_water_risk FROM surface_water WHERE surface_water_risk IS NOT NULL").fetchall()}
+    if not {0, 3} <= levels:
+        problems.append(f"covered areas have surface water risks {sorted(levels)}, expected at least 0 and 3")
+    return problems
+
+
 def _in_band(problems, place, label, value, band):
     if value is None:
         problems.append(f"{place}: no {label}")
@@ -147,7 +169,7 @@ def _in_band(problems, place, label, value, band):
 
 
 def check_spot_checks(con, spots):
-    """Known places must land in their expected bands. Needs tables `postcodes`, `greenspace`, `price_medians` and `flood`."""
+    """Known places must land in their expected bands. Needs tables `postcodes`, `greenspace`, `price_medians`, `flood` and `surface_water`."""
     problems = []
     for spot in spots:
         place = spot["place"]
@@ -162,6 +184,9 @@ def check_spot_checks(con, spots):
         for kind, band in spot.get("prices", {}).items():
             found = con.execute("SELECT median FROM price_medians WHERE oa_code = ? AND property_type = ?", [area, kind]).fetchone()
             _in_band(problems, place, f"median price for type {kind}", found and found[0], band)
+        if "surface_water_risk" in spot:
+            found = con.execute("SELECT surface_water_risk FROM surface_water WHERE oa_code = ?", [area]).fetchone()
+            _in_band(problems, place, "surface water risk", found and found[0], spot["surface_water_risk"])
         if "flood_zone" in spot:
             found = con.execute("SELECT flood_zone FROM flood WHERE oa_code = ?", [area]).fetchone()
             _in_band(problems, place, "flood zone", found and found[0], spot["flood_zone"])

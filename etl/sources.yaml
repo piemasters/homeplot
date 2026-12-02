@@ -260,3 +260,20 @@ ea_flood_zones:
   notes: The wording is the Environment Agency's own. Asked for the coverage box only. The Environment Agency says the zones indicate flood risk to an area of land and are not suitable for showing whether an individual property is at risk.
   sha256: 0d9327c01e27016c3c4fdb4a38adff7f10dfdd5bdf294925b05211c0f8040c45
   downloaded_at: '2026-12-02'
+
+ea_surface_water:
+  name: Risk of Flooding from Surface Water (extent, with High, Medium and Low bands)
+  publisher: Environment Agency
+  url: https://environment.data.gov.uk/explore/b5aaa28d-6eb9-460e-8d6f-43caa71fbe0e?download=true
+  version: "2026-11-10"
+  format: zip
+  member: "*.gpkg"
+  manual_download: true
+  refresh: quarterly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "© Environment Agency copyright and/or database right 2025. All rights reserved."
+  notes: "Downloaded by hand: on the page above, upload the coverage box (a shapefile made from `bbox` in coverage.yaml), choose the layer `rofsw` and GeoPackage, and save the zip as ea_surface_water.zip in the folder named for the version. The version is the dataset's revision date. The Environment Agency says it isn't suitable for individual properties."
+  sha256: de115fa019a42500e2f6dd5e595d5728762d845e96c45efd1b45f4d0d10121be
+  downloaded_at: '2026-12-02'

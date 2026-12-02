@@ -80,6 +80,7 @@ def load(con, sources, keep=True):
             WHERE a.lad_code IN ({districts}) ORDER BY m.oa_code, m.property_type""").fetchall():
         medians.setdefault(code, []).append((kind, median, n, level))
     flood = dict(con.execute("SELECT oa_code, flood_zone FROM flood").fetchall())
+    surface = dict(con.execute("SELECT oa_code, surface_water_risk FROM surface_water").fetchall())
     shapes = con.execute("SELECT kind, ST_AsHEXWKB(geom) FROM flood_shapes ORDER BY kind").fetchall()
     sales = con.execute(f"""
         SELECT s.transaction_id, s.price, s.transfer_date, s.postcode, s.property_type, s.new_build, s.tenure, s.paon, s.saon,
@@ -119,10 +120,10 @@ def load(con, sources, keep=True):
                 lad_code = excluded.lad_code, region_code = excluded.region_code, geom = excluded.geom,
                 pop_centroid = excluded.pop_centroid, population = excluded.population""")
         with cur.copy("""COPY oa_metrics (oa_code, data_version_id, greenspace_pct, greenspace_pct_region, median_price,
-                                           demographics, flood_zone) FROM STDIN""") as copy:
+                                           demographics, flood_zone, surface_water_risk) FROM STDIN""") as copy:
             for code, national, regional in scores:
                 copy.write_row((code, version, national, regional, json_text(medians.get(code, [])), demographics[code],
-                                flood[code]))
+                                flood[code], surface[code]))
         if not shapes_unchanged:
             # Replaced as a whole. Cut into small pieces so a point lookup reads little.
             cur.execute("CREATE TEMP TABLE incoming_flood (kind text, geom text) ON COMMIT DROP")

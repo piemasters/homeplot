@@ -1,6 +1,6 @@
 # Known places and where they should land (§4). The publish gate fails if one doesn't, which would mean a join, a unit
 # or a source has gone wrong. Bands are wide: they catch mistakes, not small changes. Each place is found by a postcode
-# in it. Flood zones are only worked out for the coverage area, so only places inside it have one.
+# in it. Flood zones and surface water risk are only worked out for the coverage area, so only places inside it have one.
 - place: Buckingham Palace, beside St James's Park
   postcode: SW1A 1AA
   greenspace_pct: [90, 100]
@@ -16,6 +16,7 @@
   postcode: CR0 1AA
   greenspace_pct: [0, 45]
   prices: { F: [150000, 350000] }
+  surface_water_risk: [2, 3]
 - place: Hull city centre
   postcode: HU1 1AA
   prices: { F: [80000, 250000] }
@@ -28,6 +29,7 @@
 - place: Sutton town centre
   postcode: SM1 1AA
   flood_zone: [1, 1]
+  surface_water_risk: [0, 1]
 - place: Bromley town centre
   postcode: BR1 1AA
   flood_zone: [1, 1]

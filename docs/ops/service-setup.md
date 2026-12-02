@@ -203,6 +203,10 @@ Some settings live only in a dashboard (Supabase auth, Resend, PostHog, Sentry).
 
 ---
 
+## 3a. Hand downloads
+
+One source can't be fetched by a script: **Environment Agency surface-water risk** (`ea_surface_water`). Steps are in its `notes` in `etl/sources.yaml`: on the Defra Data Services Platform page, upload the coverage box (a shapefile made from `bbox` in `etl/coverage.yaml`, in British National Grid), choose the layer `rofsw` and GeoPackage, and save the zip as `data/raw/ea_surface_water/<version>/ea_surface_water.zip`. No account was needed in December 2026.
+
 ## 4. Not set up yet
 
 Details for each are in §17; add them to this file when they are set up.

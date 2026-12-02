@@ -167,6 +167,8 @@ def download_file(url, destination):
 def fetch(key, source):
     directory = folder(key, source)
     directory.mkdir(parents=True, exist_ok=True)
+    if source.get("manual_download") and not (directory / f"{key}.zip").exists():
+        raise SystemExit(f"{key}: download this by hand, then save it as {directory / (key + '.zip')}.\n{source['notes']}")
     if source["format"] == BY_YEAR:
         target(key, source).mkdir(parents=True, exist_ok=True)
         files = year_files(key, source)

@@ -199,9 +199,10 @@ Done as small pull requests, one source at a time.
 
 - [x] Price Paid: sales placed in their Output Area through the postcode directory, a median per area and house type with the small-numbers rule (§6.1), `property_sales` table, publish checks. Migration applied and data version 3 published on 2026-12-02
 - [x] Census 2021 tables into `demographics` and `output_areas.population`. Built and tested; to publish with the flood step
-- [x] Flood zones into `flood_zone` and `flood_areas`. Migration applied and data version 7 (with census and flood) published on 2026-12-02. Surface water (`surface_water_risk`) is left for later: see the flood notes
+- [x] Flood zones into `flood_zone` and `flood_areas`. Migration applied and data version 7 (with census and flood) published on 2026-12-02
+- [x] Surface-water risk into `surface_water_risk`. Data version 9 published on 2026-12-02. See the surface water notes
 - [x] Shared percentile maths with tests, spot-check fixtures (`etl/spot_checks.yaml`), publish gate (§4)
-- [ ] Check: the validation passes and pytest covers the percentile and scoring maths. Passing locally; to confirm in CI on the pull request
+- [x] Check: the validation passes and pytest covers the percentile and scoring maths (CI on the pull request; 90 tests)
 
 ### Publish gate as built (§4)
 
@@ -243,13 +244,23 @@ Nothing is published unless all of these pass: England has the expected number o
 - **Credit line:** the Environment Agency's own wording, "© Environment Agency copyright and/or database right 2025. All rights reserved.", is in `sources.yaml`. It sits oddly beside the Open Government Licence it's published under; worth checking before launch.
 - **Uploaded shapes are simplified** (about 5 m, `shape_tolerance_degrees` in `metrics.yaml`) and cut into small pieces in the database: 204,823 pieces, 50 MB. The full-detail shapes are used for the zone of each area. Shapes are only uploaded again when the source or the tolerance changes, as the upload takes minutes. The full-detail upload timed out the database's default statement limit, which is why the load now allows 30 minutes.
 - **Eight shapes have no area** (they repair to lines) and are left out. The gate allows up to 0.5%.
-- **Surface water is not done.** The Environment Agency offers it only as an order for an area, through a page that needs a browser, with no direct file or query service. Left as `null` for now.
+- **Surface water** is in the next section.
+
+### Surface water notes (2026-12-02)
+
+- **Source:** Environment Agency Risk of Flooding from Surface Water, the `rofsw` extent layer (High, Medium and Low bands), revision of 10 November 2026. It can only be downloaded by hand: on its page, upload the coverage box as a shapefile, choose the layer and GeoPackage, and save the 77 MB zip as `ea_surface_water.zip` in the folder named for the version. `download.py` says so if the file is missing (`manual_download` in `sources.yaml`). The page's own steps are in the source's notes. The coverage box shapefile can be remade from `bbox` in `coverage.yaml`.
+- **Shapes:** 4,713, with 33 million points (the river flood zones have 4.5 million). They aren't stored in the database; only each area's risk is. The `sw_*` kinds in `flood_areas` stay unused.
+- **Method:** an area's risk is the highest level at which more than 10% of it is at that level or worse (High 3, Medium 2, Low 1, otherwise 0). The 10% is a draft, copied from flood zones (`area_share_threshold` in `metrics.yaml`). Each shape is cut to each area first, which takes 2.5 minutes; unioning the whole shapes took hours.
+- **The bands are nested:** the Low extent contains the Medium and High ones (in central Croydon 99% of one area is in the Low extent and 27% in the High).
+- **Result for the 12 boroughs:** 3,424 areas at risk 0, 2,779 at 1, 1,511 at 2 and 1,203 at 3. On average 4.9% of an area is High, 9.4% Medium or worse, 20.6% Low or worse. The inner boroughs are higher (Merton, Southwark and Wandsworth about 17 to 19% at risk 3, against 5 to 8% in Reigate, Tandridge and Epsom).
+- **Worth reviewing:** 13% of areas at the top level is a lot. Surface water pools on roads and in small low spots, and Output Areas are small in towns, so a tenth of an area is easy to reach. A higher share for the top level, or a separate one, may suit better. Decide with the price filter and tags in phase 4.
+- **Area only:** the Environment Agency says this isn't suitable for individual properties. Same wording rule as flood zones.
 
 ### Database size after phase 2's loads (2026-12-02)
 
-**142 MB of 400 MB** after a clean-up, with the 12 boroughs: flood shapes 50 MB, sales 45 MB, area scores and figures 23 MB (three versions), area shapes 5 MB. Schools, stops, crime, streets and the HPI are still to come (crime and streets were about 64 MB in the E4 measurement), so roughly 210 MB expected, with room to spare.
+**161 MB of 400 MB** after a clean-up (data version 9), with the 12 boroughs: flood shapes 50 MB, sales 45 MB, area scores and figures 23 MB (three versions), area shapes 5 MB. Schools, stops, crime, streets and the HPI are still to come (crime and streets were about 64 MB in the E4 measurement), so roughly 210 MB expected, with room to spare.
 
-- **Old versions add up.** Each version keeps its own `oa_metrics` rows (about 8 MB now, with census figures). Versions 1 and 3 are still there. Pruning old versions needs a decision on how many to keep; not done.
+- **Old versions add up.** Each version keeps its own `oa_metrics` rows (about 8 MB now, with census figures). Versions 1, 3 and 7 are still there (four copies in all, 42 MB). Pruning old versions needs a decision on how many to keep; not done.
 - **Rehearsals and failed loads leave dead rows**, so the size looks larger until `VACUUM FULL`. The 270 MB seen at publish time fell to 142 MB.
 
 ### Draft values to review

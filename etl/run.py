@@ -33,6 +33,8 @@ def main(argv):
     print("census checks passed", flush=True)
     fail(gate.check_flood(con, cover["districts"], cover["bbox"]))
     print("flood checks passed", flush=True)
+    fail(gate.check_surface_water(con, cover["districts"], config.metrics()["measures"]["surface_water_risk"]["bands"]))
+    print("surface water checks passed", flush=True)
     fail(gate.check_spot_checks(con, config.load_yaml(config.ETL / "spot_checks.yaml")))
     print("spot checks passed", flush=True)
     built = build_tiles.build(con)

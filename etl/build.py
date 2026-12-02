@@ -7,6 +7,7 @@ import download
 import flood
 import prices
 import scoring
+import surface_water
 from build_tiles import quoted
 
 
@@ -69,6 +70,8 @@ def main():
     census.build_census(con, sources, config.metrics()["census"])
     print("flood zones", flush=True)
     flood.build_flood(con, sources, config.metrics()["measures"], quoted(config.coverage()["districts"]))
+    print("surface water", flush=True)
+    surface_water.build_surface_water(con, sources, config.metrics()["measures"], quoted(config.coverage()["districts"]))
     con.close()
 
 
