@@ -33,6 +33,8 @@ def main(argv):
     print("census checks passed", flush=True)
     fail(gate.check_flood(con, cover["districts"], cover["bbox"]))
     print("flood checks passed", flush=True)
+    fail(gate.check_spot_checks(con, config.load_yaml(config.ETL / "spot_checks.yaml")))
+    print("spot checks passed", flush=True)
     built = build_tiles.build(con)
     sizes = build_tiles.tile_sizes(built["mbtiles"])
     for zoom in range(build_tiles.MIN_ZOOM, build_tiles.MAX_ZOOM + 1):

@@ -138,3 +138,31 @@ def check_flood(con, districts, bbox):
         problems.append("the districts reach outside the box the flood zones were asked for")
     return problems
 
+
+def _in_band(problems, place, label, value, band):
+    if value is None:
+        problems.append(f"{place}: no {label}")
+    elif not band[0] <= value <= band[1]:
+        problems.append(f"{place}: {label} is {value}, expected {band[0]} to {band[1]}")
+
+
+def check_spot_checks(con, spots):
+    """Known places must land in their expected bands. Needs tables `postcodes`, `greenspace`, `price_medians` and `flood`."""
+    problems = []
+    for spot in spots:
+        place = spot["place"]
+        row = con.execute("SELECT oa_code FROM postcodes WHERE postcode = ?", [spot["postcode"]]).fetchone()
+        if row is None:
+            problems.append(f"{place}: postcode {spot['postcode']} isn't in the directory")
+            continue
+        area = row[0]
+        if "greenspace_pct" in spot:
+            found = con.execute("SELECT greenspace_pct FROM greenspace WHERE oa_code = ?", [area]).fetchone()
+            _in_band(problems, place, "green space score", found and found[0], spot["greenspace_pct"])
+        for kind, band in spot.get("prices", {}).items():
+            found = con.execute("SELECT median FROM price_medians WHERE oa_code = ? AND property_type = ?", [area, kind]).fetchone()
+            _in_band(problems, place, f"median price for type {kind}", found and found[0], band)
+        if "flood_zone" in spot:
+            found = con.execute("SELECT flood_zone FROM flood WHERE oa_code = ?", [area]).fetchone()
+            _in_band(problems, place, "flood zone", found and found[0], spot["flood_zone"])
+    return problems

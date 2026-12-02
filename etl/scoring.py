@@ -1,6 +1,20 @@
 """Sub-score maths (§6.1). All distances and areas are in British National Grid metres."""
 
 
+def percentile_national(value, higher_is_better=True):
+    """SQL for an area's percentile (0 to 100, higher is better) among all England's areas.
+
+    The best area gets 100 and the worst 0. Areas with the same value get the same percentile."""
+    order = "" if higher_is_better else " DESC"
+    return f"CAST(round(100 * percent_rank() OVER (ORDER BY {value}{order})) AS INTEGER)"
+
+
+def percentile_regional(value, higher_is_better=True):
+    """The same, among the areas in the same region (needs a `region_code` column)."""
+    order = "" if higher_is_better else " DESC"
+    return f"CAST(round(100 * percent_rank() OVER (PARTITION BY region_code ORDER BY {value}{order})) AS INTEGER)"
+
+
 def greenspace(con, method):
     """Builds table `greenspace` from tables `areas(oa_code, region_code, centre)` and `sites(function, geom)`.
 
@@ -43,7 +57,6 @@ def greenspace(con, method):
             FROM measures
         )
         SELECT oa_code, region_code, area_m2, park_m,
-               CAST(round(100 * percent_rank() OVER (ORDER BY national)) AS INTEGER) AS greenspace_pct,
-               CAST(round(100 * percent_rank() OVER (PARTITION BY region_code ORDER BY regional)) AS INTEGER)
-                   AS greenspace_pct_region
+               {percentile_national("national")} AS greenspace_pct,
+               {percentile_regional("regional")} AS greenspace_pct_region
         FROM ranked""")
