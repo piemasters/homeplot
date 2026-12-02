@@ -48,9 +48,9 @@ The investor demo (§11.7) is judged as much on look and feel as on data, so des
 
   Areas that fail a filter are light grey (`#d4d4d4`) with a hatch.
 - **High contrast** is a user setting (More). The default palette is easier to read at a glance but less distinct for some colour-blind users; test both with a colour-vision simulator on the real map.
-- **Other shadings** (house prices, recorded crime) use one slate-blue ramp (`#e8ecf4`, `#c0cbe0`, `#8fa1c6`, `#5c72a5`, `#33487c`), so they're never mistaken for the match.
+- **Other shadings** (house prices, recorded crime, and the green-space score until the match exists) use one blue ramp (`#d6e6f8`, `#9ec5ee`, `#5a9ad8`, `#2468b0`, `#0e3f7a`), so they're never mistaken for the match. It starts clearly blue, so even the lowest band reads as colour and not as grey (changed 2026-12-02 after testing on a phone). The match's green palette is used only for the match: a score tile in the area panel takes the colour of whatever the map is coloured by.
 - **Brand primary is plum `#74355F`**, distinct from every band and the grey. Pins, buttons and the selected outline use it.
-- Flood warnings use the danger/warning tokens, never a match or shading colour.
+- **Water overlays on the map** (flood zones 2 and 3, surface-water risk) are drawn so they can't be mistaken for each other or for a shading: flood zones as deep-blue stripes with a white edge, surface water as a see-through teal wash. Both read as water. The legend names each one. Warnings in the area panel's text use the warning token with an icon and words, never colour alone.
 - **Charts** use the brand colour for "here" and grey for the comparison, never the match palette. Rises and falls aren't coloured as good or bad, apart from flood warnings.
 - **Background map:** a light, low-saturation style with readable roads, stations and place names. Dark mode is optional later (§4 background-map flavours).
 - **Colour is never the only signal.** The legend has labelled bands, and the panel states the match % in text. Filtered-out areas have a hatch as well as grey. Contrast meets WCAG 2.2 AA (§6.2).

@@ -31,6 +31,12 @@ export default function Privacy() {
         is. We don’t store it, and it isn’t sent anywhere else.
       </p>
 
+      <h2 className={heading}>Your location</h2>
+      <p>
+        If you tap the button to show your location, your browser asks first. Your location is used only to move the map and
+        draw a dot, on your own device. It isn’t sent to us or anyone else, and it isn’t stored.
+      </p>
+
       <h2 className={heading}>Accounts, for invited testers</h2>
       <p>
         If you’re invited and sign in, your email address and the dates you signed up and signed in are held by Supabase in

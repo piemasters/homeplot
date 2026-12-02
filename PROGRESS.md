@@ -226,6 +226,16 @@ Built on the branch `phase-3/tiles-and-basemap`, on top of phase 2's.
 - **Speed:** Lighthouse (simulated slow mobile, test map files) puts the map page's largest paint at 3.7 to 4.3 seconds and blocking time at about 7 seconds. Those two are warnings in CI, not failures. Accessibility, layout shift and the page-size test do fail the build. The 3-second target is still unmet (see the earlier speed notes).
 - **Analytics:** `area_opened` carries the area's code at whatever size was tapped, and a new `level` property.
 
+### Phone feedback, first round (2026-12-02)
+
+After trying the live map on a phone:
+- **Shading colours:** one clearer blue ramp for every non-match shading (house price and green space). The lowest band was too close to grey. Text on the middle band is now dark, so every band meets 4.5:1.
+- **Green space is no longer green.** It looked too much like the match in the designs, so until the match exists it uses the blue ramp, and the match's green palette stays reserved for it (§18.2). The area panel's score tile takes the colour of whatever the map is coloured by.
+- **The panel leads with what the map shows:** with house-price shading its first line is the median price for the chosen house type, with its basis; green space is then one of the figures.
+- **Water overlays:** flood zones are deep-blue stripes with a white edge; surface water is a see-through teal wash; the legend names each one.
+- **More:** your account first, privacy last.
+- **Show my location:** a button under the zoom buttons. Your browser asks first; the location only moves the map and draws a dot, and isn't sent anywhere (on the privacy page). Outside the covered area it says so. The map's buttons moved to the top right under the search row, and the credits button now sits above the sheet, because the sheet was covering them on phones.
+
 ### Publish gate as built (§4)
 
 Nothing is published unless all of these pass: England has the expected number of areas, every area has a score row, no score is empty, constant or outside 0 to 100, every covered district has areas; no median uses fewer than 8 sales, all four house types per area, at most 2% of sales with an unknown postcode; census figures present for every area, each group's parts between 0 and 100% and adding up to 100%; flood zones present for every covered area, all three zones occur, shapes loaded and the districts inside the box they were requested for; known places land in their bands; no map tile over 200 KB; the database under 400 MB. In the database load, row counts must be within 10% of the last version, and no loaded median may use fewer than 8 sales. Still to come as the data arrives: the UK HPI check and a score-column check for each new score.

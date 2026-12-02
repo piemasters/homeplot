@@ -10,9 +10,10 @@ legend:
   palettes:
     default: ["#f2edd5", "#cbdc9c", "#85bd84", "#35805f", "#124a38"]   # darker = closer
     high_contrast: ["#fde725", "#5ec962", "#1c807b", "#3b528b", "#440154"]
+    # One blue ramp for every shading that isn't the match (green space, prices, later crime), so none is mistaken for it
+    # (§18.2). Blue from the lightest band, so even the lowest band reads as colour and not as grey.
+    blue: ["#d6e6f8", "#9ec5ee", "#5a9ad8", "#2468b0", "#0e3f7a"]
   no_data: "#d4d4d4"
-  # One slate-blue ramp for every shading that isn't the match, so it's never mistaken for it (§18.2).
-  slate: ["#e8ecf4", "#c0cbe0", "#8fa1c6", "#5c72a5", "#33487c"]
 
 criteria:
   # The importance a user can give a metric: the weight used in the match score (§6.2).
