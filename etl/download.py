@@ -1,9 +1,11 @@
 """Downloads every source declared in sources.yaml (§2.1) and records its checksum."""
 import concurrent.futures
 import datetime
+import fcntl
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +21,7 @@ import config
 PAGE = 2000  # the most asked for at once; services may allow fewer
 ARCGIS = ("arcgis", "arcgis_table")
 OGC = "ogc_features"  # an OGC API Features service, asked for the coverage box only
+FILE = "file"  # one file from one address, kept under `filename`
 EXTRACT = "pmtiles_extract"  # the coverage box cut out of a large PMTiles file with `pmtiles extract`
 REQUIRED = ("name", "publisher", "version", "format", "licence", "licence_url", "attribution")
 BY_YEAR = "csv_by_year"  # one file a year, from `url_template` and `years`
@@ -47,6 +50,10 @@ def target(key, source):
         return folder(key, source) / f"{key}.pmtiles"
     if source["format"] == BY_YEAR:
         return folder(key, source) / "files"  # a folder, with one file for each year
+    if source["format"] == FILE:
+        return folder(key, source) / source["filename"]
+    if source.get("members_regex"):
+        return folder(key, source) / "files"  # a folder, with every member that matched
     member = source["member"]
     if "*" in member:
         matches = sorted((folder(key, source) / "files").rglob(member))
@@ -177,11 +184,31 @@ def download_file(url, destination):
     part.rename(destination)
 
 
+class ManualDownload(Exception):
+    """A source that has to be fetched by hand and isn't in its place yet."""
+
+
+def members_to_extract(names, source):
+    """The archive members to unpack: the one `member` (with an optional * at its start), or every one matching
+    `members_regex`, keeping only the latest `keep_latest_months` of them when each name starts with its month."""
+    if not source.get("members_regex"):
+        return [n for n in names if n == source["member"] or ("*" in source["member"] and n.endswith(source["member"].lstrip("*")))]
+    pattern = re.compile(source["members_regex"])
+    found = [(m.group(1), n) for n in names if (m := pattern.search(n))]
+    keep = source.get("keep_latest_months")
+    if keep:
+        months = sorted({month for month, _ in found})[-int(keep):]
+        found = [(month, n) for month, n in found if month in months]
+    return [n for _, n in found]
+
+
 def fetch(key, source):
     directory = folder(key, source)
     directory.mkdir(parents=True, exist_ok=True)
-    if source.get("manual_download") and not (directory / f"{key}.zip").exists():
-        raise SystemExit(f"{key}: download this by hand, then save it as {directory / (key + '.zip')}.\n{source['notes']}")
+    if source.get("manual_download"):
+        expected = target(key, source) if source["format"] == FILE else directory / f"{key}.zip"
+        if not expected.exists():
+            raise ManualDownload(f"{key}: download this by hand, then save it as {expected}.\n{source['notes']}")
     if source["format"] == BY_YEAR:
         target(key, source).mkdir(parents=True, exist_ok=True)
         files = year_files(key, source)
@@ -192,7 +219,11 @@ def fetch(key, source):
         if source.get("sha256") and source["sha256"] != checksum:
             raise SystemExit(f"{key}: the files differ from the recorded checksum. Check the source, then update its version.")
         return checksum
-    if source["format"] in ARCGIS or source["format"] in (OGC, EXTRACT):
+    if source["format"] == FILE:
+        downloaded = target(key, source)
+        if not downloaded.exists():
+            download_file(source["url"], downloaded)
+    elif source["format"] in ARCGIS or source["format"] in (OGC, EXTRACT):
         downloaded = target(key, source)
         if not downloaded.exists():
             {OGC: download_ogc, EXTRACT: download_extract}.get(source["format"], download_arcgis)(source, downloaded)
@@ -206,15 +237,28 @@ def fetch(key, source):
     if source["format"] == "zip" and not target(key, source).exists():
         files = directory / "files"
         with zipfile.ZipFile(downloaded) as archive:
-            wanted = [n for n in archive.namelist() if n == source["member"] or ("*" in source["member"] and n.endswith(source["member"].lstrip("*")))]
+            names = archive.namelist()
+            wanted = members_to_extract(names, source)
             if not wanted:
-                raise SystemExit(f"{key}: {source['member']} is not in the archive")
+                raise SystemExit(f"{key}: nothing in the archive matches {source.get('members_regex') or source['member']}")
             for name in wanted:
                 archive.extract(name, files)  # zipfile strips unsafe paths
     return checksum
 
 
-def main():
+def lock():
+    """Only one download at a time: two runs writing the same partly downloaded file corrupt it (it happened once)."""
+    config.RAW.mkdir(parents=True, exist_ok=True)
+    handle = open(config.RAW / ".download.lock", "w")  # noqa: SIM115 (kept open for the length of the run)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("another download is running: wait for it to finish")
+    return handle
+
+
+def main(keys=()):
+    held = lock()  # noqa: F841
     yaml = YAML()
     yaml.preserve_quotes = True
     yaml.width = 4096
@@ -225,16 +269,27 @@ def main():
         sys.exit("\n".join(problems))
     if shutil.which("curl") is None:
         sys.exit("curl is needed")
+    unknown = [key for key in keys if key not in sources]
+    if unknown:
+        sys.exit(f"not in sources.yaml: {', '.join(unknown)}")
+    waiting = []
     for key, source in sources.items():
+        if keys and key not in keys:
+            continue
         print(f"{key} ({source['version']})", flush=True)
-        checksum = fetch(key, source)
+        try:
+            checksum = fetch(key, source)
+        except ManualDownload as message:
+            print(f"  waiting: {message}", flush=True)
+            waiting.append(key)
+            continue
         if not source.get("sha256"):
             source["sha256"] = checksum
             source["downloaded_at"] = datetime.date.today().isoformat()
             with open(config.SOURCES, "w") as handle:
                 yaml.dump(sources, handle)
-    print("all sources ready")
+    print("all sources ready" if not waiting else f"waiting for a hand download: {', '.join(waiting)}")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

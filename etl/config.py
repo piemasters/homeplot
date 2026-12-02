@@ -19,6 +19,11 @@ def metrics():
     return load_yaml(ROOT / "packages" / "shared" / "metrics.yaml")
 
 
+def built_metrics():
+    """The sub-scores whose data and method are in place, in the order of metrics.yaml."""
+    return [name for name, metric in metrics()["metrics"].items() if metric.get("built")]
+
+
 def coverage():
     return load_yaml(ETL / "coverage.yaml")
 

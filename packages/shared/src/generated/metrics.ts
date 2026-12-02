@@ -103,7 +103,7 @@ export const metrics = {
       "label": "Transport",
       "description": "How near a rail, tube or tram stop is, and how many bus stops are close.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "transport_pct",
       "default_weight": 1,
@@ -112,8 +112,23 @@ export const metrics = {
         "oa_centroids"
       ],
       "method": {
+        "rail_types": [
+          "RSE",
+          "RLY",
+          "PLT",
+          "TMU",
+          "MET"
+        ],
+        "bus_types": [
+          "BCT",
+          "BCS"
+        ],
+        "rail_search_m": 5000,
         "bus_radius_m": 400,
-        "weights": null
+        "weights": {
+          "rail": 0.6,
+          "bus": 0.4
+        }
       }
     },
     "amenities": {
@@ -180,15 +195,17 @@ export const metrics = {
       "label": "Deprivation",
       "description": "The government's index of deprivation for the neighbourhood. Less deprived areas score higher.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "deprivation_pct",
       "default_weight": 0,
       "sources": [
-        "imd_2025"
+        "imd25"
       ],
       "method": {
-        "geography": "lsoa"
+        "geography": "lsoa",
+        "lsoa_column": "LSOA code (2021)",
+        "score_column": "Index of Multiple Deprivation (IMD) Score"
       }
     }
   },
@@ -236,8 +253,9 @@ export const metrics = {
     "in_conservation_area": {
       "label": "Conservation area",
       "in_tiles": true,
+      "area_share_threshold": 0.1,
       "sources": [
-        "planning_conservation_areas"
+        "conservation_areas"
       ]
     }
   },
@@ -463,6 +481,8 @@ export const metrics = {
       "greenspace_region": "greenspace_region",
       "flood_zone": "fz",
       "surface_water_risk": "sw",
+      "nearest_station_m": "st",
+      "in_conservation_area": "cv",
       "population": "pop"
     },
     "price_property_prefix": "p"

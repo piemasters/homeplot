@@ -3,8 +3,10 @@ import duckdb
 
 import census
 import config
+import designations
 import download
 import flood
+import hpi
 import prices
 import scoring
 import surface_water
@@ -64,12 +66,22 @@ def main():
             FROM greenspace""").fetchall():
         count, low, high, area, park = row
         print(f"areas scored {count}, score {low} to {high}, median green space {area:.0f} m2, median distance to a park {park:.0f} m")
+    print("transport", flush=True)
+    scoring.transport(con, download.target("naptan", sources["naptan"]), config.metrics()["metrics"]["transport"]["method"])
+    print("deprivation", flush=True)
+    scoring.deprivation(con, download.target("imd25", sources["imd25"]), config.metrics()["metrics"]["deprivation"]["method"])
     print("prices", flush=True)
     prices.build_prices(con, sources, config.metrics()["prices"])
     print("census", flush=True)
     census.build_census(con, sources, config.metrics()["census"])
     print("flood zones", flush=True)
     flood.build_flood(con, sources, config.metrics()["measures"], quoted(config.coverage()["districts"]))
+    print("conservation areas", flush=True)
+    designations.build_conservation(con, sources, config.metrics()["measures"], quoted(config.coverage()["districts"]))
+    print("price index", flush=True)
+    districts = list(config.coverage()["districts"])
+    regions = [r[0] for r in con.execute("SELECT DISTINCT region_code FROM areas WHERE list_contains(?, lad_code)", [districts]).fetchall()]
+    hpi.build_hpi(con, download.target("uk_hpi", sources["uk_hpi"]), [*districts, *regions], "2015-01-01", config.metrics()["home"]["hpi_provisional_months"])
     print("surface water", flush=True)
     surface_water.build_surface_water(con, sources, config.metrics()["measures"], quoted(config.coverage()["districts"]))
     con.close()

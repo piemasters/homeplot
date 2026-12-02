@@ -296,3 +296,129 @@ basemap:
   notes: The daily Protomaps build of that date, cut to the coverage box (zoom 0 to 15) with `pmtiles extract`. A new version is a new date.
   sha256: ea57978dee0e31466e0fd45f3a2b59c2ca0abdafefdad868378e460a38f8dedc
   downloaded_at: '2026-12-02'
+
+imd25:
+  name: "English Indices of Deprivation 2025, File 7: all ranks, scores, deciles and population denominators (LSOA)"
+  publisher: Ministry of Housing, Communities and Local Government
+  url: https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv
+  version: "2025"
+  format: file
+  filename: imd25.csv
+  refresh: static
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Source: Ministry of Housing, Communities and Local Government, English Indices of Deprivation 2025, licensed under the Open Government Licence v.3.0"
+  notes: "Published 30 October 2025, re-issued 17 November 2025 after a lookup correction. The file's own LSOA codes are the 2021 ones."
+
+  sha256: b1b716aa2e476449f987b9de3e08255b4794eabfd270626de5de18b2f5eff3ef
+  downloaded_at: '2026-12-02'
+ofsted_inspections:
+  name: "Ofsted state-funded school inspections and outcomes: management information, latest inspections as at 31 October 2026"
+  publisher: Ofsted
+  url: https://assets.publishing.service.gov.uk/media/6af2dfeb8b63641b15a5c8ba/Management_information_-_state-funded_schools_-_latest_inspections_as_at_31_October_2026.csv
+  version: "2026-10-31"
+  format: file
+  filename: ofsted_latest.csv
+  refresh: monthly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains public sector information licensed under the Open Government Licence v3.0. Source: Ofsted, state-funded school inspections and outcomes"
+  notes: "The publication page carries gov.uk's standard Open Government Licence wording and states no more."
+
+  sha256: 791eea96966d6a2de0a50687abd9ea74fd3fa32be6396c8c56ea7bf0f111d53f
+  downloaded_at: '2026-12-02'
+gias:
+  name: Get Information About Schools, all establishment data
+  publisher: Department for Education
+  url: https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata20261202.csv
+  version: "2026-12-02"
+  format: file
+  filename: gias.csv
+  refresh: daily
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains public sector information licensed under the Open Government Licence v3.0. Source: Department for Education, Get Information About Schools"
+  notes: "The file is in the Windows-1252 text encoding. The address answers GET but not HEAD, and the date in it is the day of the file."
+
+  sha256: ef9cf75ab10d50a584e8a90b2cedffeb34766edb8abefe78014a6b5e6a27e278
+  downloaded_at: '2026-12-02'
+naptan:
+  name: National Public Transport Access Nodes (NaPTAN), all stops
+  publisher: Department for Transport
+  url: https://naptan.api.dft.gov.uk/v1/access-nodes?dataFormat=csv
+  version: "2026-12-02"
+  format: file
+  filename: Stops.csv
+  refresh: monthly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains public sector information licensed under the Open Government Licence v3.0. Source: Department for Transport, NaPTAN"
+  notes: "The service always returns today's data, so the version is the download date. Limited to 200 requests an hour."
+
+  sha256: afec844e7d6e3056845a7e5cafab57df4960a1dec3a671762953c843f5e01577
+  downloaded_at: '2026-12-02'
+conservation_areas:
+  name: Conservation areas (planning.data.gov.uk)
+  publisher: Ministry of Housing, Communities and Local Government, from local planning authorities and Historic England
+  url: https://files.planning.data.gov.uk/dataset/conservation-area.geojson
+  version: "2026-12-02"
+  format: file
+  filename: conservation_areas.geojson
+  refresh: monthly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains public sector information licensed under the Open Government Licence v3.0. Source: planning.data.gov.uk, conservation areas"
+  notes: "Updated daily, so the version is the download date. The national set is incomplete: some councils haven't supplied theirs."
+
+  sha256: ba2e9e49c65afd57ac15044e3a66ccc0c02919a824c06bec0fa76a4d59d88c62
+  downloaded_at: '2026-12-02'
+uk_hpi:
+  name: UK House Price Index, full file
+  publisher: HM Land Registry, with the Office for National Statistics
+  url: https://publicdata.landregistry.gov.uk/market-trend-data/house-price-index-data/UK-HPI-full-file-2026-09.csv
+  version: "2026-09"
+  format: file
+  filename: uk_hpi.csv
+  refresh: monthly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains HM Land Registry data © Crown copyright and database right 2026. Source: HM Land Registry and Office for National Statistics, licensed under the Open Government Licence v.3.0"
+
+  sha256: bce65a8a366038b1568affc7f94819e491d31a5faeebf280941d6cbb5ddf2dc9
+  downloaded_at: '2026-12-02'
+police:
+  name: Police recorded crime, street-level, all forces (data.police.uk archive of September 2026)
+  publisher: data.police.uk
+  url: https://policeuk-data.s3.amazonaws.com/archive/2026-09.zip
+  version: "2026-09"
+  format: zip
+  members_regex: '^(\d{4}-\d{2})/\1-[a-z-]+-street\.csv$'
+  keep_latest_months: 24
+  manual_download: true
+  refresh: monthly
+  licence: OGL-UK-3.0
+  licence_url: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  attribution:
+    - "Contains public sector information licensed under the Open Government Licence v3.0. Source: data.police.uk"
+  notes: "Downloaded by hand (1.73 GB) and saved as police.zip in the folder named for the version. Only the street-level files of the latest 24 months are unpacked. Locations are anonymised to nearby points, and some forces have gaps."
+
+osm_england:
+  name: OpenStreetMap England extract (Geofabrik, 1 December 2026)
+  publisher: OpenStreetMap contributors, extract by Geofabrik
+  url: https://download.geofabrik.de/europe/united-kingdom/england/england-261201.osm.pbf
+  version: "2026-12-01"
+  format: file
+  filename: osm_england.osm.pbf
+  manual_download: true
+  refresh: monthly
+  licence: ODbL-1.0
+  licence_url: https://opendatacommons.org/licenses/odbl/1-0/
+  attribution:
+    - "© OpenStreetMap contributors"
+  notes: "Downloaded by hand (1.72 GB) and saved as osm_england.osm.pbf in the folder named for the version. Used for everyday places such as shops, cafés and pubs."

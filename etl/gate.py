@@ -4,32 +4,33 @@ import itertools
 TILE_MAX_BYTES = 200_000          # areas map file, §15.2
 TILE_AVERAGE_BYTES = 80_000       # and on average
 DATABASE_MAX_BYTES = 400_000_000  # Stage 0 budget, §11.4
-SCORES = ("greenspace_pct", "greenspace_pct_region")
 ROW_COUNT_TOLERANCE = 0.10        # each dataset's rows may change by this much between versions, §4
 MAX_UNPLACED_SALES = 0.02         # sales whose postcode isn't in the postcode directory
 HOUSE_TYPES = ("D", "S", "T", "F")
 MAX_DROPPED_SHAPES = 0.005        # flood shapes with no area, which are left out (0.12% in October 2026)
 
 
-def check_scores(con, expected_england, districts):
-    """Checks tables `areas` and `greenspace`. Returns a list of problems; empty means pass."""
+def check_scores(con, expected_england, districts, metric_ids=("greenspace",)):
+    """Checks table `areas` and one table per sub-score named for it, with `<id>_pct` and `<id>_pct_region` (§4).
+    Returns a list of problems; empty means pass."""
     problems = []
     areas = con.execute("SELECT count(*) FROM areas").fetchone()[0]
     if areas != expected_england:
         problems.append(f"England has {areas} areas, expected {expected_england}")
-    unscored = con.execute("SELECT count(*) FROM areas a LEFT JOIN greenspace g USING (oa_code) WHERE g.oa_code IS NULL").fetchone()[0]
-    if unscored:
-        problems.append(f"{unscored} areas have no score row")
-    for column in SCORES:
-        total, empty, low, high, distinct = con.execute(
-            f"SELECT count(*), count(*) - count({column}), min({column}), max({column}), count(DISTINCT {column}) FROM greenspace"
-        ).fetchone()
-        if total == 0 or empty:
-            problems.append(f"{column}: {empty} empty values out of {total}")
-        elif distinct < 2:
-            problems.append(f"{column}: every value is the same")
-        elif low < 0 or high > 100:
-            problems.append(f"{column}: values from {low} to {high} are outside 0 to 100")
+    for metric in metric_ids:
+        unscored = con.execute(f"SELECT count(*) FROM areas a LEFT JOIN {metric} g USING (oa_code) WHERE g.oa_code IS NULL").fetchone()[0]
+        if unscored:
+            problems.append(f"{metric}: {unscored} areas have no score row")
+        for column in (f"{metric}_pct", f"{metric}_pct_region"):
+            total, empty, low, high, distinct = con.execute(
+                f"SELECT count(*), count(*) - count({column}), min({column}), max({column}), count(DISTINCT {column}) FROM {metric}"
+            ).fetchone()
+            if total == 0 or empty:
+                problems.append(f"{column}: {empty} empty values out of {total}")
+            elif distinct < 2:
+                problems.append(f"{column}: every value is the same")
+            elif low < 0 or high > 100:
+                problems.append(f"{column}: values from {low} to {high} are outside 0 to 100")
     no_region = con.execute("SELECT count(*) FROM areas WHERE region_code IS NULL OR lad_code IS NULL").fetchone()[0]
     if no_region:
         problems.append(f"{no_region} areas have no district or region")
@@ -192,6 +193,43 @@ def check_price_bands(bands, keys):
     for key, edges in bands.items():
         if len(edges) != 5 or edges[0] != 0 or any(b <= a for a, b in itertools.pairwise(edges)):
             problems.append(f"price bands for {key} are {edges}: expected five rising edges starting at 0")
+    return problems
+
+
+def check_conservation(con, districts):
+    """Checks tables `areas`, `conservation_features`, `conservation_checks` and `conservation` (§4)."""
+    problems = []
+    covered = con.execute("SELECT count(*) FROM areas WHERE list_contains(?, lad_code)", [list(districts)]).fetchone()[0]
+    rows, bad = con.execute("SELECT count(*), count(*) FILTER (WHERE in_conservation_area IS NULL) FROM conservation").fetchone()
+    if rows != covered or bad:
+        problems.append(f"conservation areas: {rows} rows for {covered} covered areas, {bad} without an answer")
+    read = con.execute("SELECT shapes_read FROM conservation_checks").fetchone()[0]
+    kept = con.execute("SELECT count(*) FROM conservation_features").fetchone()[0]
+    if read == 0 or (read - kept) / read > MAX_DROPPED_SHAPES:
+        problems.append(f"{read - kept} of {read} conservation area shapes couldn't be used (limit {MAX_DROPPED_SHAPES:.1%})")
+    answers = {row[0] for row in con.execute("SELECT DISTINCT in_conservation_area FROM conservation").fetchall()}
+    if answers != {True, False}:
+        problems.append("covered areas should include some inside and some outside conservation areas")
+    return problems
+
+
+def check_hpi(con, districts, provisional_months):
+    """Checks table `hpi` (§4): every covered district has the latest month for all types of home, and the provisional
+    months are exactly the latest ones."""
+    problems = []
+    latest = con.execute("SELECT max(month) FROM hpi").fetchone()[0]
+    if latest is None:
+        return ["the price index is empty"]
+    have = {row[0] for row in con.execute("SELECT area_code FROM hpi WHERE month = ? AND property_type = 'A'", [latest]).fetchall()}
+    missing = sorted(set(districts) - have)
+    if missing:
+        problems.append(f"the price index has no {latest} figure for {', '.join(missing)}")
+    kinds = {row[0] for row in con.execute("SELECT DISTINCT property_type FROM hpi").fetchall()}
+    if kinds != {"A", "D", "S", "T", "F"}:
+        problems.append(f"the price index has types {sorted(kinds)}, expected A, D, S, T and F")
+    wrong = con.execute(f"""SELECT count(*) FROM hpi WHERE provisional <> (month > ? - INTERVAL '{int(provisional_months)} months')""", [latest]).fetchone()[0]
+    if wrong:
+        problems.append(f"{wrong} price index rows are marked provisional wrongly")
     return problems
 
 

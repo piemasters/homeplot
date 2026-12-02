@@ -306,6 +306,13 @@ Nothing is published unless all of these pass: England has the expected number o
 - **Old versions are pruned.** Each version keeps its own `oa_metrics` rows (about 8 MB, with census figures), so after each publish only the current version and the one before it are kept (`versions_kept` in `coverage.yaml`). Versions 1, 3 and 7 were removed by hand on 2026-12-02, taking the database from 230 MB to 157 MB.
 - **Rehearsals and failed loads leave dead rows**, so the size looks larger until `VACUUM FULL`. The 270 MB seen at publish time fell to 142 MB.
 
+### Phase 5 data, first part (2026-12-02)
+
+- **Done and checked on real data:** deprivation (IMD 2025, by LSOA, scored nationally and by region), transport (nearest station within 5 km weighted 0.6, bus stops within 400 m weighted 0.4), conservation areas (inside when more than 10% of the area is covered), UK House Price Index (10,575 rows for the coverage districts, their regions and England, last months marked provisional). Rehearsal load passed at 261 MB of 400 MB.
+- **Station distance** is capped at the 5 km search distance, so "5000" means none nearer. Larger areas show their furthest area.
+- **New table** `uk_hpi` (migration `20261202213451`), one copy per data version, removed with old versions.
+- **Still to do:** schools (GIAS and Ofsted), crime (needs police.zip), amenities (needs osm_england.osm.pbf), tags and overall grades, plot boundaries. Weights and thresholds stay drafts until D7.
+
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
 

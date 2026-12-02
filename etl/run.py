@@ -25,7 +25,7 @@ def main(argv):
         build.main()
     con = build.connect()
     cover = config.coverage()
-    fail(gate.check_scores(con, cover["england_output_areas"], cover["districts"]))
+    fail(gate.check_scores(con, cover["england_output_areas"], cover["districts"], config.built_metrics()))
     print("score checks passed", flush=True)
     settings = config.metrics()["prices"]
     fail(gate.check_prices(con, settings["min_sales"], settings["levels"]))
@@ -36,6 +36,9 @@ def main(argv):
     print("flood checks passed", flush=True)
     fail(gate.check_surface_water(con, cover["districts"], config.metrics()["measures"]["surface_water_risk"]["bands"]))
     print("surface water checks passed", flush=True)
+    fail(gate.check_conservation(con, cover["districts"]))
+    fail(gate.check_hpi(con, cover["districts"], config.metrics()["home"]["hpi_provisional_months"]))
+    print("conservation and price index checks passed", flush=True)
     fail(gate.check_spot_checks(con, config.load_yaml(config.ETL / "spot_checks.yaml")))
     print("spot checks passed", flush=True)
     built = build_tiles.build(con)

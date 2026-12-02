@@ -67,14 +67,19 @@ metrics:
     label: Transport
     description: How near a rail, tube or tram stop is, and how many bus stops are close.
     direction: higher
-    built: false
+    built: true 
     in_tiles: true
     column: transport_pct
     default_weight: 1         # DRAFT (D7)
     sources: [naptan, oa_centroids]
+    # DRAFT method (D7), reviewed with the other scores. Stop types are NaPTAN's: rail station entrances and access areas,
+    # platforms, and metro or tram stops; and bus or coach stops. Only active stops count.
     method:
+      rail_types: [RSE, RLY, PLT, TMU, MET]
+      bus_types: [BCT, BCS]
+      rail_search_m: 5000     # a rail stop further than this counts as this far
       bus_radius_m: 400
-      weights: null           # set in phase 5
+      weights: { rail: 0.6, bus: 0.4 }
 
   amenities:
     label: Amenities
@@ -120,20 +125,22 @@ metrics:
     label: Deprivation
     description: The government's index of deprivation for the neighbourhood. Less deprived areas score higher.
     direction: higher         # the score is already inverted
-    built: false
+    built: true 
     in_tiles: true
     column: deprivation_pct
     default_weight: 0         # DRAFT (D7): shown, but not counted unless the user chooses it
-    sources: [imd_2025]
+    sources: [imd25]
     method:
       geography: lsoa
+      lsoa_column: "LSOA code (2021)"
+      score_column: "Index of Multiple Deprivation (IMD) Score"   # higher is more deprived
 
 # Values used as filters or shown on their own, not scored.
 measures:
   flood_zone:           { label: Flood zone, in_tiles: true, values: [1, 2, 3], area_share_threshold: 0.1, shape_tolerance_degrees: 0.00005, sources: [ea_flood_zones] }
   surface_water_risk:   { label: Surface water risk, in_tiles: true, values: [0, 1, 2, 3], area_share_threshold: 0.1, bands: { High: 3, Medium: 2, Low: 1 }, sources: [ea_surface_water] }
   nearest_station_m:    { label: Distance to a station, in_tiles: true, sources: [naptan] }
-  in_conservation_area: { label: Conservation area, in_tiles: true, sources: [planning_conservation_areas] }
+  in_conservation_area: { label: Conservation area, in_tiles: true, area_share_threshold: 0.1, sources: [conservation_areas] }
 
 prices:
   property_types: { D: Detached, S: Semi-detached, T: Terraced, F: Flat }
@@ -252,6 +259,8 @@ tiles:
     greenspace_region: greenspace_region
     flood_zone: fz
     surface_water_risk: sw
+    nearest_station_m: st       # metres to the nearest station (larger areas: the furthest); absent if none within the search distance
+    in_conservation_area: cv    # 1 inside a conservation area (larger areas: any part inside), otherwise 0
     population: pop
   # Each choice of house types (15 of them) has a median price in thousands of pounds, then _n (sales behind it, at most 99)
   # and _l (geography: o, l or m). The name is this prefix and the letters of the types in the order D, S, T, F, in lower case:
