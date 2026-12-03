@@ -33,7 +33,7 @@ async function openCriteria(page: Page, isMobile: boolean) {
   return sidePanel(page);
 }
 const closeCriteria = async (page: Page, isMobile: boolean) => {
-  if (isMobile) await page.getByRole('dialog', { name: 'What matters to you?' }).getByRole('button', { name: 'Done' }).click();
+  if (isMobile) await page.getByRole('dialog', { name: 'What matters to you?' }).getByRole('button', { name: 'Done', exact: true }).first().click();
 };
 /** Flies to the test area (zoom 14, where all three small areas are drawn) by searching a postcode. */
 async function goToAreas(page: Page) {
@@ -130,9 +130,10 @@ test('shows the price of any types of home switched on together', async ({ page,
   // Everything is on to begin with.
   for (const name of ['All', 'Detached', 'Semi-detached', 'Terraced', 'Flats']) await on(name);
 
-  // Flats alone. The last type can't be switched off.
-  for (const name of ['Detached', 'Semi-detached', 'Terraced']) await types.getByRole('button', { name, exact: true }).click();
-  await off('All');
+  // From "All", choosing a type picks just that one. The last type can't be switched off.
+  await types.getByRole('button', { name: 'Flats', exact: true }).click();
+  await on('Flats');
+  for (const name of ['All', 'Detached', 'Semi-detached', 'Terraced']) await off(name);
   await types.getByRole('button', { name: 'Flats', exact: true }).click({ force: true }); // it's marked unavailable, so a click does nothing
   await on('Flats');
   if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
@@ -143,9 +144,9 @@ test('shows the price of any types of home switched on together', async ({ page,
 
   // Detached and semi-detached together have no price in this area, and the panel says so.
   await openLayers(page, isMobile);
-  await types.getByRole('button', { name: 'Detached', exact: true }).click();
+  await types.getByRole('button', { name: 'Detached', exact: true }).click(); // adds to flats
   await types.getByRole('button', { name: 'Semi-detached', exact: true }).click();
-  await types.getByRole('button', { name: 'Flats', exact: true }).click();
+  await types.getByRole('button', { name: 'Flats', exact: true }).click(); // takes flats off
   if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('Median price: detached and semi-detached · darker is dearer')).toBeVisible();
   await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Median price, detached and semi-detached: not enough sales');
@@ -271,7 +272,7 @@ test.describe('the match engine', () => {
     await question.getByRole('button', { name: 'Show me the map' }).click();
     await expect(question).toBeHidden();
     expect(page.url()).toContain('p=schools');
-    expect(page.url()).toContain('pr=dstf%3A500000');
+    expect(page.url()).toContain('pr=dstf%3A-500000');
     await page.reload();
     await ready(page);
     await expect(question).toBeHidden(); // the link carries the answer
@@ -282,13 +283,14 @@ test.describe('the match engine', () => {
     await ready(page);
     await goToAreas(page);
     const criteria = await openCriteria(page, isMobile);
-    await criteria.getByText('Zone 1 only').click();
+    await criteria.getByRole('button', { name: /^River and sea flooding/ }).click();
+    await criteria.locator('#editor-flood').getByText('Lowest risk only').click();
     await closeCriteria(page, isMobile);
     expect(page.url()).toContain('fz=1');
     await tapMiddle(page); // Middleton is in flood zone 3
     await expect(panel(page).getByRole('heading', { level: 2 })).toContainText('Middleton');
     await expect(panel(page)).toContainText('Doesn’t pass your filters');
-    await expect(panel(page)).toContainText('Flood zone 3 (you asked for zone 1 only)');
+    await expect(panel(page)).toContainText('High river or sea flood risk (flood zone 3; you asked for the lowest risk only)');
     await expect(panel(page)).toContainText('Its scores would otherwise be');
   });
 
@@ -298,21 +300,22 @@ test.describe('the match engine', () => {
     await goToAreas(page);
     const list = await openMatches(page, isMobile);
     const rows = list.locator('ol > li');
-    await expect(list.getByRole('heading', { level: 2 })).toHaveText('3 matches');
+    // Westfold scores 20, below the lowest a match can be (35), so it isn't listed.
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('2 matches');
+    await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('Eastbourne Park');
     await expect(rows.nth(0)).toContainText('78%');
     await expect(rows.nth(1)).toContainText('Middleton');
-    await expect(rows.nth(2)).toContainText('Westfold');
     await expect(rows.nth(0)).toContainText('Strong: Schools');
-    await expect(rows.nth(2)).toContainText('Weaker:');
+    await expect(rows.nth(1)).toContainText('Weaker:');
     // A filter chip: taking flood zones 2 and 3 out leaves only the area in zone 1.
     await page.goto(`${HOME}&fz=1`);
     await ready(page);
     await goToAreas(page);
     await openMatches(page, isMobile);
     await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('1 match');
-    await page.getByRole('button', { name: 'Remove: Flood zone 1 only' }).click();
-    await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('3 matches');
+    await page.getByRole('button', { name: 'Remove: Lowest flood risk only' }).click();
+    await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('2 matches');
   });
 
   test('opens an area from the list', async ({ page, isMobile }) => {
@@ -357,7 +360,71 @@ test.describe('the match engine', () => {
     const list = await openMatches(page, isMobile);
     // All types of home: east £350,000 passes; the middle £525,000 and west £800,000 are over £500,000.
     await expect(list.getByRole('heading', { level: 2 })).toHaveText('1 match');
-    await expect(list).toContainText('up to £500,000');
+    await expect(list).toContainText('up to £500k');
+  });
+
+  test('takes a price range typed in, with either end left open, and says when it can’t be read', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await goToAreas(page);
+    const criteria = await openCriteria(page, isMobile);
+    await criteria.getByRole('button', { name: /^Budget/ }).click();
+    const budget = criteria.getByRole('group', { name: 'Budget' });
+    await budget.getByLabel('From').fill('300k');
+    await budget.getByLabel('To').fill('£400,000');
+    await budget.getByLabel('To').press('Enter');
+    expect(page.url()).toContain('pr=dstf%3A300000-400000');
+    await expect(criteria.getByRole('button', { name: /^Budget/ })).toContainText('£300k to £400k');
+    await budget.getByLabel('To').fill('lots');
+    await budget.getByLabel('To').press('Enter');
+    await expect(budget.getByText('Enter a price such as 650k')).toBeVisible();
+    await budget.getByLabel('To').fill('200k');
+    await budget.getByLabel('To').press('Enter');
+    await expect(budget.getByText('“From” can’t be higher than “To”.')).toBeVisible();
+    await budget.getByLabel('To').fill('');
+    await budget.getByLabel('To').press('Enter');
+    expect(page.url()).toContain('pr=dstf%3A300000-');
+    await closeCriteria(page, isMobile);
+    const list = await openMatches(page, isMobile);
+    // From £300,000 up: east (£350,000) and the middle (£525,000) pass; west (£800,000) passes too but scores too low to be a match.
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('2 matches');
+  });
+
+  test('picks one type of home when all are on, then adds and removes', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    const criteria = await openCriteria(page, isMobile);
+    await criteria.getByRole('button', { name: /^Budget/ }).click();
+    const types = criteria.getByRole('group', { name: 'Types of home' });
+    await types.getByRole('button', { name: 'Terraced', exact: true }).click();
+    await expect(types.getByRole('button', { name: 'Terraced', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    for (const name of ['All', 'Detached', 'Semi-detached', 'Flats']) await expect(types.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await types.getByRole('button', { name: 'Flats', exact: true }).click();
+    await expect(types.getByRole('button', { name: 'Flats', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(types.getByRole('button', { name: 'Terraced', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('explains each setting in an info button, and the page behind never scrolls', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    const criteria = await openCriteria(page, isMobile);
+    const about = criteria.getByRole('button', { name: 'About River and sea flooding' });
+    if (isMobile) {
+      await about.click();
+      const note = page.getByRole('dialog', { name: 'River and sea flooding' });
+      await expect(note).toContainText('Environment Agency');
+      await note.getByRole('button', { name: 'Close' }).click();
+      await expect(note).toBeHidden();
+    } else {
+      await about.hover();
+      await expect(criteria.getByRole('tooltip').filter({ hasText: 'Environment Agency' })).toBeVisible();
+    }
+    await criteria.getByRole('button', { name: 'About Schools' }).focus();
+    // Whatever is scrolled inside the panel, the page itself stays put.
+    await criteria.getByText('How much each matters').scrollIntoViewIfNeeded();
+    const scrolled = await page.evaluate(() => ({ top: document.scrollingElement!.scrollTop, over: document.scrollingElement!.scrollHeight - window.innerHeight }));
+    expect(scrolled.top).toBe(0);
+    expect(scrolled.over).toBeLessThanOrEqual(0);
   });
 
   test('saves areas to a shortlist with a note, on this device only', async ({ page, isMobile }) => {

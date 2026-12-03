@@ -39,3 +39,21 @@ body {
   background: var(--color-background);
   color: var(--color-foreground);
 }
+
+/* Drop-down lists: room between the text and the arrow, and an arrow of our own so the room is the same in every browser. */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231f2421' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 1rem;
+  padding-right: 2.75rem !important;
+}
+
+/* A dialog covers the page: the page behind it doesn't scroll, and neither does scrolling past the end of the dialog. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  overscroll-behavior: contain;
+}

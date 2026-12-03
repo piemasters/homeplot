@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   areaFigures, bandFor, criteriaFromParams, criteriaToParams, DEFAULT_CRITERIA, distanceKm, FAIL_STATE, matchArea, matchColourExpression, metrics,
-  profileCriteria, rank, SCORE_IDS, stateOf, strengths, type AreaFigures, type Criteria, type ScoreId,
+  profileCriteria, qualifies, rank, SCORE_IDS, stateOf, strengths, type AreaFigures, type Criteria, type ScoreId,
 } from '../src';
 
 const pair = (england: number | null, region: number | null = england) => ({ england, region });
@@ -76,10 +76,25 @@ describe('filters', () => {
 
   it('judges the price for the chosen types, and never treats a missing price as passing or as zero', () => {
     const a = area();
-    expect(matchArea(a, withFilters({ maxPrice: { types: ['D', 'S', 'T', 'F'], price: 500_000 } })).status).toBe('match');
-    expect(matchArea(a, withFilters({ maxPrice: { types: ['D', 'S'], price: 500_000 } })).failures[0]?.kind).toBe('price');
-    expect(matchArea(a, withFilters({ maxPrice: { types: ['F'], price: 500_000 } })).failures[0]?.kind).toBe('price_unknown');
-    expect(matchArea(a, withFilters({ maxPrice: { types: ['D', 'S'], price: 600_000 } })).status).toBe('match');
+    expect(matchArea(a, withFilters({ price: { types: ['D', 'S', 'T', 'F'], max: 500_000 } })).status).toBe('match');
+    expect(matchArea(a, withFilters({ price: { types: ['D', 'S'], max: 500_000 } })).failures[0]?.kind).toBe('price');
+    expect(matchArea(a, withFilters({ price: { types: ['F'], max: 500_000 } })).failures[0]?.kind).toBe('price_unknown');
+    expect(matchArea(a, withFilters({ price: { types: ['D', 'S'], max: 600_000 } })).status).toBe('match');
+  });
+
+  it('keeps the middle price inside a range, with either end left open', () => {
+    const a = area(); // all types £450,000
+    const range = (min?: number, max?: number) => withFilters({ price: { types: ['D', 'S', 'T', 'F'], ...(min !== undefined && { min }), ...(max !== undefined && { max }) } });
+    expect(matchArea(a, range(400_000, 500_000)).status).toBe('match');
+    expect(matchArea(a, range(500_000, 600_000)).failures[0]?.text).toContain('under your £500,000');
+    expect(matchArea(a, range(undefined, 400_000)).failures[0]?.text).toContain('over your £400,000');
+    expect(matchArea(a, range(450_000)).status).toBe('match');
+    expect(matchArea(a, range(450_001)).status).toBe('fails');
+  });
+
+  it('describes flood risk in plain words, with the zone in brackets', () => {
+    const result = matchArea(area({}, { floodZone: 3 }), withFilters({ maxFloodZone: 2 }));
+    expect(result.failures[0]?.text).toBe('High river or sea flood risk (flood zone 3; you asked for no high risk)');
   });
 
   it('applies places you care about to Output Areas only, by straight-line distance from the centre', () => {
@@ -118,6 +133,24 @@ describe('the map colour rule', () => {
   });
 });
 
+describe('what counts as a match', () => {
+  const only = criteria({ weights: weights({ schools: 1 }) });
+  it('drops an area whose match is too low, however it got there', () => {
+    const min = metrics.criteria.min_match;
+    expect(qualifies(matchArea(area({ schools: [min] }), only))).toBe(true);
+    expect(qualifies(matchArea(area({ schools: [min - 1] }), only))).toBe(false);
+    // 90 for schools, but very low for the three things that matter most: (1 × 90 + 9 × 2) / 10 = 11
+    expect(qualifies(matchArea(area({ schools: [90], safety: [2], transport: [2], amenities: [2] }), criteria({ weights: weights({ schools: 1, safety: 3, transport: 3, amenities: 3 }) })))).toBe(false);
+  });
+  it('leaves low matches out of the ranking', () => {
+    const items = [{ code: 'E00000001', schools: 90 }, { code: 'E00000002', schools: 5 }].map(({ code, schools }) => {
+      const a = area({ schools: [schools] }, { code });
+      return { area: a, result: matchArea(a, only) };
+    });
+    expect(rank(items).map((i) => i.area.code)).toEqual(['E00000001']);
+  });
+});
+
 describe('ranking', () => {
   it('lists matches best first, leaves out failures and gaps, and breaks ties by code', () => {
     const c = criteria({ weights: weights({ schools: 1 }), filters: { maxFloodZone: 1, pins: [] } });
@@ -135,7 +168,7 @@ describe('criteria in the address bar', () => {
   const full: Criteria = {
     profile: 'custom', compare: 'region', weights: weights({ schools: 3, safety: 2, greenspace: 1 }),
     filters: {
-      maxFloodZone: 1, maxSurfaceWaterRisk: 1, maxPrice: { types: ['D', 'S'], price: 550_000 }, maxStationDistanceM: 800, excludeConservationAreas: true,
+      maxFloodZone: 1, maxSurfaceWaterRisk: 1, price: { types: ['D', 'S'], min: 450_000, max: 550_000 }, maxStationDistanceM: 800, excludeConservationAreas: true,
       pins: [{ label: 'Work, East Croydon', lat: 51.3753, lng: -0.0925, maxKm: 5 }, { label: 'Mum', lat: 51.45, lng: -0.2, maxKm: 3 }],
     },
   };
@@ -161,6 +194,15 @@ describe('criteria in the address bar', () => {
     'pin=95~0~2~Off+the+map',
   ])('falls back to the default for broken parameters: %s', (query) => {
     expect(criteriaFromParams(new URLSearchParams(query))).toEqual(DEFAULT_CRITERIA);
+  });
+
+  it('reads price ranges in each form, and a single number as an upper limit', () => {
+    const read = (pr: string) => criteriaFromParams(new URLSearchParams({ pr })).filters.price;
+    expect(read('ds:650000-700000')).toEqual({ types: ['D', 'S'], min: 650_000, max: 700_000 });
+    expect(read('t:-700000')).toEqual({ types: ['T'], max: 700_000 });
+    expect(read('t:650000-')).toEqual({ types: ['T'], min: 650_000 });
+    expect(read('dstf:500000')).toEqual({ types: ['D', 'S', 'T', 'F'], max: 500_000 });
+    for (const bad of ['d:-', 'd:700000-650000', 'd:0-0', 'x:1-2', 'd:abc']) expect(read(bad)).toBeUndefined();
   });
 
   it('keeps at most three places', () => {

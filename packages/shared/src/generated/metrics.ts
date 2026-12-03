@@ -41,6 +41,7 @@ export const metrics = {
       "Important",
       "Essential"
     ],
+    "min_match": 35,
     "near_places_max_km": 25
   },
   "overall": {

@@ -20,8 +20,8 @@ export interface Filters {
   maxFloodZone?: 1 | 2 | 3;
   /** Highest surface-water band allowed: 0 none, 1 low, 2 medium, 3 high. */
   maxSurfaceWaterRisk?: 0 | 1 | 2 | 3;
-  /** The most to pay, in pounds, for the median of these types of home. */
-  maxPrice?: { types: HouseType[]; price: number };
+  /** The range of the middle price, in pounds, for these types of home. Either end may be left open. */
+  price?: { types: HouseType[]; min?: number; max?: number };
   maxStationDistanceM?: number;
   excludeConservationAreas?: boolean;
   pins: Pin[];
@@ -55,7 +55,7 @@ export const DEFAULT_CRITERIA: Criteria = profileCriteria('balanced');
 export type FailureKind = 'flood' | 'surface_water' | 'price' | 'price_unknown' | 'station' | 'conservation' | 'pin';
 export interface Failure {
   kind: FailureKind;
-  /** Plain words for "why this colour?", such as "Flood zone 3 (you asked for zone 1 only)". */
+  /** Plain words for "why this colour?", such as "High river or sea flood risk (flood zone 3; you asked for the lowest risk only)". */
   text: string;
 }
 
@@ -94,7 +94,7 @@ export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: numbe
   return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-const FLOOD = ['', 'zone 1', 'zone 2', 'zone 3'];
+const FLOOD = ['', 'Low', 'Medium', 'High'];
 const WATER = ['no', 'low', 'medium', 'high'];
 const money = (pounds: number) => `£${Math.round(pounds).toLocaleString('en-GB')}`;
 
@@ -103,16 +103,19 @@ const money = (pounds: number) => `£${Math.round(pounds).toLocaleString('en-GB'
 function failures(area: AreaFigures, filters: Filters): { failures: Failure[]; pins: PinDistance[] } {
   const out: Failure[] = [];
   if (filters.maxFloodZone !== undefined && area.floodZone !== null && area.floodZone > filters.maxFloodZone) {
-    out.push({ kind: 'flood', text: `Flood ${FLOOD[area.floodZone]}${area.level !== 'oa' ? ' somewhere inside' : ''} (you asked for ${filters.maxFloodZone === 1 ? 'zone 1 only' : `zone ${filters.maxFloodZone} or lower`})` });
+    const where = area.level !== 'oa' ? ' somewhere inside' : '';
+    out.push({ kind: 'flood', text: `${FLOOD[area.floodZone]} river or sea flood risk${where} (flood zone ${area.floodZone}; you asked for ${filters.maxFloodZone === 1 ? 'the lowest risk only' : 'no high risk'})` });
   }
   if (filters.maxSurfaceWaterRisk !== undefined && area.surfaceWaterRisk !== null && area.surfaceWaterRisk > filters.maxSurfaceWaterRisk) {
-    out.push({ kind: 'surface_water', text: `${WATER[area.surfaceWaterRisk]![0]!.toUpperCase()}${WATER[area.surfaceWaterRisk]!.slice(1)} surface water risk (you asked for ${WATER[filters.maxSurfaceWaterRisk]} or lower)` });
+    out.push({ kind: 'surface_water', text: `${WATER[area.surfaceWaterRisk]![0]!.toUpperCase()}${WATER[area.surfaceWaterRisk]!.slice(1)} surface water risk (you asked for ${filters.maxSurfaceWaterRisk === 0 ? 'none' : `${WATER[filters.maxSurfaceWaterRisk]} risk or less`})` });
   }
-  if (filters.maxPrice) {
-    const types = normaliseTypes(filters.maxPrice.types);
+  if (filters.price) {
+    const { min, max } = filters.price;
+    const types = normaliseTypes(filters.price.types);
     const figure = priceFor(area, types);
     if (!figure) out.push({ kind: 'price_unknown', text: `Not enough sales to check the price of ${typesName(types)}` });
-    else if (figure.median > filters.maxPrice.price) out.push({ kind: 'price', text: `Median ${typesName(types)} ${money(figure.median)} (over your ${money(filters.maxPrice.price)})` });
+    else if (max !== undefined && figure.median > max) out.push({ kind: 'price', text: `Median ${typesName(types)} ${money(figure.median)} (over your ${money(max)})` });
+    else if (min !== undefined && figure.median < min) out.push({ kind: 'price', text: `Median ${typesName(types)} ${money(figure.median)} (under your ${money(min)})` });
   }
   if (filters.maxStationDistanceM !== undefined && area.stationM !== null && area.stationM > filters.maxStationDistanceM) {
     out.push({ kind: 'station', text: `Station ${area.stationM >= 1000 ? `${(area.stationM / 1000).toFixed(1)} km` : `${area.stationM} m`} away (over your ${filters.maxStationDistanceM >= 1000 ? `${filters.maxStationDistanceM / 1000} km` : `${filters.maxStationDistanceM} m`})` });
@@ -152,6 +155,9 @@ export function matchArea(area: AreaFigures, criteria: Criteria): MatchResult {
   return { status: 'match', match, failures: [], contributions, pins, band: band ? bands().findIndex((b) => b.min === band.min) : null };
 }
 
+/** Whether an area counts as a match: it passes every filter and its match is high enough to be worth listing. */
+export const qualifies = (result: MatchResult): boolean => result.status === 'match' && result.match! >= metrics.criteria.min_match;
+
 /** Which of the scores the user cares about this area is strongest and weakest in (up to `count` of each, never the same one twice). */
 export function strengths(result: MatchResult, count = 2): { strong: ScoreId[]; weak: ScoreId[] } {
   const scored = result.contributions.filter((c) => c.importance > 0 && c.score !== null).sort((a, b) => b.score! - a.score! || SCORE_IDS.indexOf(a.id) - SCORE_IDS.indexOf(b.id));
@@ -189,7 +195,7 @@ export function criteriaToParams(criteria: Criteria): URLSearchParams {
   const f = criteria.filters;
   if (f.maxFloodZone !== undefined) params.set('fz', String(f.maxFloodZone));
   if (f.maxSurfaceWaterRisk !== undefined) params.set('sw', String(f.maxSurfaceWaterRisk));
-  if (f.maxPrice) params.set('pr', `${typesKey(normaliseTypes(f.maxPrice.types))}:${Math.round(f.maxPrice.price)}`);
+  if (f.price) params.set('pr', `${typesKey(normaliseTypes(f.price.types))}:${f.price.min !== undefined ? Math.round(f.price.min) : ''}-${f.price.max !== undefined ? Math.round(f.price.max) : ''}`);
   if (f.maxStationDistanceM !== undefined) params.set('st', String(Math.round(f.maxStationDistanceM)));
   if (f.excludeConservationAreas) params.set('cv', '1');
   for (const pin of f.pins.slice(0, MAX_PINS)) params.append('pin', [pin.lat.toFixed(5), pin.lng.toFixed(5), pin.maxKm, pin.label].join('~'));
@@ -213,11 +219,17 @@ export function criteriaFromParams(params: URLSearchParams): Criteria {
   if (fz !== null && fz >= 1 && fz <= 3) f.maxFloodZone = fz as 1 | 2 | 3;
   const sw = whole(params.get('sw'));
   if (sw !== null && sw >= 0 && sw <= 3) f.maxSurfaceWaterRisk = sw as 0 | 1 | 2 | 3;
-  const pr = params.get('pr')?.match(/^([dstf]{1,4}):(\d{1,9})$/);
+  // "ds:650000-700000", "ds:-700000" (up to) or "ds:650000-" (from). A single number, "ds:700000", is an upper limit.
+  const pr = params.get('pr')?.match(/^([dstf]{1,4}):(\d{0,9})(-?)(\d{0,9})$/);
   if (pr) {
     const types = [...new Set(pr[1]!.split(''))].map((letter) => SHORT_TYPES[letter]!).filter(Boolean);
-    const price = Number(pr[2]);
-    if (types.length && price > 0) f.maxPrice = { types: HOUSE_TYPES.filter((t) => types.includes(t)), price };
+    const first = pr[2] ? Number(pr[2]) : undefined;
+    const second = pr[4] ? Number(pr[4]) : undefined;
+    const [min, max] = pr[3] ? [first, second] : [undefined, first];
+    const valid = (n: number | undefined) => n === undefined || n > 0;
+    if (types.length && (min !== undefined || max !== undefined) && valid(min) && valid(max) && (min === undefined || max === undefined || min <= max)) {
+      f.price = { types: HOUSE_TYPES.filter((t) => types.includes(t)), ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
+    }
   }
   const st = whole(params.get('st'));
   if (st !== null && st > 0 && st <= 20_000) f.maxStationDistanceM = st;
@@ -232,7 +244,7 @@ export function criteriaFromParams(params: URLSearchParams): Criteria {
   return criteria;
 }
 
-/** The areas that pass, best first: used by the ranked list. Ties go to the area code so the order never jumps about. */
+/** The areas that count as matches, best first: used by the ranked list. Ties go to the area code so the order never jumps about. */
 export function rank<T extends { area: AreaFigures; result: MatchResult }>(items: readonly T[]): T[] {
-  return items.filter((item) => item.result.status === 'match').sort((a, b) => b.result.match! - a.result.match! || a.area.code.localeCompare(b.area.code));
+  return items.filter((item) => qualifies(item.result)).sort((a, b) => b.result.match! - a.result.match! || a.area.code.localeCompare(b.area.code));
 }

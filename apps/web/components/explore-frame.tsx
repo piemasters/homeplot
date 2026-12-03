@@ -13,7 +13,7 @@ import { stage } from '@/lib/config';
 export function ExploreFrame({ children }: { children: ReactNode }) {
   const current = usePathname() === '/matches' ? 'matches' : 'map';
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <TopBar current={current} />
       <ConsentBanner />
       <main className="flex min-h-0 flex-1 flex-col">

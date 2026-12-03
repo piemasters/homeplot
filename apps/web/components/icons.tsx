@@ -17,3 +17,4 @@ export const SearchIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><circle cx=
 export const LayersIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></Icon>;
 export const CloseIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M6 6l12 12M18 6 6 18" /></Icon>;
 export const SlidersIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></Icon>;
+export const InfoIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" /></Icon>;

@@ -10,6 +10,7 @@ import { MatchBadge } from '@/components/map/match-badge';
 import { SearchBox } from '@/components/map/search-box';
 import { Button } from '@/components/ui/button';
 import { track } from '@/lib/analytics';
+import { rangeText } from '@/lib/money';
 import { MAX_NOTE, type Saved } from '@/lib/shortlist';
 
 const LIMIT = 20;
@@ -37,9 +38,9 @@ interface Props {
 function chips(criteria: Criteria): { id: string; text: string }[] {
   const f = criteria.filters;
   const out: { id: string; text: string }[] = [];
-  if (f.maxPrice) out.push({ id: 'price', text: `${typesName(normaliseTypes(f.maxPrice.types))} up to ${pounds.format(f.maxPrice.price)}` });
-  if (f.maxFloodZone !== undefined) out.push({ id: 'flood', text: f.maxFloodZone === 1 ? 'Flood zone 1 only' : 'Not flood zone 3' });
-  if (f.maxSurfaceWaterRisk !== undefined) out.push({ id: 'surface_water', text: f.maxSurfaceWaterRisk === 1 ? 'Surface water: low or none' : 'Surface water: not high' });
+  if (f.price) out.push({ id: 'price', text: `${typesName(normaliseTypes(f.price.types))} ${rangeText(f.price.min, f.price.max)}` });
+  if (f.maxFloodZone !== undefined) out.push({ id: 'flood', text: f.maxFloodZone === 1 ? 'Lowest flood risk only' : 'No high flood risk' });
+  if (f.maxSurfaceWaterRisk !== undefined) out.push({ id: 'surface_water', text: f.maxSurfaceWaterRisk === 1 ? 'Surface water: low risk or none' : 'Surface water: no high risk' });
   if (f.maxStationDistanceM !== undefined) out.push({ id: 'station', text: `Station within ${f.maxStationDistanceM >= 1000 ? `${f.maxStationDistanceM / 1000} km` : `${f.maxStationDistanceM} m`}` });
   if (f.excludeConservationAreas) out.push({ id: 'conservation', text: 'Not in a conservation area' });
   f.pins.forEach((pin, i) => out.push({ id: `pin${i}`, text: `${pin.label} within ${pin.maxKm} km` }));
@@ -72,7 +73,7 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
   }, [view, scope]);
 
   const active = chips(criteria);
-  const typeNames = criteria.filters.maxPrice ? normaliseTypes(criteria.filters.maxPrice.types) : normaliseTypes([]);
+  const typeNames = criteria.filters.price ? normaliseTypes(criteria.filters.price.types) : normaliseTypes([]);
 
   return (
     <section aria-label="Matches" className="flex flex-col gap-3 p-4">

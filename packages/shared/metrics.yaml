@@ -19,6 +19,9 @@ legend:
 criteria:
   # The importance a user can give a metric: the weight used in the match score (§6.2).
   levels: [Off, Nice, Important, Essential]   # weights 0 to 3
+  # An area counts as a match, and is listed, only if its match is at least this (the top four bands start at 35). A mixed set
+  # of priorities that leaves an area scoring very low takes it off the list. DRAFT (D7).
+  min_match: 35
   near_places_max_km: 25      # DRAFT: the furthest a "place you care about" limit can be set
 
 overall:

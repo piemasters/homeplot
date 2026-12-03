@@ -45,7 +45,7 @@ function write(criteria: Criteria, remember: boolean) {
 const activeFilters = (c: Criteria) => [
   ...(c.filters.maxFloodZone !== undefined ? ['flood'] : []),
   ...(c.filters.maxSurfaceWaterRisk !== undefined ? ['surface_water'] : []),
-  ...(c.filters.maxPrice ? ['price'] : []),
+  ...(c.filters.price ? ['price'] : []),
   ...(c.filters.maxStationDistanceM !== undefined ? ['station'] : []),
   ...(c.filters.excludeConservationAreas ? ['conservation'] : []),
   ...(c.filters.pins.length ? ['near_places'] : []),

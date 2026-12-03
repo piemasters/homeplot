@@ -115,7 +115,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
   }
   function chooseProfile(profile: ProfileId, budget: number | null) {
     const next = profileCriteria(profile);
-    if (budget) next.filters.maxPrice = { types: ['D', 'S', 'T', 'F'], price: budget };
+    if (budget) next.filters.price = { types: ['D', 'S', 'T', 'F'], max: budget };
     update(next);
     void track('profile_chosen', { profile_id: profile });
     first.current?.close();
@@ -123,7 +123,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
   // Taking a filter off from the list's chips.
   function removeChip(id: string) {
     const f = { ...active.filters };
-    if (id === 'price') delete f.maxPrice;
+    if (id === 'price') delete f.price;
     else if (id === 'flood') delete f.maxFloodZone;
     else if (id === 'surface_water') delete f.maxSurfaceWaterRisk;
     else if (id === 'station') delete f.maxStationDistanceM;
@@ -292,7 +292,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
       </dialog>
 
       {!desktop && (
-        <dialog ref={criteriaDialog} aria-label="What matters to you?" onClose={() => setCriteriaOpen(false)} className="m-auto max-h-[90dvh] w-[min(28rem,92vw)] overflow-y-auto rounded-3xl bg-background p-4 shadow-2xl backdrop:bg-black/40">
+        <dialog ref={criteriaDialog} aria-label="What matters to you?" onClose={(e) => { if (e.target === e.currentTarget) setCriteriaOpen(false); }} className="m-auto max-h-[90dvh] w-[min(28rem,92vw)] overflow-y-auto rounded-3xl bg-background p-4 shadow-2xl backdrop:bg-black/40">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-extrabold">What matters to you?</h2>
             <Button variant="soft" onClick={() => criteriaDialog.current?.close()}>Done</Button>
