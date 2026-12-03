@@ -20,7 +20,7 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
 
 
-def manifest(version, bounds, sources, used, price_bands):
+def manifest(version, bounds, sources, used, price_bands, plots=None):
     """The tiles.json content (packages/shared `TilesManifest`)."""
     layers = [{"id": layer["id"], "minZoom": layer["min_zoom"], "maxZoom": layer["max_zoom"]} for layer in build_tiles.settings()["layers"]]
     lines = []
@@ -32,6 +32,8 @@ def manifest(version, bounds, sources, used, price_bands):
         "basemap": {"file": f"basemap-{sources['basemap']['version']}.pmtiles", "maxZoom": sources["basemap"]["maxzoom"]},
         "shading": {"prices": price_bands},
         "attribution": lines,
+        **({"plots": {"file": plots["name"], "minZoom": plots["zoom"], "maxZoom": plots["zoom"], "attribution": plots["attribution"]}}
+           if plots else {}),
     }
 
 
@@ -258,13 +260,15 @@ def make_current(version):
 def publish(con, built):
     sources = config.load_yaml(config.SOURCES)
     version = load(con, sources)
-    data = manifest(version, built["bounds"], sources, [key for key, s in sources.items() if s.get("in_map_file")], built["price_bands"])
+    data = manifest(version, built["bounds"], sources, [key for key, s in sources.items() if s.get("in_map_file")], built["price_bands"], built.get("plots"))
     bucket, client = config.env("R2_BUCKET_NAME"), r2()
     name = data["areas"]["file"]
     uploads = [(built["pmtiles"], name)]
     basemap_name = data["basemap"]["file"]
     if not exists(client, bucket, basemap_name):  # named for its version, so only uploaded once
         uploads.append((download.target("basemap", sources["basemap"]), basemap_name))
+    if built.get("plots") and not exists(client, bucket, built["plots"]["name"]):  # named for its version, so only uploaded once
+        uploads.append((built["plots"]["pmtiles"], built["plots"]["name"]))
     for path, key in uploads:
         client.upload_file(str(path), bucket, key, ExtraArgs={"ContentType": "application/vnd.pmtiles", "CacheControl": IMMUTABLE})
         if not readable(key):

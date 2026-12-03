@@ -19,6 +19,8 @@ export interface TilesManifest {
   /** How to colour each shading: for house prices, the lower edges (in £ thousands) of five bands for each choice of types. */
   shading: { prices: Record<string, number[]> };
   attribution: string[];
+  /** Property outlines for the covered councils, a map file of their own. Absent until they have been built. */
+  plots?: { file: string; minZoom: number; maxZoom: number; attribution: string[] };
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -42,6 +44,10 @@ export function parseManifest(value: unknown): TilesManifest {
     !b || !isFile(b.file) || !isNumber(b.maxZoom) || !m.shading || !isPriceBands(m.shading.prices) ||
     !Array.isArray(m.attribution) || !m.attribution.every((line) => typeof line === 'string')
   ) {
+    throw new Error('tiles.json is not in the expected shape');
+  }
+  const p = m.plots;
+  if (p !== undefined && !(isFile(p.file) && isNumber(p.minZoom) && isNumber(p.maxZoom) && p.minZoom <= p.maxZoom && Array.isArray(p.attribution) && p.attribution.every((line) => typeof line === 'string'))) {
     throw new Error('tiles.json is not in the expected shape');
   }
   return m as TilesManifest;

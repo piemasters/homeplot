@@ -11,6 +11,7 @@ import build
 import build_tiles
 import config
 import gate
+import plots
 import prices
 import publish
 
@@ -52,6 +53,13 @@ def main(argv):
     fail(gate.check_spot_checks(con, config.load_yaml(config.ETL / "spot_checks.yaml")))
     print("spot checks passed", flush=True)
     built = build_tiles.build(con)
+    sources = config.load_yaml(config.SOURCES)
+    if "inspire" in sources and (config.STAGE.parent / "raw" / "inspire").exists():
+        built["plots"] = plots.build_plots(con, sources)
+        plot_sizes = [size for size, _ in build_tiles.tile_sizes(built["plots"]["mbtiles"])]
+        fail(gate.check_plots(con, plot_sizes, sources["inspire"]["expected_files"]))
+        print(f"plot checks passed: {built['plots']['count']:,} plots, {built['plots']['pmtiles'].stat().st_size / 1e6:.1f} MB, "
+              f"largest tile {max(plot_sizes) / 1000:.0f} KB", flush=True)
     sizes = build_tiles.tile_sizes(built["mbtiles"])
     problems = gate.check_tiles([size for size, _ in sizes])
     for layer in build_tiles.settings()["layers"]:

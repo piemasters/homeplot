@@ -108,6 +108,28 @@ def check_tags(con, districts, tag_ids, grades):
     return problems
 
 
+def check_plots(con, sizes, councils, tile_max_bytes=500_000):
+    """Checks tables `plots` and `plot_checks` and the sizes of the plot map file's tiles (§4, §15): every council has plots,
+    each plot has an area and a unique ID, and no tile is over the limit."""
+    problems = []
+    found = {row[0]: row[1] for row in con.execute("SELECT council, plots FROM plot_checks").fetchall()}
+    if len(found) < councils:
+        problems.append(f"plots: {len(found)} councils' files read, expected {councils}")
+    for council, count in sorted(found.items()):
+        if count < 1000:
+            problems.append(f"plots: only {count} plots read for {council}")
+    total, unique, bad = con.execute("SELECT count(*), count(DISTINCT inspire_id), count(*) FILTER (WHERE area_m2 < 1) FROM plots").fetchone()
+    if total == 0 or total != unique:
+        problems.append(f"plots: {total} plots with {unique} different IDs")
+    if bad:
+        problems.append(f"plots: {bad} plots have no area")
+    if not sizes:
+        problems.append("plots: the map file has no tiles")
+    elif max(sizes) > tile_max_bytes:
+        problems.append(f"plots: largest tile is {max(sizes)} bytes, over {tile_max_bytes}")
+    return problems
+
+
 def check_tiles(sizes):
     """`sizes` is a list of compressed tile sizes in bytes."""
     if not sizes:

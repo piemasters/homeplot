@@ -315,7 +315,8 @@ Nothing is published unless all of these pass: England has the expected number o
 - **Schools:** 20,087 open state schools; best result used per D6 (report card 3,366, legacy overall 6,603, legacy areas 2,939, named ungraded grade 4,075, distance only 3,104). Draft weights in `metrics.yaml`: the best three nearby of each kind, fading in a line to the radius, primary and secondary counting equally.
 - **Amenities:** 175,000 places from OpenStreetMap (cafes, pubs, restaurants, shops, surgeries and others). Counted within 800 m, up to three per category. Parks are left out because green space covers them.
 - **Overall score, grades and tags (published as version 15):** the weighted mean of each area's national percentiles (deprivation has weight 0), grades A 80+, B 65, C 50, D 35, E below. Tag rules are the blueprint's; the census figures they name are in `tag_measures` in `metrics.yaml`. In the covered districts: A 649, B 4,505, C 2,687, D 764, E 312 areas.
-- **Still to do:** plot boundaries, the crime trend table. Weights and thresholds stay drafts until D7.
+- **Plot boundaries (published with data version 16):** INSPIRE outlines for the 12 councils, 775,424 plots in `plots-202612.pmtiles` (36.5 MB, largest tile 29 KB, limit 500 KB), zoom 16 only. The 12 council zips are saved by hand into `data/raw/inspire/2026-12/files/`; the build refuses to publish with fewer than 12. The map doesn't draw them or support tapping yet: that comes with the match engine so one Netlify deploy covers both. `tiles.json` has an optional `plots` entry carrying the required Crown copyright wording. The licence uses (D10) still need checking before launch.
+- **Still to do:** the crime trend table. Weights and thresholds stay drafts until D7.
 
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.

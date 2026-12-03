@@ -120,6 +120,15 @@ describe('tiles manifest', () => {
     expect(() => parseManifest({ ...good, areas: { ...good.areas, layers: [{ id: 'oa', minZoom: 14, maxZoom: 9 }] } })).toThrow();
   });
 
+  it('accepts the property outlines when present and rejects them when broken', () => {
+    const plots = { file: 'plots-202612.pmtiles', minZoom: 16, maxZoom: 16, attribution: ['Crown copyright'] };
+    expect(parseManifest({ ...good, plots }).plots?.file).toBe('plots-202612.pmtiles');
+    expect(parseManifest(good).plots).toBeUndefined();
+    expect(() => parseManifest({ ...good, plots: { ...plots, file: 'https://example.org/p.pmtiles' } })).toThrow();
+    expect(() => parseManifest({ ...good, plots: { ...plots, minZoom: 17 } })).toThrow();
+    expect(() => parseManifest({ ...good, plots: { ...plots, attribution: 'x' } })).toThrow();
+  });
+
   it('rejects price bands that are missing, the wrong length, not rising, or for an unknown choice', () => {
     expect(() => parseManifest({ ...good, shading: undefined })).toThrow();
     expect(() => parseManifest({ ...good, shading: { prices: {} } })).toThrow();

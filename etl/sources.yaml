@@ -426,3 +426,22 @@ osm_england:
   notes: "Downloaded by hand (1.72 GB) and saved as osm_england.osm.pbf in the folder named for the version. Used for everyday places such as shops, cafés and pubs."
   sha256: 70e56a851137d4cb495e570d68a1fc6e12655f86a09c3b619e483c5a4dfecb32
   downloaded_at: '2026-12-02'
+
+inspire:
+  name: HM Land Registry INSPIRE Index Polygons (one file per council), December 2026
+  publisher: HM Land Registry
+  url: https://use-land-property-data.service.gov.uk/datasets/inspire/download
+  version: "2026-12"
+  format: folder
+  glob: "*.zip"
+  expected_files: 12
+  manual_download: true
+  refresh: monthly
+  licence: OGL-UK-3.0
+  licence_url: https://use-land-property-data.service.gov.uk/datasets/inspire/#conditions
+  attribution:
+    - "This information is subject to Crown copyright and database rights 2026 and is reproduced with the permission of HM Land Registry."
+    - "The polygons (including the associated geometry, namely x, y co-ordinates) are subject to Crown copyright and database rights 2026 Ordnance Survey 100026316."
+  notes: "Downloaded by hand, one zip for each of the 12 covered councils, into the folder named for the version. The free data has no title number, address or owner, and the outlines are indicative general boundaries, never legal ones (D10)."
+  sha256: 13abbcb0fab535d96b87ca4c52ea5198d3811278b0595608ed390af2d8e47474
+  downloaded_at: '2026-12-03'

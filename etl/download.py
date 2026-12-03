@@ -24,6 +24,7 @@ OGC = "ogc_features"  # an OGC API Features service, asked for the coverage box 
 FILE = "file"  # one file from one address, kept under `filename`
 EXTRACT = "pmtiles_extract"  # the coverage box cut out of a large PMTiles file with `pmtiles extract`
 REQUIRED = ("name", "publisher", "version", "format", "licence", "licence_url", "attribution")
+FOLDER = "folder"  # several files saved by hand into one folder, `expected_files` of them matching `glob`
 BY_YEAR = "csv_by_year"  # one file a year, from `url_template` and `years`
 
 
@@ -52,6 +53,8 @@ def target(key, source):
         return folder(key, source) / "files"  # a folder, with one file for each year
     if source["format"] == FILE:
         return folder(key, source) / source["filename"]
+    if source["format"] == FOLDER:
+        return folder(key, source) / "files"
     if source.get("members_regex"):
         return folder(key, source) / "files"  # a folder, with every member that matched
     member = source["member"]
@@ -202,9 +205,25 @@ def members_to_extract(names, source):
     return [n for _, n in found]
 
 
+def fetch_folder(key, source):
+    """A folder of files saved by hand: all of them must be there. Returns one checksum for the set."""
+    files = target(key, source)
+    files.mkdir(parents=True, exist_ok=True)
+    found = sorted(files.glob(source["glob"]))
+    if len(found) < int(source["expected_files"]):
+        raise ManualDownload(f"{key}: {len(found)} of {source['expected_files']} files are in {files}. Download the rest by hand "
+                             f"into that folder.\n{source['notes']}")
+    checksum = combined_checksum({path.name: sha256(path) for path in found})
+    if source.get("sha256") and source["sha256"] != checksum:
+        raise SystemExit(f"{key}: the files differ from the recorded checksum. Check the source, then update its version.")
+    return checksum
+
+
 def fetch(key, source):
     directory = folder(key, source)
     directory.mkdir(parents=True, exist_ok=True)
+    if source["format"] == FOLDER:
+        return fetch_folder(key, source)
     if source.get("manual_download"):
         expected = target(key, source) if source["format"] == FILE else directory / f"{key}.zip"
         if not expected.exists():
