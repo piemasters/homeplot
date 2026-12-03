@@ -1,5 +1,6 @@
 import { metrics } from './generated/metrics';
-import { bandFor, bands, failColour, noDataColour, type PaletteName, type Scheme } from './legend';
+import { bandFor, bands, noDataColour, type PaletteName, type Scheme } from './legend';
+import { formatDistanceKm, formatDistanceM, type Units } from './units';
 import { HOUSE_TYPES, normaliseTypes, priceFor, SCORE_IDS, typesKey, typesName, type AreaFigures, type HouseType, type ScoreId } from './tiles';
 
 // The match engine (§6.2). One function works out an area's match from its figures and the user's criteria. The map's
@@ -105,7 +106,7 @@ const money = (pounds: number) => `£${Math.round(pounds).toLocaleString('en-GB'
  *
  * A larger area is made of many Output Areas. `view` says how to read it: "best" uses the best case of each figure (the area fails
  * only if every part of it fails), "worst" the worst case (it fails if any part does). Output Areas are the same either way. */
-function failures(area: AreaFigures, filters: Filters, view: 'best' | 'worst'): { failures: Failure[]; pins: PinDistance[] } {
+function failures(area: AreaFigures, filters: Filters, view: 'best' | 'worst', units: Units): { failures: Failure[]; pins: PinDistance[] } {
   const out: Failure[] = [];
   const use = view === 'best' && area.best ? area.best : area;
   const everywhere = view === 'best' && area.best !== null && area.level !== 'oa';
@@ -128,8 +129,7 @@ function failures(area: AreaFigures, filters: Filters, view: 'best' | 'worst'): 
   }
   const station = 'stationM' in use ? use.stationM : null;
   if (filters.maxStationDistanceM !== undefined && station !== null && station > filters.maxStationDistanceM) {
-    const far = station >= 1000 ? `${(station / 1000).toFixed(1)} km` : `${station} m`;
-    out.push({ kind: 'station', text: `${everywhere ? 'Nearest station' : 'Station'} ${far} away (over your ${filters.maxStationDistanceM >= 1000 ? `${filters.maxStationDistanceM / 1000} km` : `${filters.maxStationDistanceM} m`})` });
+    out.push({ kind: 'station', text: `${everywhere ? 'Nearest station' : 'Station'} ${formatDistanceM(station, units)} away (over your ${formatDistanceM(filters.maxStationDistanceM, units)})` });
   }
   const conservation = 'inConservationArea' in use ? use.inConservationArea : null;
   if (filters.excludeConservationAreas && conservation) {
@@ -141,7 +141,7 @@ function failures(area: AreaFigures, filters: Filters, view: 'best' | 'worst'): 
       const km = distanceKm(area.lat, area.lng, pin.lat, pin.lng);
       const within = km <= pin.maxKm;
       pins.push({ label: pin.label, km, maxKm: pin.maxKm, within });
-      if (!within) out.push({ kind: 'pin', text: `${km.toFixed(1)} km from ${pin.label} (over your ${pin.maxKm} km)` });
+      if (!within) out.push({ kind: 'pin', text: `${formatDistanceKm(km, units)} from ${pin.label} (over your ${formatDistanceKm(pin.maxKm, units)})` });
     }
   }
   return { failures: out, pins };
@@ -149,12 +149,12 @@ function failures(area: AreaFigures, filters: Filters, view: 'best' | 'worst'): 
 
 /** An area's match: the weighted mean of its scores for the scores the user cares about, unless it fails a filter.
  * A score the area has no figure for is left out and the rest count in proportion. */
-export function matchArea(area: AreaFigures, criteria: Criteria): MatchResult {
+export function matchArea(area: AreaFigures, criteria: Criteria, units: Units = 'metric'): MatchResult {
   const contributions: Contribution[] = SCORE_IDS.map((id) => ({ id, importance: criteria.weights[id], score: area.scores[id][criteria.compare] }));
-  const { failures: failed, pins } = failures(area, criteria.filters, 'best');
+  const { failures: failed, pins } = failures(area, criteria.filters, 'best', units);
   if (failed.length) return { status: 'fails', match: null, failures: failed, partial: [], contributions, pins, band: null };
   // A larger area that passes in its best case but not its worst has some parts that don't: it stays coloured, with a note.
-  const partial = area.level === 'oa' || !area.best ? [] : failures(area, criteria.filters, 'worst').failures;
+  const partial = area.level === 'oa' || !area.best ? [] : failures(area, criteria.filters, 'worst', units).failures;
   let sum = 0;
   let weight = 0;
   for (const c of contributions) {
@@ -187,10 +187,10 @@ export function strengths(result: MatchResult, count = 2): { strong: ScoreId[]; 
 export const FAIL_STATE = 0;
 export const stateOf = (result: MatchResult): number | null => (result.status === 'fails' ? FAIL_STATE : result.band === null ? null : result.band + 1);
 
-/** The MapLibre colour rule that reads the stored state. A failing area is pale grey, with stripes drawn over it by its own layer. */
+/** The MapLibre colour rule that reads the stored state. A failing area has no colour of its own: a light grey wash is drawn over it by its own layer, so the map shows through. */
 export function matchColourExpression(stateProperty: string, palette: PaletteName = 'default', scheme: Scheme = 'light'): unknown[] {
   const colours = bands(palette).map((band) => band.colour);
-  return ['match', ['coalesce', ['feature-state', stateProperty], -1], ...colours.flatMap((colour, i) => [i + 1, colour]), FAIL_STATE, failColour(scheme), noDataColour(scheme)];
+  return ['match', ['coalesce', ['feature-state', stateProperty], -1], ...colours.flatMap((colour, i) => [i + 1, colour]), FAIL_STATE, 'rgba(0,0,0,0)', noDataColour(scheme)];
 }
 
 // ---------- the address bar ----------

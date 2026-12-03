@@ -72,6 +72,7 @@ describe('reading an area from the map file', () => {
     expect(priceBasis({ median: 1, sales: 14, level: 'lsoa' })).toBe('based on 14 sales in the neighbourhood');
     expect(priceBasis({ median: 1, sales: 99, level: 'msoa' })).toBe('based on 99+ sales in the wider neighbourhood');
     expect(priceBasis({ median: 1, sales: 1, level: 'oa' })).toBe('based on 1 sale in this area');
+    expect(priceBasis({ median: 1, sales: 14, level: 'lsoa' }, { place: false })).toBe('based on 14 sales');
   });
 });
 

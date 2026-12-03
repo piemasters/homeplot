@@ -150,11 +150,12 @@ describe('strongest and weakest', () => {
 });
 
 describe('the map colour rule', () => {
-  it('maps each stored state to its band, pale grey for failures, and grey for no figure', () => {
+  it('maps each stored state to its band, nothing for failures (a grey wash is drawn over them), and grey for no figure', () => {
     const rule = matchColourExpression('m') as unknown[];
     expect(rule[0]).toBe('match');
     expect(rule).toContain(metrics.legend.no_data);
-    expect(rule).toContain(metrics.legend.fail);
+    expect(rule).toContain('rgba(0,0,0,0)');
+    expect(rule).not.toContain(metrics.legend.fail);
     expect(rule.slice(2, 12)).toEqual([1, metrics.legend.palettes.default[0], 2, metrics.legend.palettes.default[1], 3, metrics.legend.palettes.default[2], 4, metrics.legend.palettes.default[3], 5, metrics.legend.palettes.default[4]]);
   });
 });

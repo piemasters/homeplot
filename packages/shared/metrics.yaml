@@ -14,10 +14,11 @@ legend:
     # (§18.2). Blue from the lightest band, so even the lowest band reads as colour and not as grey.
     blue: ["#d6e6f8", "#9ec5ee", "#5a9ad8", "#2468b0", "#0e3f7a"]
   no_data: "#d4d4d4"
-  fail: "#ebebeb"            # an area that fails a filter: pale grey under grey stripes
+  fail: "#d2d5d3"            # an area that fails a filter: a light grey wash with some transparency (fail_opacity), so the map shows through
   # The same on a dark map: the lightest greys would glare there.
   no_data_dark: "#59605c"
-  fail_dark: "#363c39"
+  fail_dark: "#d2d5d3"
+  fail_opacity: 0.6
 
 criteria:
   # The importance a user can give a metric: the weight used in the match score (§6.2).

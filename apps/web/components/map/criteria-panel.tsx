@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  IMPORTANCE_LABELS, metrics, normaliseTypes, PROFILE_IDS, profileCriteria, SCORE_IDS, SCORE_LABEL, STATION_OPTIONS, typesName,
+  formatDistanceKm, formatDistanceM, IMPORTANCE_LABELS, metrics, nearestChoice, NEAR_CHOICES, normaliseTypes, PROFILE_IDS, profileCriteria, SCORE_IDS, SCORE_LABEL, STATION_CHOICES, typesName, type Units,
   type Criteria, type HouseType, type Importance, type Place, type ProfileId, type ScoreId,
 } from '@app/shared';
 import { useId, useState, type ReactNode } from 'react';
@@ -11,16 +11,16 @@ import { InfoTip } from '@/components/map/info-tip';
 import { SearchBox } from '@/components/map/search-box';
 import { Button } from '@/components/ui/button';
 import { track } from '@/lib/analytics';
+import { useUnits } from '@/lib/units';
 import { parseMoney, rangeText } from '@/lib/money';
 
 const segment = (on: boolean) => `min-h-11 flex-1 rounded-xl px-2 text-sm font-bold ${on ? 'bg-primary text-primary-foreground' : 'text-foreground'}`;
-const distance = (m: number) => (m >= 1000 ? `${m / 1000} km` : `${m} m`);
 
 /** A set of choices that works as one control: radio buttons drawn as a segmented bar. */
 function Segmented<T extends string | number>({ label, value, options, onChange }: {
   label: string;
   value: T | undefined;
-  options: readonly { value: T | undefined; text: string }[];
+  options: readonly { value: T | undefined; text: string; aria?: string }[];
   onChange: (value: T | undefined) => void;
 }) {
   const name = useId();
@@ -30,7 +30,7 @@ function Segmented<T extends string | number>({ label, value, options, onChange 
       <div className="flex gap-1 rounded-2xl bg-muted p-1">
         {options.map((option) => (
           <label key={String(option.value ?? 'any')} className={`relative flex cursor-pointer items-center justify-center text-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${segment(value === option.value)}`}>
-            <input type="radio" name={name} className="sr-only" checked={value === option.value} onChange={() => onChange(option.value)} />
+            <input type="radio" name={name} className="sr-only" aria-label={option.aria} checked={value === option.value} onChange={() => onChange(option.value)} />
             {option.text}
           </label>
         ))}
@@ -64,6 +64,55 @@ function Tile({ title, value, active, open, onToggle, help, controls }: {
         <span className="text-sm font-extrabold">{value}</span>
       </button>
       <span className="absolute top-0 right-0"><InfoTip title={title}>{help}</InfoTip></span>
+    </div>
+  );
+}
+
+const CUSTOM = -1;
+const METRES_PER_UNIT = { metric: 1000, imperial: 1609.344 } as const;
+
+/** How far from a station: a few set distances, or "Custom" to type one. In miles the unit sits beside the bar, so each choice is one short number. */
+function StationChoice({ value, units, onChange }: { value: number | undefined; units: Units; onChange: (metres: number | undefined) => void }) {
+  const presets = STATION_CHOICES[units];
+  const near = value === undefined ? undefined : nearestChoice(presets, value);
+  const [asked, setAsked] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const custom = asked || (near !== undefined && !presets.includes(near));
+  const word = units === 'imperial' ? 'miles' : 'km';
+  const shown = (m: number) => formatDistanceM(m, units);
+  const current = value === undefined ? '' : String(+(value / METRES_PER_UNIT[units]).toFixed(2));
+
+  function type(text: string) {
+    if (text.trim() === '') return setProblem(null);
+    const n = Number(text.replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0 || n > 50) return setProblem(`Enter a distance between 0.1 and 50 ${word}.`);
+    setProblem(null);
+    onChange(Math.round(n * METRES_PER_UNIT[units]));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <Segmented<number> label="Distance to a station" value={custom ? CUSTOM : near}
+            onChange={(v) => { setProblem(null); setAsked(v === CUSTOM); if (v !== CUSTOM) onChange(v); }}
+            options={[
+              { value: undefined, text: 'Any' },
+              ...presets.map((m) => ({ value: m, text: units === 'imperial' ? shown(m).replace(/ miles?$/, '') : shown(m), aria: shown(m) })),
+              { value: CUSTOM, text: 'Custom' },
+            ]} />
+        </div>
+        {units === 'imperial' && <span className="text-sm font-bold" aria-hidden="true">miles</span>}
+      </div>
+      {custom && (
+        <label className="flex flex-col gap-1 text-sm font-bold">
+          Furthest distance to a station, in {word}
+          <input key={units} type="text" inputMode="decimal" autoComplete="off" defaultValue={current} placeholder={units === 'imperial' ? 'for example 0.75' : 'for example 1.2'}
+            onChange={(e) => type(e.target.value)} aria-describedby="station-problem"
+            className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm font-normal" />
+        </label>
+      )}
+      <p id="station-problem" role="status" className="text-sm text-danger empty:hidden">{problem}</p>
     </div>
   );
 }
@@ -120,12 +169,15 @@ interface Props {
   onShowMatches: () => void;
   /** Called when the visitor picks a place to add: where it is is needed to draw it. */
   onPinAdded?: (place: Place) => void;
+  /** Asks the page to let the visitor tap the map to put a pin down. Without it, only searching is offered. */
+  onPlacePin?: () => void;
   /** How many places the visitor's plan allows. */
   maxPins: number;
 }
 
 /** What matters to you (§6.2): a starting profile, must-haves that grey areas out, and how much each score matters. */
-export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onPinAdded, maxPins }: Props) {
+export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onPinAdded, onPlacePin, maxPins }: Props) {
+  const units = useUnits();
   const [open, setOpen] = useState<TileId | null>(null);
   const [adding, setAdding] = useState(false);
   // The types are kept here until there's a price to go with them.
@@ -151,14 +203,15 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
   }
   const setPin = (index: number, maxKm: number) => setFilters({ pins: f.pins.map((pin, i) => (i === index ? { ...pin, maxKm } : pin)) });
   const types = f.price ? normaliseTypes(f.price.types) : draftTypes;
+  const nearChoices = NEAR_CHOICES[units].filter((km) => km <= metrics.criteria.near_places_max_km);
 
   const summary: Record<TileId, string> = {
     price: f.price ? `${f.price.types.length === 4 ? '' : `${typesName(f.price.types)}, `}${rangeText(f.price.min, f.price.max)}` : 'Any price',
     flood: f.maxFloodZone === undefined ? 'Any' : f.maxFloodZone === 1 ? 'Lowest risk only' : 'No high risk',
     surface: f.maxSurfaceWaterRisk === undefined ? 'Any' : f.maxSurfaceWaterRisk === 2 ? 'No high risk' : 'Low risk or none',
-    station: f.maxStationDistanceM === undefined ? 'Any distance' : `Within ${distance(f.maxStationDistanceM)}`,
+    station: f.maxStationDistanceM === undefined ? 'Any distance' : `Within ${formatDistanceM(f.maxStationDistanceM, units)}`,
     conservation: f.excludeConservationAreas ? 'Left out' : 'Included',
-    places: f.pins.length === 0 ? 'None added' : f.pins.length === 1 ? `${f.pins[0]!.label}, ${f.pins[0]!.maxKm} km` : `${f.pins.length} places`,
+    places: f.pins.length === 0 ? 'None added' : f.pins.length === 1 ? `${f.pins[0]!.label}, ${formatDistanceKm(f.pins[0]!.maxKm, units)}` : `${f.pins.length} places`,
   };
   const active: Record<TileId, boolean> = {
     price: !!f.price, flood: f.maxFloodZone !== undefined, surface: f.maxSurfaceWaterRisk !== undefined, station: f.maxStationDistanceM !== undefined,
@@ -181,8 +234,7 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
         options={[{ value: undefined, text: 'Any' }, { value: 2, text: 'No high risk' }, { value: 1, text: 'Low risk or none' }]} />
     ),
     station: (
-      <Segmented label="Distance to a station" value={f.maxStationDistanceM} onChange={(v) => setFilters({ maxStationDistanceM: v })}
-        options={[{ value: undefined, text: 'Any' }, ...STATION_OPTIONS.slice(0, 3).map((m) => ({ value: m, text: distance(m) }))]} />
+      <StationChoice value={f.maxStationDistanceM} units={units} onChange={(v) => setFilters({ maxStationDistanceM: v })} />
     ),
     conservation: (
       <label className="flex min-h-11 items-center gap-3 text-sm font-bold">
@@ -202,8 +254,8 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
               </div>
               <label className="flex items-center gap-2">
                 Within
-                <select value={pin.maxKm} onChange={(e) => setPin(i, Number(e.target.value))} className="min-h-11 rounded-xl border border-border bg-card px-3 font-bold" aria-label={`Furthest from ${pin.label}`}>
-                  {[1, 2, 3, 5, 8, 10, 15, 25].filter((km) => km <= metrics.criteria.near_places_max_km).map((km) => <option key={km} value={km}>{km} km</option>)}
+                <select value={nearestChoice(nearChoices, pin.maxKm)} onChange={(e) => setPin(i, Number(e.target.value))} className="min-h-11 rounded-xl border border-border bg-card px-3 font-bold" aria-label={`Furthest from ${pin.label}`}>
+                  {(nearChoices.includes(nearestChoice(nearChoices, pin.maxKm)) ? nearChoices : [...nearChoices, pin.maxKm].sort((a, b) => a - b)).map((km) => <option key={km} value={km}>{formatDistanceKm(km, units)}</option>)}
                 </select>
               </label>
             </li>
@@ -215,9 +267,16 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
             <Button variant="soft" onClick={() => setAdding(false)}>Cancel</Button>
           </div>
         ) : f.pins.length < maxPins ? (
-          <button type="button" onClick={() => setAdding(true)} className="min-h-11 w-full rounded-2xl border border-dashed border-primary px-3 text-sm font-bold text-primary">
-            Add a place you care about ({maxPins - f.pins.length} left)
-          </button>
+          <div className="flex flex-col gap-2">
+            <button type="button" onClick={() => setAdding(true)} className="min-h-11 w-full rounded-2xl border border-dashed border-primary px-3 text-sm font-bold text-primary">
+              Add a place you care about ({maxPins - f.pins.length} left)
+            </button>
+            {onPlacePin && (
+              <button type="button" onClick={onPlacePin} className="min-h-11 w-full rounded-2xl border border-dashed border-primary px-3 text-sm font-bold text-primary">
+                Or tap the map to drop a pin
+              </button>
+            )}
+          </div>
         ) : null}
       </FeatureGate>
     ),
@@ -241,7 +300,7 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
 
       <section aria-labelledby="must-have" className="flex flex-col gap-2">
         <h2 id="must-have" className="text-base font-extrabold">Must have</h2>
-        <p className="-mt-1 text-xs text-muted-foreground">Press one to change it. An area that doesn’t pass is striped grey on the map. Nothing is ruled out until you choose.</p>
+        <p className="-mt-1 text-xs text-muted-foreground">Press one to change it. An area that doesn’t pass is greyed out on the map. Nothing is ruled out until you choose.</p>
         <div className="grid grid-cols-2 gap-2">{(['price', 'flood', 'surface', 'station', 'conservation', 'places'] as const).map(tile)}</div>
         {open && (
           <div id={`editor-${open}`} role="group" aria-label={names[open]} className="flex flex-col gap-3 rounded-2xl border-2 border-primary bg-card p-3">
@@ -280,7 +339,7 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
 
       {/* Stays at the foot of the panel, with room above and below it and a soft edge so the settings behind don't run into it. */}
       <div className="sticky bottom-0 -mx-4 -mb-4 bg-background px-4 pt-3 pb-5 shadow-[0_-10px_12px_-8px_rgba(0,0,0,0.18)]">
-        <Button onClick={onShowMatches} className="w-full">{matching === null ? 'See matching areas' : `See ${matching.toLocaleString('en-GB')} matching ${matching === 1 ? 'area' : 'areas'}`}</Button>
+        <Button variant="strong" onClick={onShowMatches} className="w-full">{matching === null ? 'See matching areas' : `See ${matching.toLocaleString('en-GB')} matching ${matching === 1 ? 'area' : 'areas'}`}</Button>
       </div>
     </div>
   );

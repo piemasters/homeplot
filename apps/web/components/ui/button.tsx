@@ -10,6 +10,8 @@ const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground',
         soft: 'bg-accent text-primary',
+        // The main action of a panel: dark on light and light on dark, so it stands apart from the plum of the choices around it.
+        strong: 'bg-foreground text-background',
       },
     },
     defaultVariants: { variant: 'default' },

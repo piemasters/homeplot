@@ -151,10 +151,10 @@ export function areaFigures(properties: Record<string, unknown>): AreaFigures {
 
 const BASIS: Record<AreaLevel, string> = { oa: 'in this area', lsoa: 'in the neighbourhood', msoa: 'in the wider neighbourhood' };
 
-/** "based on 14 sales in the neighbourhood": every figure from a sample shows its basis (§6.1). */
-export function priceBasis(figure: PriceFigure): string {
+/** "based on 14 sales in the neighbourhood": every figure from a sample shows its basis (§6.1). `place: false` leaves out where, for a short list row. */
+export function priceBasis(figure: PriceFigure, { place = true }: { place?: boolean } = {}): string {
   const sales = figure.sales >= 99 ? '99+' : String(figure.sales);
-  return `based on ${sales} ${figure.sales === 1 ? 'sale' : 'sales'} ${BASIS[figure.level]}`;
+  return `based on ${sales} ${figure.sales === 1 ? 'sale' : 'sales'}${place ? ` ${BASIS[figure.level]}` : ''}`;
 }
 
 /** The five house-price bands from their lower edges (in thousands of pounds), on the blue ramp. */

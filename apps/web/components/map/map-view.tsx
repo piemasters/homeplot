@@ -1,11 +1,25 @@
 'use client';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { areaFigures, matchArea, metrics, stateOf, type AreaFigures, type Criteria, type PaletteName, type Scheme, type TilesManifest } from '@app/shared';
+import { areaFigures, matchArea, metrics, plotFigures, stateOf, type AreaFigures, type Criteria, type PaletteName, type PlotFigures, type Scheme, type TilesManifest, type Units } from '@app/shared';
 import type { GeoJSONSource, IControl, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
-import { buildStyle, failHatchImage, failId, failOpacity, fillColour, FAIL_HATCH_NAME, MATCH_STATE, noUser, PINS_SOURCE, pinsGeoJson, USER_SOURCE, userPoint, fillId, hatchImage, HATCH_NAME, OVERLAYS, overlayId, selectedId, type OverlayId, type Shading } from '@/lib/map-style';
+import { buildStyle, failId, failOpacity, fillColour, MATCH_STATE, noUser, PINS_SOURCE, pinsGeoJson, PLOTS_FILL, PLOTS_SELECTED, plotFilter, USER_SOURCE, userPoint, fillId, hatchImage, HATCH_NAME, OVERLAYS, overlayId, selectedId, type OverlayId, type Shading } from '@/lib/map-style';
 import { reportError } from '@/lib/errors';
+import { useUnits } from '@/lib/units';
+
+/** Where the visitor tapped to put a pin, and the name of the area under it, if the map has one there. */
+export interface PlacedPin {
+  lng: number;
+  lat: number;
+  near: string | null;
+}
+
+/** A plot the visitor tapped: its figures from the tile, and where they tapped. */
+export interface TappedPlot extends PlotFigures {
+  lng: number;
+  lat: number;
+}
 
 export interface FlyTarget {
   lng: number;
@@ -26,6 +40,13 @@ interface Props {
   /** Light or dark. Changing it draws the map again, as the background map is a different style. */
   scheme: Scheme;
   selectedCode: string | null;
+  /** Whether property outlines are drawn (a feature the visitor's plan has), and the tapped plot, if any. */
+  plotsOn: boolean;
+  selectedPlot: number | null;
+  onPlot: (plot: TappedPlot | null) => void;
+  /** While true a tap puts a pin down instead of opening an area. */
+  placing: boolean;
+  onPlace: (pin: PlacedPin) => void;
   flyTo: FlyTarget | null;
   /** Where the visitor is, once they've asked for it. */
   userLocation: { lng: number; lat: number } | null;
@@ -79,8 +100,13 @@ function locateControl(onClick: () => void): IControl {
   return { onAdd: () => container, onRemove: () => container.remove() };
 }
 
-function showPins(map: MapLibreMap, criteria: Criteria | null) {
-  (map.getSource(PINS_SOURCE) as GeoJSONSource | undefined)?.setData(pinsGeoJson(criteria?.filters.pins ?? []));
+/** Outlines the tapped plot (and clears it when there is none). */
+function setPlot(map: MapLibreMap, id: number | null) {
+  for (const layer of [PLOTS_SELECTED, `${PLOTS_SELECTED}-fill`]) if (map.getLayer(layer)) map.setFilter(layer, plotFilter(id));
+}
+
+function showPins(map: MapLibreMap, criteria: Criteria | null, units: Units) {
+  (map.getSource(PINS_SOURCE) as GeoJSONSource | undefined)?.setData(pinsGeoJson(criteria?.filters.pins ?? [], units));
 }
 
 function showUser(map: MapLibreMap, location: { lng: number; lat: number } | null) {
@@ -88,12 +114,13 @@ function showUser(map: MapLibreMap, location: { lng: number; lat: number } | nul
 }
 
 /** The map itself: draws the basemap and the areas, and reports taps. Everything it shows comes from its props. */
-export function MapView({ manifest, tilesBase, shading, overlays, criteria, palette, scheme, selectedCode, flyTo, userLocation, bottomOffset, onLocate, onReady, onFailed, onSelect, onAreas }: Props) {
+export function MapView({ manifest, tilesBase, shading, overlays, criteria, palette, scheme, selectedCode, plotsOn, selectedPlot, onPlot, placing, onPlace, flyTo, userLocation, bottomOffset, onLocate, onReady, onFailed, onSelect, onAreas }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const latest = useRef({ shading, overlays, criteria, palette, scheme, selectedCode, onReady, onFailed, onSelect, onLocate, onAreas, userLocation });
+  const units = useUnits();
+  const latest = useRef({ units, shading, overlays, criteria, palette, scheme, selectedCode, selectedPlot, placing, onPlot, onPlace, onReady, onFailed, onSelect, onLocate, onAreas, userLocation });
   useEffect(() => {
-    latest.current = { shading, overlays, criteria, palette, scheme, selectedCode, onReady, onFailed, onSelect, onLocate, onAreas, userLocation };
+    latest.current = { units, shading, overlays, criteria, palette, scheme, selectedCode, selectedPlot, placing, onPlot, onPlace, onReady, onFailed, onSelect, onLocate, onAreas, userLocation };
   });
   // Each area's figures as read from its tile, and the state last stored on it, so nothing is worked out or set twice.
   const figures = useRef(new Map<string, AreaFigures>());
@@ -102,6 +129,7 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
 
   useEffect(() => {
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const painted = stored.current;
     (async () => {
       const [maplibregl, { Protocol }] = await Promise.all([import('maplibre-gl'), import('pmtiles')]);
@@ -122,29 +150,28 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
         dragRotate: false,
         pitchWithRotate: false,
         attributionControl: false,
-        style: buildStyle(manifest, tilesBase, window.location.origin, latest.current.shading, latest.current.overlays, latest.current.palette, latest.current.criteria?.filters.pins ?? [], latest.current.scheme),
+        style: buildStyle(manifest, tilesBase, window.location.origin, latest.current.shading, latest.current.overlays, latest.current.palette, latest.current.criteria?.filters.pins ?? [], latest.current.scheme, plotsOn, latest.current.units),
       });
-      map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: manifest.attribution.join(' · ') }), 'bottom-right');
+      map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: [...manifest.attribution, ...(plotsOn ? manifest.plots?.attribution ?? [] : [])].join(' · ') }), 'bottom-right');
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
       map.addControl(locateControl(() => latest.current.onLocate()), 'top-right');
       map.touchZoomRotate.disableRotation();
       map.getCanvas().setAttribute('aria-label', 'Map of areas. Arrow keys move the map; press Enter to see the area in the centre.');
       mapRef.current = map;
 
-      // The stripe pattern is drawn when a layer first asks for it.
+      // The flood stripe pattern is drawn when a layer first asks for it.
       map.on('styleimagemissing', (event) => {
         if (event.id === HATCH_NAME && !map.hasImage(event.id)) map.addImage(event.id, hatchImage());
-        if (event.id === FAIL_HATCH_NAME && !map.hasImage(event.id)) map.addImage(event.id, failHatchImage(latest.current.scheme));
       });
 
       // The match (D27): worked out in the browser with the shared scoring function for every area in the tiles loaded so far,
       // and stored on each area as a state that one fixed paint rule reads. Areas in tiles that arrive later are coloured as they come.
       const layerIds = manifest.areas.layers.map((layer) => layer.id);
       const fillIds = layerIds.map(fillId);
-      let timer: ReturnType<typeof setTimeout> | undefined;
       const paint = () => {
         const { criteria: c } = latest.current;
-        if (!c) return;
+        // A timer from a map that has since been rebuilt or removed (a new theme, leaving the page) must do nothing.
+        if (cancelled || mapRef.current !== map || !c) return;
         for (const layer of layerIds) {
           for (const feature of map.querySourceFeatures('areas', { sourceLayer: layer })) {
             const code = String(feature.properties[idProperty] ?? '');
@@ -183,10 +210,29 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
         const [feature] = map.queryRenderedFeatures(point, { layers: fills });
         latest.current.onSelect(feature ? areaFigures(feature.properties) : null);
       };
-      map.on('click', (event) => select([event.point.x, event.point.y]));
+      // A tap puts a pin down while the visitor is placing one; otherwise it picks the plot under it (close in) and the area.
+      const tap = (point: [number, number], at: { lng: number; lat: number }) => {
+        if (latest.current.placing) {
+          const [feature] = map.queryRenderedFeatures(point, { layers: fills });
+          const name = feature?.properties?.[metrics.tiles.properties.name];
+          latest.current.onPlace({ ...at, near: typeof name === 'string' && name ? name : null });
+          return;
+        }
+        const [plot] = map.getLayer(PLOTS_FILL) ? map.queryRenderedFeatures(point, { layers: [PLOTS_FILL] }) : [];
+        const figures = plot ? plotFigures(plot.properties) : null;
+        latest.current.onPlot(figures ? { ...figures, ...at } : null);
+        select(point);
+      };
+      map.on('click', (event) => tap([event.point.x, event.point.y], { lng: event.lngLat.lng, lat: event.lngLat.lat }));
       map.getCanvas().addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') select([map.getCanvas().clientWidth / 2, map.getCanvas().clientHeight / 2]);
-        if (event.key === 'Escape') latest.current.onSelect(null);
+        if (event.key === 'Enter') {
+          const centre = map.getCenter();
+          tap([map.getCanvas().clientWidth / 2, map.getCanvas().clientHeight / 2], { lng: centre.lng, lat: centre.lat });
+        }
+        if (event.key === 'Escape') {
+          latest.current.onPlot(null);
+          latest.current.onSelect(null);
+        }
       });
       map.on('error', (event) => {
         reportError(event.error);
@@ -194,9 +240,10 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
         if (!map.loaded()) latest.current.onFailed();
       });
       map.once('idle', () => {
+        if (map.getLayer(PLOTS_SELECTED)) setPlot(map, latest.current.selectedPlot);
         applyState(map, manifest, latest.current); // catches changes made while the map was loading
         showUser(map, latest.current.userLocation);
-        showPins(map, latest.current.criteria);
+        showPins(map, latest.current.criteria, latest.current.units);
         painter.current?.paint();
         // The credits start folded behind an info button, so they don't cover the search box. They're one tap away.
         container.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
@@ -208,12 +255,18 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
     });
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       painter.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
       painted.clear();
     };
-  }, [manifest, tilesBase, scheme]);
+  }, [manifest, tilesBase, scheme, plotsOn]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.isStyleLoaded()) setPlot(map, selectedPlot);
+  }, [selectedPlot]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -225,8 +278,8 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
     stored.current.clear();
     painter.current?.paint();
     const map = mapRef.current;
-    if (map?.isStyleLoaded()) showPins(map, criteria);
-  }, [criteria]);
+    if (map?.isStyleLoaded()) showPins(map, criteria, units);
+  }, [criteria, units]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -239,7 +292,7 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
 
   return (
     <>
-      <div ref={container} className="h-full w-full" style={{ ["--map-bottom" as string]: bottomOffset }} />
+      <div ref={container} data-placing={placing} className="h-full w-full" style={{ ["--map-bottom" as string]: bottomOffset }} />
       {/* Shows where Enter will look, for keyboard users. */}
       <div aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2 hidden size-5 -translate-1/2 rounded-full border-2 border-foreground [div:has(canvas:focus-visible)~&]:block" />
     </>

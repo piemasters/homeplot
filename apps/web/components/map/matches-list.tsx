@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  formatDistanceKm, formatDistanceM, RADIUS_CHOICES, type Units,
   matchArea, priceBasis, priceFor, rank, SCORE_LABEL, strengths, normaliseTypes, typesName, distanceKm,
   type AreaFigures, type Criteria, type PaletteName, type Place,
 } from '@app/shared';
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { track } from '@/lib/analytics';
 import { rangeText } from '@/lib/money';
 import { MAX_NOTE, type Saved } from '@/lib/shortlist';
+import { useUnits } from '@/lib/units';
 
 const LIMIT = 20;
 const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
@@ -35,25 +37,28 @@ interface Props {
 }
 
 /** The filters in force, as short labels the visitor can take off. */
-function chips(criteria: Criteria): { id: string; text: string }[] {
+function chips(criteria: Criteria, units: Units): { id: string; text: string }[] {
   const f = criteria.filters;
   const out: { id: string; text: string }[] = [];
   if (f.price) out.push({ id: 'price', text: `${typesName(normaliseTypes(f.price.types))} ${rangeText(f.price.min, f.price.max)}` });
-  if (f.maxFloodZone !== undefined) out.push({ id: 'flood', text: f.maxFloodZone === 1 ? 'Lowest flood risk only' : 'No high flood risk' });
-  if (f.maxSurfaceWaterRisk !== undefined) out.push({ id: 'surface_water', text: f.maxSurfaceWaterRisk === 1 ? 'Surface water: low risk or none' : 'Surface water: no high risk' });
-  if (f.maxStationDistanceM !== undefined) out.push({ id: 'station', text: `Station within ${f.maxStationDistanceM >= 1000 ? `${f.maxStationDistanceM / 1000} km` : `${f.maxStationDistanceM} m`}` });
-  if (f.excludeConservationAreas) out.push({ id: 'conservation', text: 'Not in a conservation area' });
-  f.pins.forEach((pin, i) => out.push({ id: `pin${i}`, text: `${pin.label} within ${pin.maxKm} km` }));
+  if (f.maxFloodZone !== undefined) out.push({ id: 'flood', text: f.maxFloodZone === 1 ? 'Lowest flood risk' : 'No high flood risk' });
+  if (f.maxSurfaceWaterRisk !== undefined) out.push({ id: 'surface_water', text: f.maxSurfaceWaterRisk === 1 ? 'Surface water low' : 'Surface water not high' });
+  if (f.maxStationDistanceM !== undefined) out.push({ id: 'station', text: `Station within ${formatDistanceM(f.maxStationDistanceM, units)}` });
+  if (f.excludeConservationAreas) out.push({ id: 'conservation', text: 'Outside conservation areas' });
+  f.pins.forEach((pin, i) => out.push({ id: `pin${i}`, text: `${pin.label} within ${formatDistanceKm(pin.maxKm, units)}` }));
   if (criteria.compare === 'region') out.push({ id: 'compare', text: 'Within my region' });
   return out;
 }
 
 /** The top matches (§6.2), worked out here from the areas the map has loaded with the same function that colours the map. */
 export function MatchesList({ inView, loaded, criteria, palette, selectedCode, saved, onOpen, onOpenSaved, onRemoveSaved, onNote, onEditCriteria, onChipRemoved }: Props) {
+  const units = useUnits();
   const [view, setView] = useState<'matches' | 'shortlist'>('matches');
   const [scope, setScope] = useState<'view' | 'place'>('view');
   const [place, setPlace] = useState<Place | null>(null);
-  const [radius, setRadius] = useState(3);
+  const [wanted, setRadius] = useState(3);
+  // The nearest of the distances offered in the unit shown, so what is listed is what the box says.
+  const radius = RADIUS_CHOICES[units].reduce((best, km) => (Math.abs(km - wanted) < Math.abs(best - wanted) ? km : best));
 
   const pool = useMemo(() => {
     if (scope === 'view') return inView;
@@ -72,7 +77,7 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, scope]);
 
-  const active = chips(criteria);
+  const active = chips(criteria, units);
   const nothingMatters = Object.values(criteria.weights).every((w) => w === 0);
   const typeNames = criteria.filters.price ? normaliseTypes(criteria.filters.price.types) : normaliseTypes([]);
 
@@ -87,11 +92,11 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
       </div>
 
       {active.length > 0 && (
-        <ul aria-label="Filters in use" className="flex flex-wrap gap-2">
+        <ul aria-label="Filters in use" className="flex flex-wrap gap-1.5">
           {active.map((chip) => (
-            <li key={chip.id} className="flex items-center gap-1 rounded-full border border-primary bg-accent pl-3 text-xs font-bold">
+            <li key={chip.id} className="flex items-center rounded-full border border-primary bg-accent pl-2.5 text-xs font-bold">
               {chip.text}
-              <button type="button" onClick={() => onChipRemoved(chip.id)} className="inline-flex min-h-11 min-w-9 items-center justify-center" aria-label={`Remove: ${chip.text}`}>×</button>
+              <button type="button" onClick={() => onChipRemoved(chip.id)} className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-full" aria-label={`Remove: ${chip.text}`}>×</button>
             </li>
           ))}
         </ul>
@@ -116,7 +121,7 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
               <label className="flex items-center gap-2 text-sm font-bold">
                 Within
                 <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} className="min-h-11 rounded-xl border border-border bg-card px-3">
-                  {[1, 2, 3, 5, 10].map((km) => <option key={km} value={km}>{km} km</option>)}
+                  {RADIUS_CHOICES[units].map((km) => <option key={km} value={km}>{formatDistanceKm(km, units)}</option>)}
                 </select>
                 {place && <span className="min-w-0 truncate font-normal text-muted-foreground">of {place.label}</span>}
               </label>
@@ -135,17 +140,14 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
                 return (
                   <li key={area.code}>
                     <button type="button" onClick={() => onOpen(area, i + 1)} aria-current={selectedCode === area.code ? 'true' : undefined}
-                      className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left ${selectedCode === area.code ? 'border-2 border-primary bg-accent' : 'border-border bg-card'}`}>
+                      className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left ${selectedCode === area.code ? 'border-2 border-primary bg-accent' : 'border-border bg-card'}`}>
                       <MatchBadge match={result.match} band={result.band} palette={palette} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-extrabold">{area.name ?? 'Area'}</span>
                         {area.street && <span className="block text-xs font-bold">Near {area.street}</span>}
-                        <span className="block text-xs text-muted-foreground">
-                          {area.code}
-                          {price && ` · ${typesName(typeNames)} ${pounds.format(price.median)}, ${priceBasis(price)}`}
-                        </span>
-                        {strong.length > 0 && <span className="block text-xs">Strong: {names(strong)}</span>}
-                        {weak.length > 0 && <span className="block text-xs">Weaker: {names(weak)}</span>}
+                        {price && <span className="block text-xs text-muted-foreground">{typesName(typeNames)} {pounds.format(price.median)}, {priceBasis(price, { place: false })}</span>}
+                        {strong.length > 0 && <span className="block text-xs">Strong: <span className="font-bold text-success">{names(strong)}</span></span>}
+                        {weak.length > 0 && <span className="block text-xs">Weaker: <span className="font-bold text-danger">{names(weak)}</span></span>}
                         <span className="sr-only">{result.match === null ? `Rank ${i + 1}.` : `Match ${result.match} out of 100. Rank ${i + 1}.`}</span>
                       </span>
                     </button>

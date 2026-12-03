@@ -13,9 +13,9 @@ export default function More() {
       <h1 className="text-2xl font-extrabold">More</h1>
       <ul className="mt-4 flex flex-col gap-2">
         <li className={row}>Your account <AccountLink /></li>
+        <li><Link href="/settings" className={row}>Settings <span className="text-sm font-normal text-muted-foreground">Light or dark, contrast, units</span></Link></li>
         <li className={`${row} text-muted-foreground`}>How it works <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Coming soon</span></li>
         <li className={`${row} text-muted-foreground`}>Pricing <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Coming soon</span></li>
-        <li><Link href="/settings" className={row}>Settings <span className="text-sm font-normal text-muted-foreground">Light or dark colours</span></Link></li>
         <li><Link href="/privacy" className={row}>Privacy</Link></li>
       </ul>
     </PageFrame>

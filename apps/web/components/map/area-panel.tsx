@@ -1,10 +1,11 @@
-import { HOUSE_TYPES, IMPORTANCE_LABELS, matchBands, metrics, priceBands, priceBasis, priceFor, SCORE_LABEL, typesKey, typesName, type AreaFigures, type AreaLevel, type Criteria, type HouseType, type MatchResult, type PaletteName } from '@app/shared';
+import { formatDistanceKm, HOUSE_TYPES, IMPORTANCE_LABELS, matchBands, metrics, priceBands, priceBasis, priceFor, SCORE_LABEL, typesKey, typesName, type AreaFigures, type AreaLevel, type Criteria, type HouseType, type MatchResult, type PaletteName } from '@app/shared';
 import { useEffect } from 'react';
 import { CloseIcon } from '@/components/icons';
 import { FeatureGate } from '@/components/feature-gate';
 import { MatchBadge } from '@/components/map/match-badge';
 import { Button } from '@/components/ui/button';
 import { track } from '@/lib/analytics';
+import { useUnits } from '@/lib/units';
 import type { Shading } from '@/lib/map-style';
 
 const KIND: Record<AreaLevel, string> = { oa: 'Area', lsoa: 'Neighbourhood', msoa: 'Wider neighbourhood' };
@@ -37,7 +38,7 @@ function Headline({ area, shading, priceEdges, result, palette }: { area: AreaFi
     return (
       <div className="flex items-start gap-3">
         {result.status === 'fails' ? (
-          <div aria-hidden="true" className="size-14 flex-none rounded-2xl border border-black/20" style={{ backgroundImage: `repeating-linear-gradient(135deg, var(--fail) 0 4px, var(--fail-line) 4px 5px)` }} />
+          <div aria-hidden="true" className="size-14 flex-none rounded-2xl border border-black/20" style={{ background: 'var(--fail)' }} />
         ) : <MatchBadge match={result.match} band={result.band} palette={palette} size="lg" />}
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold sm:text-lg">{area.name ?? 'Area'}</h2>
@@ -91,6 +92,7 @@ function Headline({ area, shading, priceEdges, result, palette }: { area: AreaFi
 /** The figures for one area, as a card: the figure the map is coloured by first, then prices, flooding and the rest. */
 /** "Why this colour?" (§6.2): each score the visitor cares about with its importance, and any filter the area fails. */
 function WhyColour({ result, criteria }: { result: MatchResult; criteria: Criteria }) {
+  const units = useUnits();
   const shown = result.contributions.filter((c) => c.importance > 0);
   return (
     <section aria-label="Why this colour?" className="flex flex-col gap-2">
@@ -130,7 +132,7 @@ function WhyColour({ result, criteria }: { result: MatchResult; criteria: Criter
       </ul>
       {result.pins.length > 0 && (
         <ul aria-label="Distance to your places" className="text-sm">
-          {result.pins.map((p) => <li key={p.label}>{p.km.toFixed(1)} km from {p.label} {p.within ? '(within your limit)' : `(over your ${p.maxKm} km)`}</li>)}
+          {result.pins.map((p) => <li key={p.label}>{formatDistanceKm(p.km, units)} from {p.label} {p.within ? '(within your limit)' : `(over your ${formatDistanceKm(p.maxKm, units)})`}</li>)}
         </ul>
       )}
       <p className="text-xs text-muted-foreground">

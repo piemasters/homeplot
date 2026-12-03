@@ -1,6 +1,7 @@
 import { brand } from '@app/shared';
 import Link from 'next/link';
 import { AccountLink } from '@/components/account-link';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { HomeIcon, ListIcon, MapIcon, MoreIcon } from '@/components/icons';
 import { stage } from '@/lib/config';
 
@@ -30,8 +31,9 @@ export function TopBar({ current }: { current: Page }) {
         ))}
       </nav>
       <nav aria-label="Account and information" className="ml-auto flex items-center gap-4">
-        <Link href="/privacy" className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">Privacy</Link>
         <AccountLink />
+        <Link href="/more" className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">More</Link>
+        <ThemeToggle />
       </nav>
     </header>
   );

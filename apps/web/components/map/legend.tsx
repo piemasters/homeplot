@@ -6,8 +6,8 @@ function Swatches({ bands, dark, fails }: { bands: Band[]; dark: number; fails?:
     <ul className="flex gap-0.5">
       {fails && (
         <li className="flex h-6 min-w-12 items-center justify-center rounded border border-black/20 px-1 text-[11px] font-bold"
-          style={{ backgroundImage: `repeating-linear-gradient(135deg, var(--fail) 0 4px, var(--fail-line) 4px 5px)` }}>
-          <span className="rounded bg-card/85 px-1">Fails</span>
+          style={{ background: 'var(--fail)', color: '#1f2421' }}>
+          Fails
         </li>
       )}
       {bands.map((band, i) => (
@@ -58,7 +58,6 @@ export function Legend({ shading, overlays, priceEdges, palette, compare }: { sh
               {priceEdges && <Swatches bands={priceBands(priceEdges)} dark={3} />}
             </>
           )}
-          <p className="mt-1 text-[11px] text-muted-foreground">Grey: no figure</p>
         </>
       )}
       {overlays.length > 0 && (

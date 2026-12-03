@@ -1,8 +1,9 @@
 'use client';
 
 import { HOUSE_TYPES } from '@app/shared';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { HouseTypes } from '@/components/map/house-types';
+import { InfoTip } from '@/components/map/info-tip';
 import { MAX_OVERLAYS, OVERLAYS, type OverlayId, type Shading } from '@/lib/map-style';
 
 const COMING = [
@@ -14,13 +15,13 @@ const COMING = [
 ];
 
 const DESCRIPTION: Record<OverlayId, string> = {
-  flood: 'Where the Environment Agency says a river or the sea could flood. Zone 3 is the highest chance: at least 1 in 100 each year from a river, or 1 in 200 from the sea. Zone 2 is lower. Rain isn’t included. Drawn as blue stripes.',
-  surface_water: 'Where heavy rain can collect on streets and ground, even with no river nearby, because drains and the ground can’t cope. Shown where the chance is at least 1 in 100 in any year (medium or high). Drawn as a teal tint.',
+  flood: 'Where the Environment Agency says a river or the sea could flood. Zone 3 is the highest chance: at least 1 in 100 each year from a river, or 1 in 200 from the sea. Zone 2 is lower. Rain isn’t included. Drawn as blue stripes. It describes an area, not any one property: an area is marked where more than a tenth of it is affected.',
+  surface_water: 'Where heavy rain can collect on streets and ground, even with no river nearby, because drains and the ground can’t cope. Shown where the chance is at least 1 in 100 in any year (medium or high). Drawn as a teal tint. It describes an area, not any one property: an area is marked where more than a tenth of it is affected. Many places have one and not the other.',
 };
 
 const card = 'rounded-2xl border border-border bg-card has-[:checked]:border-primary has-[:checked]:bg-accent';
 
-/** One choice with a plain-English description under it, tied to the input so a screen reader reads both. */
+/** One choice. Its plain-English description is behind an "i" button, as in the criteria, so it isn't printed all the time. */
 function Choice({ type, name, checked, disabled, onChange, title, children }: {
   type: 'radio' | 'checkbox';
   name?: string;
@@ -30,14 +31,13 @@ function Choice({ type, name, checked, disabled, onChange, title, children }: {
   title: string;
   children: ReactNode;
 }) {
-  const id = useId();
   return (
-    <div className={`${card} ${disabled ? 'opacity-60' : ''}`}>
-      <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-bold">
-        <input type={type} name={name} checked={checked} disabled={disabled} onChange={onChange} aria-describedby={id} />
+    <div className={`relative ${card} ${disabled ? 'opacity-60' : ''}`}>
+      <label className="flex min-h-11 items-center gap-3 px-3 pr-12 text-sm font-bold">
+        <input type={type} name={name} checked={checked} disabled={disabled} onChange={onChange} />
         {title}
       </label>
-      <p id={id} className="px-3 pb-2 pl-9 text-xs leading-snug text-muted-foreground">{children}</p>
+      <span className="absolute top-0 right-0"><InfoTip title={title}>{children}</InfoTip></span>
     </div>
   );
 }
@@ -47,31 +47,28 @@ interface Props {
   onShading: (shading: Shading) => void;
   overlays: readonly OverlayId[];
   onOverlays: (overlays: OverlayId[]) => void;
-  highContrast: boolean;
-  onHighContrast: (on: boolean) => void;
 }
 
 /** One shading, and up to three layers on top (§6.6). */
-export function LayerPanel({ shading, onShading, overlays, onOverlays, highContrast, onHighContrast }: Props) {
+export function LayerPanel({ shading, onShading, overlays, onOverlays }: Props) {
   const full = overlays.length >= MAX_OVERLAYS;
   return (
     <div className="flex flex-col gap-5">
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-base font-extrabold">Colour the map by</legend>
         <Choice type="radio" name="shading" title="Your match" checked={shading.kind === 'match'} onChange={() => onShading({ kind: 'match' })}>
-          How well each area fits what you said matters to you, from 0 to 100. Areas that fail one of your must-haves are striped grey.
+          How well each area fits what you said matters to you, from 0 to 100. Areas that fail one of your must-haves are greyed out.
         </Choice>
         <Choice type="radio" name="shading" title="Green space score" checked={shading.kind === 'greenspace'} onChange={() => onShading({ kind: 'greenspace' })}>
           How much public green space is close by, and how near the closest park is, from 0 to 100 compared with all of England.
         </Choice>
         <Choice type="radio" name="shading" title="Median house price" checked={shading.kind === 'price'}
           onChange={() => onShading({ kind: 'price', types: shading.kind === 'price' ? shading.types : [...HOUSE_TYPES] })}>
-          The middle price homes sold for in the last 24 months, for the types of home you choose below.
+          The middle price homes sold for in the last 24 months, for the types of home you choose below. Switch types on or off to see, say, detached and semi-detached together, or all types: the price is the middle of all those sales together.
         </Choice>
         {shading.kind === 'price' && (
           <div className="ml-1">
-            <HouseTypes chosen={shading.types} onChange={(types) => onShading({ kind: 'price', types })}
-              hint="Switch types on or off to see, say, detached and semi-detached together, or all types. The price is the middle of all those sales together." />
+            <HouseTypes chosen={shading.types} onChange={(types) => onShading({ kind: 'price', types })} />
           </div>
         )}
         <Choice type="radio" name="shading" title="No colour" checked={shading.kind === 'none'} onChange={() => onShading({ kind: 'none' })}>
@@ -91,14 +88,7 @@ export function LayerPanel({ shading, onShading, overlays, onOverlays, highContr
             </Choice>
           );
         })}
-        <p className="text-xs text-muted-foreground">Both describe an area, not any one property. An area is marked where more than a tenth of it is affected. Many places have one and not the other.</p>
       </fieldset>
-
-      <label className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card px-3 text-sm font-bold">
-        <input type="checkbox" checked={highContrast} onChange={(e) => onHighContrast(e.target.checked)} />
-        High-contrast colours
-        <span className="sr-only">: a more distinct set of colours for your match</span>
-      </label>
 
       <section aria-label="Layers on the way">
         <h2 className="mb-2 text-base font-extrabold">On the way</h2>
