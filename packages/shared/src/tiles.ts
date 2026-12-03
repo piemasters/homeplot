@@ -54,10 +54,28 @@ export interface PriceFigure {
   level: AreaLevel;
 }
 
+/** The six scores a match is made of (§6.1): each is a 0 to 100 percentile among all of England and among the area's region. */
+export const SCORE_IDS = ['schools', 'safety', 'transport', 'amenities', 'greenspace', 'deprivation'] as const;
+export type ScoreId = (typeof SCORE_IDS)[number];
+export interface ScorePair {
+  england: number | null;
+  region: number | null;
+}
+
 export interface AreaFigures {
   code: string;
   level: AreaLevel | null;
+  /** The nearest place, for lists. */
+  name: string | null;
   residents: number | null;
+  scores: Record<ScoreId, ScorePair>;
+  /** Where the area's people are centred. */
+  lat: number | null;
+  lng: number | null;
+  /** Metres to the nearest station, at most the search distance; for larger areas the furthest of those inside. */
+  stationM: number | null;
+  /** True if any part (above a tenth of the area) is in a conservation area. */
+  inConservationArea: boolean | null;
   greenspace: number | null;
   greenspaceRegion: number | null;
   floodZone: 1 | 2 | 3 | null;
@@ -92,10 +110,20 @@ export function areaFigures(properties: Record<string, unknown>): AreaFigures {
     prices[key] = thousands !== null && sales !== null && level ? { median: Math.round(thousands) * 1000, sales, level } : null;
   }
   const code = String(properties[TILE_PROPERTY.code] ?? '');
+  const scores = Object.fromEntries(
+    SCORE_IDS.map((id) => [id, { england: number(properties[TILE_PROPERTY[id]]), region: number(properties[TILE_PROPERTY[`${id}_region` as const]]) }]),
+  ) as Record<ScoreId, ScorePair>;
+  const conservation = number(properties[TILE_PROPERTY.in_conservation_area]);
   return {
     code,
     level: levelOf(code),
+    name: typeof properties[TILE_PROPERTY.name] === 'string' ? (properties[TILE_PROPERTY.name] as string) : null,
     residents: number(properties[TILE_PROPERTY.population]),
+    scores,
+    lat: number(properties[TILE_PROPERTY.lat]),
+    lng: number(properties[TILE_PROPERTY.lng]),
+    stationM: number(properties[TILE_PROPERTY.nearest_station_m]),
+    inConservationArea: conservation === null ? null : conservation > 0,
     greenspace: number(properties[TILE_PROPERTY.greenspace]),
     greenspaceRegion: number(properties[TILE_PROPERTY.greenspace_region]),
     floodZone: oneOf(properties[TILE_PROPERTY.flood_zone], [1, 2, 3] as const),

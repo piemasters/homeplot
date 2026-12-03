@@ -71,6 +71,7 @@ def main(argv):
                 problems.append(f"{layer['id']} at zoom {zoom} holds {found} of {built['counts'][layer['id']]} areas")
     settings_prices = config.metrics()["prices"]
     problems += gate.check_tile_prices(con, build_tiles.price_names, prices.subsets(), settings_prices["min_sales"])
+    problems += gate.check_tile_figures(con, build_tiles.settings()["properties"], config.built_metrics(), config.allowed_gaps())
     problems += gate.check_price_bands(built["price_bands"], prices.subsets())
     fail(problems)
     print(f"map checks passed: {built['counts']}, {built['pmtiles'].stat().st_size / 1e6:.1f} MB, "

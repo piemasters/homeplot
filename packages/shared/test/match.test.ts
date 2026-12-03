@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest';
+import {
+  areaFigures, bandFor, criteriaFromParams, criteriaToParams, DEFAULT_CRITERIA, distanceKm, FAIL_STATE, matchArea, matchColourExpression, metrics,
+  profileCriteria, rank, SCORE_IDS, stateOf, strengths, type AreaFigures, type Criteria, type ScoreId,
+} from '../src';
+
+const pair = (england: number | null, region: number | null = england) => ({ england, region });
+type Pair = [number | null] | [number | null, number | null];
+
+function area(scores: Partial<Record<ScoreId, Pair>> = {}, change: Partial<AreaFigures> = {}): AreaFigures {
+  return {
+    code: 'E00000001', level: 'oa', name: 'Somewhere', residents: 300, lat: 51.4, lng: -0.1, stationM: 600, inConservationArea: false,
+    greenspace: null, greenspaceRegion: null, floodZone: 1, surfaceWaterRisk: 0,
+    scores: Object.fromEntries(SCORE_IDS.map((id) => [id, pair(...((scores[id] ?? [50]) as [number | null, number | null]))])) as AreaFigures['scores'],
+    prices: { dstf: { median: 450_000, sales: 20, level: 'oa' }, ds: { median: 600_000, sales: 12, level: 'lsoa' }, f: null },
+    ...change,
+  };
+}
+
+const criteria = (change: Partial<Criteria> = {}): Criteria => ({ ...profileCriteria('balanced'), ...change });
+const weights = (w: Partial<Record<ScoreId, 0 | 1 | 2 | 3>>) => ({ schools: 0, safety: 0, transport: 0, amenities: 0, greenspace: 0, deprivation: 0, ...w }) as Criteria['weights'];
+
+describe('the match', () => {
+  it('is the weighted mean of the scores, over the weights', () => {
+    const result = matchArea(area({ schools: [90], safety: [30] }), criteria({ weights: weights({ schools: 3, safety: 1 }) }));
+    expect(result.status).toBe('match');
+    expect(result.match).toBe(75); // (3 × 90 + 1 × 30) / 4
+  });
+
+  it('ignores scores whose weight is off, and uses the region when asked', () => {
+    const a = area({ schools: [90, 20], safety: [10, 10] });
+    expect(matchArea(a, criteria({ weights: weights({ schools: 2 }) })).match).toBe(90);
+    expect(matchArea(a, criteria({ compare: 'region', weights: weights({ schools: 2 }) })).match).toBe(20);
+  });
+
+  it('leaves out a score the area has no figure for, and says there is no match when nothing is left', () => {
+    const missing = area({ safety: [null], schools: [80] });
+    expect(matchArea(missing, criteria({ weights: weights({ schools: 1, safety: 3 }) })).match).toBe(80);
+    expect(matchArea(area({ safety: [null] }), criteria({ weights: weights({ safety: 3 }) })).status).toBe('none');
+    expect(matchArea(area(), criteria({ weights: weights({}) })).status).toBe('none');
+  });
+
+  it('puts each match in the same band the legend uses', () => {
+    for (const score of [0, 34, 35, 49, 50, 64, 65, 79, 80, 100]) {
+      const result = matchArea(area({ schools: [score] }), criteria({ weights: weights({ schools: 1 }) }));
+      expect(stateOf(result)).toBe(result.band! + 1);
+      expect(bandFor(result.match)!.min).toBe(metrics.legend.bands[result.band!]);
+    }
+  });
+});
+
+describe('filters', () => {
+  const base = criteria({ weights: weights({ schools: 1 }) });
+  const withFilters = (filters: Partial<Criteria['filters']>): Criteria => ({ ...base, filters: { pins: [], ...filters } });
+
+  it('fails an area in a flood zone above the one allowed', () => {
+    const flooded = area({}, { floodZone: 3 });
+    expect(matchArea(flooded, withFilters({ maxFloodZone: 1 })).failures[0]?.kind).toBe('flood');
+    expect(matchArea(flooded, withFilters({ maxFloodZone: 3 })).status).toBe('match');
+    expect(stateOf(matchArea(flooded, withFilters({ maxFloodZone: 2 })))).toBe(FAIL_STATE);
+  });
+
+  it('says "somewhere inside" for a larger area', () => {
+    const result = matchArea(area({}, { floodZone: 2, level: 'lsoa' }), withFilters({ maxFloodZone: 1 }));
+    expect(result.failures[0]?.text).toContain('somewhere inside');
+  });
+
+  it('checks surface water, stations and conservation areas', () => {
+    expect(matchArea(area({}, { surfaceWaterRisk: 2 }), withFilters({ maxSurfaceWaterRisk: 1 })).failures[0]?.kind).toBe('surface_water');
+    expect(matchArea(area({}, { surfaceWaterRisk: 1 }), withFilters({ maxSurfaceWaterRisk: 1 })).status).toBe('match');
+    expect(matchArea(area({}, { stationM: 1200 }), withFilters({ maxStationDistanceM: 800 })).failures[0]?.kind).toBe('station');
+    expect(matchArea(area({}, { stationM: 800 }), withFilters({ maxStationDistanceM: 800 })).status).toBe('match');
+    expect(matchArea(area({}, { inConservationArea: true }), withFilters({ excludeConservationAreas: true })).failures[0]?.kind).toBe('conservation');
+    expect(matchArea(area({}, { inConservationArea: true }), withFilters({})).status).toBe('match');
+  });
+
+  it('judges the price for the chosen types, and never treats a missing price as passing or as zero', () => {
+    const a = area();
+    expect(matchArea(a, withFilters({ maxPrice: { types: ['D', 'S', 'T', 'F'], price: 500_000 } })).status).toBe('match');
+    expect(matchArea(a, withFilters({ maxPrice: { types: ['D', 'S'], price: 500_000 } })).failures[0]?.kind).toBe('price');
+    expect(matchArea(a, withFilters({ maxPrice: { types: ['F'], price: 500_000 } })).failures[0]?.kind).toBe('price_unknown');
+    expect(matchArea(a, withFilters({ maxPrice: { types: ['D', 'S'], price: 600_000 } })).status).toBe('match');
+  });
+
+  it('applies places you care about to Output Areas only, by straight-line distance from the centre', () => {
+    const pin = { label: 'Work', lat: 51.4, lng: -0.1, maxKm: 2 };
+    expect(matchArea(area({}, { lat: 51.405 }), withFilters({ pins: [pin] })).pins[0]?.within).toBe(true);
+    const far = matchArea(area({}, { lat: 51.45 }), withFilters({ pins: [pin] }));
+    expect(far.status).toBe('fails');
+    expect(far.failures[0]?.kind).toBe('pin');
+    expect(matchArea(area({}, { lat: 51.45, level: 'lsoa' }), withFilters({ pins: [pin] })).status).toBe('match');
+  });
+
+  it('reports every failure, not just the first', () => {
+    const result = matchArea(area({}, { floodZone: 3, stationM: 5000 }), withFilters({ maxFloodZone: 1, maxStationDistanceM: 800 }));
+    expect(result.failures.map((f) => f.kind)).toEqual(['flood', 'station']);
+  });
+});
+
+describe('strongest and weakest', () => {
+  it('names up to two of each among the scores that matter, never one in both lists', () => {
+    const result = matchArea(area({ schools: [95], safety: [70], transport: [20], amenities: [10], greenspace: [60] }), criteria({ weights: weights({ schools: 1, safety: 1, transport: 1, amenities: 1 }) }));
+    expect(strengths(result)).toEqual({ strong: ['schools', 'safety'], weak: ['amenities', 'transport'] });
+  });
+  it('ignores scores that are off or missing', () => {
+    const result = matchArea(area({ schools: [90], safety: [null] }), criteria({ weights: weights({ schools: 1, safety: 3 }) }));
+    expect(strengths(result)).toEqual({ strong: ['schools'], weak: [] });
+  });
+});
+
+describe('the map colour rule', () => {
+  it('maps each stored state to its band, pale grey for failures, and grey for no figure', () => {
+    const rule = matchColourExpression('m') as unknown[];
+    expect(rule[0]).toBe('match');
+    expect(rule).toContain(metrics.legend.no_data);
+    expect(rule).toContain(metrics.legend.fail);
+    expect(rule.slice(2, 12)).toEqual([1, metrics.legend.palettes.default[0], 2, metrics.legend.palettes.default[1], 3, metrics.legend.palettes.default[2], 4, metrics.legend.palettes.default[3], 5, metrics.legend.palettes.default[4]]);
+  });
+});
+
+describe('ranking', () => {
+  it('lists matches best first, leaves out failures and gaps, and breaks ties by code', () => {
+    const c = criteria({ weights: weights({ schools: 1 }), filters: { maxFloodZone: 1, pins: [] } });
+    const items = [
+      { code: 'E00000003', schools: 60 }, { code: 'E00000001', schools: 60 }, { code: 'E00000002', schools: 90 },
+    ].map(({ code, schools }) => ({ area: area({ schools: [schools] }, { code }), result: undefined as never }));
+    const withResults = items.map((item) => ({ ...item, result: matchArea(item.area, c) }));
+    const flooded = { area: area({}, { code: 'E00000009', floodZone: 3 }) };
+    const all = [...withResults, { ...flooded, result: matchArea(flooded.area, c) }];
+    expect(rank(all).map((i) => i.area.code)).toEqual(['E00000002', 'E00000001', 'E00000003']);
+  });
+});
+
+describe('criteria in the address bar', () => {
+  const full: Criteria = {
+    profile: 'custom', compare: 'region', weights: weights({ schools: 3, safety: 2, greenspace: 1 }),
+    filters: {
+      maxFloodZone: 1, maxSurfaceWaterRisk: 1, maxPrice: { types: ['D', 'S'], price: 550_000 }, maxStationDistanceM: 800, excludeConservationAreas: true,
+      pins: [{ label: 'Work, East Croydon', lat: 51.3753, lng: -0.0925, maxKm: 5 }, { label: 'Mum', lat: 51.45, lng: -0.2, maxKm: 3 }],
+    },
+  };
+
+  it('leaves out anything at its default', () => expect(criteriaToParams(DEFAULT_CRITERIA).toString()).toBe(''));
+
+  it('round-trips every setting', () => {
+    const back = criteriaFromParams(criteriaToParams(full));
+    expect(back).toEqual(full);
+  });
+
+  it('keeps a starting profile as its name, and marks changed weights as custom', () => {
+    expect(criteriaToParams(profileCriteria('schools')).toString()).toBe('p=schools');
+    expect(criteriaFromParams(new URLSearchParams('p=schools')).profile).toBe('schools');
+    const changed = criteriaFromParams(new URLSearchParams('p=schools&w=003000'));
+    expect(changed.profile).toBe('custom');
+    expect(changed.weights.transport).toBe(3);
+  });
+
+  it.each([
+    'p=nonsense&w=999999&c=mars&fz=9&sw=-1&pr=xx:abc&st=0&cv=2&pin=a~b~c',
+    'w=12&fz=1.5&pr=d:0&pin=51~-0.1~99~Too+far',
+    'pin=95~0~2~Off+the+map',
+  ])('falls back to the default for broken parameters: %s', (query) => {
+    expect(criteriaFromParams(new URLSearchParams(query))).toEqual(DEFAULT_CRITERIA);
+  });
+
+  it('keeps at most three places', () => {
+    const params = new URLSearchParams();
+    for (let i = 0; i < 5; i++) params.append('pin', `51.${i}~-0.1~2~P${i}`);
+    expect(criteriaFromParams(params).filters.pins).toHaveLength(3);
+  });
+});
+
+describe('reading the new figures from the map file', () => {
+  it('reads scores, centre, name, station and conservation area', () => {
+    const a = areaFigures({
+      code: 'E00000001', schools: 80, schools_region: 70, safety: 60, safety_region: 55, transport: 90, transport_region: 85, amenities: 40, amenities_region: 35,
+      greenspace: 72, greenspace_region: 40, deprivation: 30, deprivation_region: 20, st: 650, cv: 1, lat: 51.3753, lng: -0.0925, nm: 'Addiscombe',
+    });
+    expect(a.scores.schools).toEqual({ england: 80, region: 70 });
+    expect(a.scores.deprivation.region).toBe(20);
+    expect(a).toMatchObject({ stationM: 650, inConservationArea: true, lat: 51.3753, lng: -0.0925, name: 'Addiscombe' });
+    const none = areaFigures({ code: 'E00000001' });
+    expect(none.scores.safety).toEqual({ england: null, region: null });
+    expect(none.inConservationArea).toBeNull();
+    expect(none.name).toBeNull();
+  });
+});
+
+describe('distance', () => {
+  it('is about 111 km for a degree of latitude, and zero for the same point', () => {
+    expect(distanceKm(51, 0, 52, 0)).toBeCloseTo(111.2, 0);
+    expect(distanceKm(51.4, -0.1, 51.4, -0.1)).toBe(0);
+  });
+});
+
+describe('speed (§15.2)', () => {
+  // About 10,000 areas are loaded when the map shows the whole preview: Output Areas, neighbourhoods and wider neighbourhoods.
+  const loaded = Array.from({ length: 10_000 }, (_, i) =>
+    area({ schools: [i % 101], safety: [(i * 7) % 101], transport: [(i * 13) % 101], amenities: [(i * 3) % 101], greenspace: [(i * 11) % 101] }, { code: `E00${String(i).padStart(6, '0')}`, lat: 51.2 + (i % 100) / 500, lng: -0.3 + (i % 70) / 200 }));
+  const c: Criteria = { ...profileCriteria('schools'), filters: { maxFloodZone: 2, maxStationDistanceM: 800, pins: [{ label: 'Work', lat: 51.3, lng: -0.1, maxKm: 15 }] } };
+
+  it('scores every loaded area in under 100 ms (criteria change → map recoloured)', () => {
+    const start = performance.now();
+    const states = loaded.map((a) => stateOf(matchArea(a, c)));
+    expect(performance.now() - start).toBeLessThan(100);
+    expect(states.length).toBe(10_000);
+  });
+
+  it('scores and ranks the loaded areas in under 200 ms (criteria change → ranked list updated)', () => {
+    const start = performance.now();
+    const top = rank(loaded.map((a) => ({ area: a, result: matchArea(a, c) }))).slice(0, 20);
+    expect(performance.now() - start).toBeLessThan(200);
+    expect(top).toHaveLength(20);
+  });
+});

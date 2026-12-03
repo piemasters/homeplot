@@ -14,6 +14,7 @@ legend:
     # (§18.2). Blue from the lightest band, so even the lowest band reads as colour and not as grey.
     blue: ["#d6e6f8", "#9ec5ee", "#5a9ad8", "#2468b0", "#0e3f7a"]
   no_data: "#d4d4d4"
+  fail: "#ebebeb"            # an area that fails a filter: pale grey under grey stripes
 
 criteria:
   # The importance a user can give a metric: the weight used in the match score (§6.2).
@@ -279,11 +280,24 @@ tiles:
     - { id: lsoa, min_zoom: 11, max_zoom: 12 }
     - { id: oa, min_zoom: 13, max_zoom: 14 }
   properties:
+    schools: schools
+    schools_region: schools_region
+    safety: safety
+    safety_region: safety_region
+    transport: transport
+    transport_region: transport_region
+    amenities: amenities
+    amenities_region: amenities_region
     greenspace: greenspace
     greenspace_region: greenspace_region
+    deprivation: deprivation
+    deprivation_region: deprivation_region
     flood_zone: fz
     surface_water_risk: sw
-    nearest_station_m: st       # metres to the nearest station (larger areas: the furthest); absent if none within the search distance
+    nearest_station_m: st       # metres to the nearest station, at most the search distance (larger areas: the furthest)
+    lat: lat                    # where the area's people are centred (population-weighted), to four decimal places
+    lng: lng
+    name: nm                    # the nearest place, for lists
     in_conservation_area: cv    # 1 inside a conservation area (larger areas: any part inside), otherwise 0
     population: pop
   # Each choice of house types (15 of them) has a median price in thousands of pounds, then _n (sales behind it, at most 99)

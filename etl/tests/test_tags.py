@@ -55,3 +55,20 @@ def test_the_tag_gate():
     assert gate.check_tags(con, ["L"], {"t": {}}, {"A": 80, "D": 35}) == []
     assert any("no area has grade B" in p for p in gate.check_tags(con, ["L"], {"t": {}}, {"A": 80, "B": 65}))
     assert any("no covered area has the tag u" in p for p in gate.check_tags(con, ["L"], {"u": {}}, {"A": 80}))
+
+
+def test_the_tile_figures_gate():
+    con = duckdb.connect()
+    properties = {"lat": "lat", "lng": "lng", "name": "nm", "nearest_station_m": "st", "in_conservation_area": "cv",
+                  "flood_zone": "fz", "surface_water_risk": "sw", "a": "a", "a_region": "a_region"}
+    for level in ("oa", "lsoa", "msoa"):
+        con.execute(f"""CREATE TABLE tile_{level} AS SELECT 51.4 AS lat, -0.1 AS lng, 'Place' AS nm, 500 AS st, 0 AS cv, 1 AS fz,
+                        0 AS sw, 50 AS a, 40 AS a_region FROM range(10)""")
+    assert gate.check_tile_figures(con, properties, ["a"], {}) == []
+    con.execute("UPDATE tile_oa SET a = NULL WHERE rowid < 2")
+    assert any("have no value" in p for p in gate.check_tile_figures(con, properties, ["a"], {}))
+    assert gate.check_tile_figures(con, properties, ["a"], {"a": 0.5}) == []
+    con.execute("UPDATE tile_oa SET nm = NULL WHERE rowid = 5")
+    assert any("no name" in p for p in gate.check_tile_figures(con, properties, ["a"], {"a": 0.5}))
+    con.execute("ALTER TABLE tile_lsoa DROP COLUMN nm")
+    assert any("no nm property" in p for p in gate.check_tile_figures(con, properties, ["a"], {"a": 0.5}))

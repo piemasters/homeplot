@@ -276,6 +276,37 @@ def check_tile_prices(con, names, keys, min_sales):
     return problems
 
 
+def check_tile_figures(con, properties, score_ids, allowed_gaps):
+    """Checks the match figures of tables `tile_oa`, `tile_lsoa` and `tile_msoa` (§6.2): every property the app reads is a column,
+    each area has its centre and name, every score is within 0 to 100, and no score is missing for more areas than the known gaps allow.
+    `properties` maps the app's property names to their short names in the map file."""
+    problems = []
+    for level in ("oa", "lsoa", "msoa"):
+        columns = {row[0] for row in con.execute(f"DESCRIBE tile_{level}").fetchall()}
+        for wanted in ("lat", "lng", "name", "nearest_station_m", "in_conservation_area", "flood_zone", "surface_water_risk"):
+            if properties[wanted] not in columns:
+                problems.append(f"{level}: no {properties[wanted]} property in the map file")
+        for metric in score_ids:
+            for column in (properties[metric], properties[f"{metric}_region"]):
+                if column not in columns:
+                    problems.append(f"{level}: no {column} property in the map file")
+        if problems:
+            continue
+        total, no_centre, no_name = con.execute(f"""
+            SELECT count(*), count(*) FILTER (WHERE {properties['lat']} IS NULL OR {properties['lng']} IS NULL),
+                   count(*) FILTER (WHERE {properties['name']} IS NULL OR {properties['name']} = '') FROM tile_{level}""").fetchone()
+        if no_centre or no_name:
+            problems.append(f"{level}: {no_centre} areas have no centre and {no_name} no name")
+        for metric in score_ids:
+            for column in (properties[metric], properties[f"{metric}_region"]):
+                empty, low, high = con.execute(f"SELECT count(*) - count({column}), min({column}), max({column}) FROM tile_{level}").fetchone()
+                if empty and empty / total > allowed_gaps.get(metric, 0):
+                    problems.append(f"{level} {column}: {empty} of {total} areas have no value")
+                if low is not None and (low < 0 or high > 100):
+                    problems.append(f"{level} {column}: values from {low} to {high} are outside 0 to 100")
+    return problems
+
+
 def check_price_bands(bands, keys):
     """Shading bands (§4): one set for every choice of house types, five edges each, starting at 0 and rising."""
     problems = [f"no price bands for {key}" for key in keys if key not in bands]

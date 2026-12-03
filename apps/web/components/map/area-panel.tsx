@@ -1,5 +1,10 @@
-import { HOUSE_TYPES, matchBands, metrics, priceBands, priceBasis, priceFor, typesKey, typesName, type AreaFigures, type AreaLevel, type HouseType } from '@app/shared';
+import { HOUSE_TYPES, IMPORTANCE_LABELS, matchBands, metrics, priceBands, priceBasis, priceFor, SCORE_LABEL, typesKey, typesName, type AreaFigures, type AreaLevel, type Criteria, type HouseType, type MatchResult, type PaletteName } from '@app/shared';
+import { useEffect } from 'react';
 import { CloseIcon } from '@/components/icons';
+import { FeatureGate } from '@/components/feature-gate';
+import { MatchBadge } from '@/components/map/match-badge';
+import { Button } from '@/components/ui/button';
+import { track } from '@/lib/analytics';
 import type { Shading } from '@/lib/map-style';
 
 const KIND: Record<AreaLevel, string> = { oa: 'Area', lsoa: 'Neighbourhood', msoa: 'Wider neighbourhood' };
@@ -25,8 +30,22 @@ function Warn({ children, on }: { children: string; on: boolean }) {
 }
 
 /** The tile at the top: whatever the map is coloured by, in the colour it has on the map. */
-function Headline({ area, shading, priceEdges }: { area: AreaFigures; shading: Shading; priceEdges?: readonly number[] }) {
+function Headline({ area, shading, priceEdges, result, palette }: { area: AreaFigures; shading: Shading; priceEdges?: readonly number[]; result: MatchResult | null; palette: PaletteName }) {
   const dark = (index: number) => index >= 3; // white text only where it reads clearly (4.5:1)
+  if (shading.kind === 'match' && result) {
+    const text = result.status === 'match' ? `Match ${result.match}%` : result.status === 'fails' ? 'Doesn’t pass your filters' : 'Nothing to match on yet';
+    return (
+      <div className="flex items-start gap-3">
+        {result.status === 'fails' ? (
+          <div aria-hidden="true" className="size-14 flex-none rounded-2xl border border-black/20" style={{ backgroundImage: `repeating-linear-gradient(135deg, ${metrics.legend.fail} 0 4px, #8c8c8c 4px 5px)` }} />
+        ) : <MatchBadge match={result.match} band={result.band} palette={palette} size="lg" />}
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-extrabold sm:text-lg">{area.name ?? 'Area'}</h2>
+          <p className="text-sm font-bold">{text}</p>
+        </div>
+      </div>
+    );
+  }
   if (shading.kind === 'price') {
     const figure = priceFor(area, shading.types);
     const bands = priceBands(priceEdges ?? [0, 1, 2, 3, 4]);
@@ -69,7 +88,66 @@ function Headline({ area, shading, priceEdges }: { area: AreaFigures; shading: S
 }
 
 /** The figures for one area, as a card: the figure the map is coloured by first, then prices, flooding and the rest. */
-export function AreaPanel({ area, shading, priceEdges, onClose }: { area: AreaFigures; shading: Shading; priceEdges?: readonly number[]; onClose: () => void }) {
+/** "Why this colour?" (§6.2): each score the visitor cares about with its importance, and any filter the area fails. */
+function WhyColour({ result, criteria }: { result: MatchResult; criteria: Criteria }) {
+  const shown = result.contributions.filter((c) => c.importance > 0);
+  return (
+    <section aria-label="Why this colour?" className="flex flex-col gap-2">
+      <h3 className="text-base font-extrabold">Why this colour?</h3>
+      {result.failures.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {result.failures.map((failure) => (
+            <li key={failure.kind} className="flex items-start gap-2 text-sm font-bold text-warning">
+              <span aria-hidden="true" className="mt-0.5 flex size-5 flex-none items-center justify-center rounded-full bg-warning text-xs text-white">!</span>
+              {failure.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {result.status === 'fails' && <p className="text-sm text-muted-foreground">Its scores would otherwise be:</p>}
+      <ul className="flex flex-col gap-2">
+        {shown.map((c) => (
+          <li key={c.id}>
+            <div className="flex items-baseline justify-between text-sm">
+              <span className="font-bold">{SCORE_LABEL[c.id]} <span className="font-normal text-muted-foreground">· {IMPORTANCE_LABELS[c.importance]}</span></span>
+              <span className="font-extrabold">{c.score === null ? 'No figure' : c.score}</span>
+            </div>
+            <div className="h-2 rounded-full bg-muted" role="img" aria-label={c.score === null ? `${SCORE_LABEL[c.id]}: no figure` : `${SCORE_LABEL[c.id]}: ${c.score} out of 100`}>
+              <div className="h-2 rounded-full bg-foreground" style={{ width: `${c.score ?? 0}%` }} />
+            </div>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="text-sm text-muted-foreground">You haven’t said anything matters yet. Open the criteria and set how much each thing matters.</li>}
+      </ul>
+      {result.pins.length > 0 && (
+        <ul aria-label="Distance to your places" className="text-sm">
+          {result.pins.map((p) => <li key={p.label}>{p.km.toFixed(1)} km from {p.label} {p.within ? '(within your limit)' : `(over your ${p.maxKm} km)`}</li>)}
+        </ul>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Scores are 0 to 100 compared with {criteria.compare === 'region' ? 'the other areas in its region' : 'all of England'}. The match is their average, counting what matters most more.
+        {result.status === 'match' && ' It passes every filter.'}
+      </p>
+    </section>
+  );
+}
+
+export function AreaPanel({ area, shading, priceEdges, onClose, criteria, result, palette, saved, onToggleSaved }: {
+  area: AreaFigures;
+  shading: Shading;
+  priceEdges?: readonly number[];
+  onClose: () => void;
+  criteria: Criteria | null;
+  result: MatchResult | null;
+  palette: PaletteName;
+  saved: boolean;
+  onToggleSaved: () => void;
+}) {
+  useEffect(() => {
+    if (shading.kind === 'match') void track('why_colour_opened', { oa_code: area.code });
+    // Once for each area opened, not every time the criteria change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [area.code, shading.kind === 'match']);
   const larger = area.level === 'lsoa' || area.level === 'msoa';
   const kind = area.level ? KIND[area.level] : 'Area';
   const priceHeadline = shading.kind === 'price';
@@ -85,14 +163,20 @@ export function AreaPanel({ area, shading, priceEdges, onClose }: { area: AreaFi
   return (
     <section aria-label="Selected area" className="flex flex-col gap-4 p-4">
       <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1"><Headline area={area} shading={shading} priceEdges={priceEdges} /></div>
+        <div className="min-w-0 flex-1"><Headline area={area} shading={shading} priceEdges={priceEdges} result={result} palette={palette} /></div>
         <button type="button" onClick={onClose} className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-full bg-accent text-primary">
           <CloseIcon />
           <span className="sr-only">Close</span>
         </button>
       </div>
 
-      {priceHeadline && (
+      <FeatureGate feature="area_panel">{shading.kind === 'match' && result && criteria && <WhyColour result={result} criteria={criteria} />}</FeatureGate>
+
+      <FeatureGate feature="shortlist">
+        <Button variant={saved ? 'default' : 'soft'} aria-pressed={saved} onClick={onToggleSaved}>{saved ? 'Saved to shortlist' : 'Save to shortlist'}</Button>
+      </FeatureGate>
+
+      {(priceHeadline || shading.kind === 'match') && (
         <section aria-label="Green space">
           <h3 className="mb-1 text-base font-extrabold">Green space</h3>
           <p className="text-sm">
@@ -134,7 +218,7 @@ export function AreaPanel({ area, shading, priceEdges, onClose }: { area: AreaFi
         <p className="text-xs text-muted-foreground">These describe the area, not any one property.</p>
       </section>
 
-      {!priceHeadline && <p className="text-sm">{metrics.metrics.greenspace.description}</p>}
+      {shading.kind === 'greenspace' && <p className="text-sm">{metrics.metrics.greenspace.description}</p>}
       <p className="text-xs text-muted-foreground">
         {kind} {area.code}{area.residents !== null && `, about ${area.residents.toLocaleString('en-GB')} residents`}.
         {larger && ' Scores are averages across its areas, weighted by residents.'}

@@ -4,6 +4,7 @@ export * from './entitlements';
 export * from './legend';
 export * from '../analytics/events';
 export * from './manifest';
+export * from './match';
 export * from './privacy';
 export * from './rate-limit';
 export * from './search';

@@ -99,7 +99,9 @@ def layer_tables(con, districts):
         SELECT a.oa_code AS code, a.lsoa_code, a.msoa_code, a.geom, t.residents AS {names['population']},
                {own},
                f.flood_zone AS {names['flood_zone']}, s.surface_water_risk AS {names['surface_water_risk']},
-               transport.rail_m AS {names['nearest_station_m']}, CAST(cons.in_conservation_area AS INTEGER) AS {names['in_conservation_area']}
+               transport.rail_m AS {names['nearest_station_m']}, CAST(cons.in_conservation_area AS INTEGER) AS {names['in_conservation_area']},
+               round(ST_Y(a.centre_lnglat), 4) AS {names['lat']}, round(ST_X(a.centre_lnglat), 4) AS {names['lng']},
+               (SELECT name FROM area_names WHERE level = 'oa' AND code = a.oa_code) AS {names['name']}
         {base}""")
     # Larger areas: shapes joined up, scores averaged by population, the worst flood and surface-water value.
     for level in ("lsoa", "msoa"):
@@ -111,7 +113,10 @@ def layer_tables(con, districts):
                    {average},
                    max(f.flood_zone) AS {names['flood_zone']}, max(s.surface_water_risk) AS {names['surface_water_risk']},
                    CASE WHEN count(transport.rail_m) < count(*) THEN NULL ELSE max(transport.rail_m) END AS {names['nearest_station_m']},
-                   CAST(max(CAST(cons.in_conservation_area AS INTEGER)) AS INTEGER) AS {names['in_conservation_area']}
+                   CAST(max(CAST(cons.in_conservation_area AS INTEGER)) AS INTEGER) AS {names['in_conservation_area']},
+                   round(sum(ST_Y(a.centre_lnglat) * t.residents) / nullif(sum(t.residents), 0), 4) AS {names['lat']},
+                   round(sum(ST_X(a.centre_lnglat) * t.residents) / nullif(sum(t.residents), 0), 4) AS {names['lng']},
+                   (SELECT name FROM area_names WHERE level = '{level}' AND code = a.{key}) AS {names['name']}
             {base}
             GROUP BY a.{key}""")
     leave_out = {"oa": "lsoa_code, msoa_code", "lsoa": "msoa_code", "msoa": None}
