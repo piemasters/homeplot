@@ -306,6 +306,36 @@ Nothing is published unless all of these pass: England has the expected number o
 - **Old versions are pruned.** Each version keeps its own `oa_metrics` rows (about 8 MB, with census figures), so after each publish only the current version and the one before it are kept (`versions_kept` in `coverage.yaml`). Versions 1, 3 and 7 were removed by hand on 2026-12-02, taking the database from 230 MB to 157 MB.
 - **Rehearsals and failed loads leave dead rows**, so the size looks larger until `VACUUM FULL`. The 270 MB seen at publish time fell to 142 MB.
 
+## Phase 4: match engine
+
+Built on the branch `phase-4/match-engine` (the match data came in phase 5 first).
+
+- [x] Shared scoring function (`packages/shared/src/match.ts`): the match is the weighted mean of the scores that matter, leaving out a score an area has no figure for; filters for flood zone, surface water, budget (for the house types switched on), station distance, conservation areas and places you care about; "strongest and weakest"; address-bar form of the criteria. 170 tests, including that the colour, the list and "why this colour?" agree, and benchmarks for the §15 timings (10,000 areas scored in well under 100 ms)
+- [x] Map files carry every score (England and region), the distance to a station, conservation area, the centre of each area and the nearest place's name. Largest tile 124 KB of the 200 KB budget
+- [x] Match shading drawn from feature state set in the browser (D27); areas that fail a filter are pale grey with stripes; high-contrast colours; legend with "Fails"
+- [x] Criteria panel (starting point, must-haves, importance of each score, England or region), first-visit question, ranked list (in view or near a place, with the filters shown as chips that can be taken off), shortlist with notes, "why this colour?", places you care about with a ring on the map
+- [x] Map and Matches share one map, so moving between them doesn't reload it; criteria stay in the address
+- [x] Browser tests on phone and desktop sizes (69), including accessibility of the criteria, the list and the first-visit question
+- [x] New map file published (2026-12-03; the live app ignores the new properties). The app deploys when the pull request is merged
+- [ ] Not built yet: tapping on the map to place a "place you care about", and the plot boundaries layer with tap-to-select (the file is published but not drawn)
+
+### Phase 4 decisions and notes (2026-12-03)
+
+- **Area names** come from the nearest named OpenStreetMap place point within 1.5 km of an area's centre, otherwise the district. Many areas in a town share its name; the design's "near [street]" needs street names, which aren't in the v1 datasets yet.
+- **An area with no price figure fails a budget filter** (it can't be checked), and says so in "why this colour?".
+- **Filters only grey out areas on the match shading.** The other shadings (green space, prices) ignore them.
+- **Larger areas and filters:** as drafted, the worst case is used (any part in a flood zone, the furthest station, any part in a conservation area). "Places you care about" is judged on Output Areas only, so it takes effect from zoom 13.
+- **What's remembered:** the criteria live in the address bar and, once changed, in the tab's session storage. Nothing is stored before the visitor chooses. Shortlist and notes use local storage on the device. The privacy page says so.
+- **Surface-water threshold reviewed, left as it is.** An area is marked when more than 10% of it is at the level. In the 12 boroughs, 30% of areas reach medium or high at that threshold (13% high). At 5% it would be 52%, at 20% 12%. The filter offers "Not high" (removes 13%) and "Low or none" (removes 30%). Lower thresholds would flag most urban areas; higher ones would miss real ponding along roads.
+- **Map page JavaScript budget raised from 700 KB to 730 KB** (§15.2 and the browser test): this adds the match engine, criteria panel, list and shortlist, about 15 KB. On phones the criteria, the list and the first-visit question load only when opened; on a large screen the criteria are open from the start. Measured 712 KB.
+- Features `match_engine`, `map_layers`, `area_panel`, `ranked_list`, `near_places`, `compare_within`, `starting_profiles` and `shortlist` are now live and gated by feature ID.
+- **Review changes (2026-12-03):** the must-haves are collapsed tiles that open to their controls; budget is a typed range (from, to, either end optional: `650k`, `£650,000`, `0.65m`); every setting has an "i" button (on hover for a mouse, a window on touch); flooding reads "No high risk" and "Lowest risk only", with the zone in brackets; choosing a type of home while "All" is on picks just that type; drop-downs have room for their arrow; the page behind a dialog no longer scrolls.
+- **What counts as a match:** an area passes the must-haves and its match is at least `criteria.min_match` in `metrics.yaml` (35, the start of the second band; draft, D7). Areas below it drop off the count and the list but keep their colour on the map. This is what lets the priorities change the count.
+- **Second review (2026-12-03):** the starting-point list opens downward and is drawn in the theme (browsers that can style their own list; phones keep their own picker); info text stays on screen and is drawn as a card, not black; **light and dark colours** follow the device unless pinned in More or the layers panel (Appearance), including a dark background map; a number under 1,000 typed as a price means thousands (`650` is £650,000); the "See matching areas" button has room above and below; **a larger area is only greyed out when no part of it could pass**: neighbourhoods carry the best case of each filter figure (lowest flood zone, nearest station and so on) as well as the worst, and one that passes in its best case but not its worst stays coloured with a note to zoom in. This adds four properties to the larger areas in the map files (largest tile 128 KB of 200 KB), so the map file needs publishing again.
+- **Third review (2026-12-03):** the first-visit window now introduces the product and the three steps above its question (a full landing page is still an option); the "what counts as a match" note sits under "How much each matters"; with nothing marked as mattering every area that passes the must-haves counts (so the count is the maximum), listed in no particular order with a note; **Output Areas now carry the nearest named street** from OpenStreetMap ("Addiscombe, near Clyde Road"; 7,677 different place and street pairs among 8,917 areas) so repeated names can be told apart; the map credits box opens above the legend. A bug I introduced in the credits button (its icon repeated four times) is fixed.
+- **Settings (2026-12-03):** light and dark colours moved to a Settings page (linked from More), the system choice is labelled "System". The map file with street names and the larger-area best-case figures is published.
+- Found while testing: a screen-reader-only radio button inside a scrolling panel scrolled the whole page when its label was clicked, so each such label is now its own positioning context.
+
 ### Phase 5 data, first part (2026-12-02)
 
 - **Done and checked on real data:** deprivation (IMD 2025, by LSOA, scored nationally and by region), transport (nearest station within 5 km weighted 0.6, bus stops within 400 m weighted 0.4), conservation areas (inside when more than 10% of the area is covered), UK House Price Index (10,575 rows for the coverage districts, their regions and England, last months marked provisional). Rehearsal load passed at 261 MB of 400 MB.
@@ -361,6 +391,7 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 | 2026-12-02 | D28 decided: area medians and shading under an app-only lock; individual sold prices in their own map files so a server check can be added later; the last 3 months of sold prices are free, older ones Starter and above |
 | 2026-11-29 | D4: the prototype is hosted on Netlify free for now; its server region is revisited before real users |
 | 2026-12-01 | Stay on MapLibre 6; map page size budget raised to 700 KB |
+| 2026-12-03 | Map page size budget raised to 730 KB for the match engine (§15.2) |
 | 2026-12-01 | Domain whereroost.co.uk bought |
 | 2026-12-01 | D12: support address is `support@whereroost.co.uk`, forwarded by Cloudflare Email Routing |
 | 2026-11-30 | Design direction: soft rounded style, plum accent, green match colours (darker is closer) with a high-contrast option |

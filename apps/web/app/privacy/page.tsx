@@ -16,7 +16,7 @@ export default function Privacy() {
       </Link>
       <h1 className="mt-2 text-2xl font-extrabold">Privacy</h1>
       <p className="mt-2">
-        {brand.name} is an early preview. This page says what is collected when you use it. Last updated 1 December 2026.
+        {brand.name} is an early preview. This page says what is collected when you use it. Last updated 3 December 2026.
       </p>
 
       <h2 className={heading}>Using the map</h2>
@@ -29,6 +29,14 @@ export default function Privacy() {
       <p>
         When you search for a postcode or place, what you type is sent to postcodes.io, a free lookup service, to find where it
         is. We don’t store it, and it isn’t sent anywhere else.
+      </p>
+
+      <h2 className={heading}>Your choices and saved areas</h2>
+      <p>
+        What matters to you (your starting point, must-haves, priorities and any places you add) is kept in the page address,
+        so a link carries it, and in your browser for as long as the tab is open. Areas you save to your shortlist, your notes
+        and the high-contrast colour setting are kept in your browser on this device until you remove them. None of this is sent
+        to us. If you allow analytics, we count which kinds of setting were changed, never the places, prices or notes.
       </p>
 
       <h2 className={heading}>Your location</h2>

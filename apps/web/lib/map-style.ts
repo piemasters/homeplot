@@ -1,9 +1,12 @@
 import { layers as basemapLayers, namedFlavor } from '@protomaps/basemaps';
-import { metrics, priceColourExpression, scoreColourExpression, typesKey, type HouseType, type TilesManifest } from '@app/shared';
+import { failColour, matchColourExpression, metrics, noDataColour, priceColourExpression, scoreColourExpression, typesKey, type HouseType, type PaletteName, type Pin, type Scheme, type TilesManifest } from '@app/shared';
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
-/** What the areas are coloured by. The match shading arrives in phase 4; until then the green-space score stands in. */
-export type Shading = { kind: 'greenspace' } | { kind: 'price'; types: HouseType[] } | { kind: 'none' };
+/** What the areas are coloured by: the visitor's match (the default), one score, house prices, or nothing. */
+export type Shading = { kind: 'match' } | { kind: 'greenspace' } | { kind: 'price'; types: HouseType[] } | { kind: 'none' };
+
+/** The name of the feature state that holds each area's match band, set in the browser by the shared scoring function (D27). */
+export const MATCH_STATE = 'm';
 
 /** Things drawn over the shading, switched on and off. Each marks the areas where the figure is above the threshold. */
 export const OVERLAYS = {
@@ -16,24 +19,27 @@ export type OverlayId = keyof typeof OVERLAYS;
 export const MAX_OVERLAYS = 3; // one shading and up to three layers on top (§6.6)
 
 export const HATCH_NAME = 'hatch-flood';
+export const FAIL_HATCH_NAME = 'hatch-fail';
 
 const SOURCE_LAYER_BEFORE = 'water'; // data sits under water, roads and labels, so they stay readable (§4)
 
 export const fillId = (layer: string) => `${layer}-fill`;
 export const lineId = (layer: string) => `${layer}-line`;
 export const selectedId = (layer: string) => `${layer}-selected`;
+export const failId = (layer: string) => `${layer}-fail`;
 export const overlayId = (layer: string, overlay: OverlayId) => `${layer}-${overlay}`;
 
 /** The lower edges (£ thousands) of the five price bands for a choice of house types, from the map files' list. */
 export const priceEdges = (manifest: TilesManifest, types: readonly HouseType[]): number[] | undefined => manifest.shading.prices[typesKey(types)];
 
-export function fillColour(shading: Shading, manifest: TilesManifest): ExpressionSpecification | string {
+export function fillColour(shading: Shading, manifest: TilesManifest, palette: PaletteName = 'default', scheme: Scheme = 'light'): ExpressionSpecification | string {
   if (shading.kind === 'none') return 'rgba(0,0,0,0)';
+  if (shading.kind === 'match') return matchColourExpression(MATCH_STATE, palette, scheme) as ExpressionSpecification;
   if (shading.kind === 'price') {
     const edges = priceEdges(manifest, shading.types);
-    return edges ? (priceColourExpression(shading.types, edges) as ExpressionSpecification) : metrics.legend.no_data;
+    return edges ? (priceColourExpression(shading.types, edges, scheme) as ExpressionSpecification) : noDataColour(scheme);
   }
-  return scoreColourExpression(metrics.tiles.properties.greenspace, 'blue') as ExpressionSpecification;
+  return scoreColourExpression(metrics.tiles.properties.greenspace, 'blue', scheme) as ExpressionSpecification;
 }
 
 /** The world with a hole where the data is, to veil what isn't covered yet. */
@@ -52,15 +58,24 @@ export function maskGeoJson(bounds: TilesManifest['areas']['bounds']) {
   };
 }
 
+/** Stripes only where the stored state says the area fails (state 0). */
+export const failOpacity: ExpressionSpecification = ['case', ['==', ['coalesce', ['feature-state', MATCH_STATE], -1], 0], 1, 0];
+
 const noneSelected: FilterSpecification = ['==', ['get', metrics.tiles.id_property], ''];
 
-function dataLayers(manifest: TilesManifest, shading: Shading, overlays: readonly OverlayId[]): LayerSpecification[] {
+function dataLayers(manifest: TilesManifest, shading: Shading, overlays: readonly OverlayId[], palette: PaletteName, scheme: Scheme): LayerSpecification[] {
+  const dark = scheme === 'dark';
   const last = manifest.areas.layers.length - 1;
   const zoom = (i: number) => ({ minzoom: manifest.areas.layers[i]!.minZoom, ...(i === last ? {} : { maxzoom: manifest.areas.layers[i]!.maxZoom + 1 }) });
   const out: LayerSpecification[] = [];
   manifest.areas.layers.forEach((layer, i) => {
     const common = { source: 'areas', 'source-layer': layer.id, ...zoom(i) };
-    out.push({ id: fillId(layer.id), type: 'fill', ...common, paint: { 'fill-color': fillColour(shading, manifest), 'fill-opacity': 0.9 } });
+    out.push({ id: fillId(layer.id), type: 'fill', ...common, paint: { 'fill-color': fillColour(shading, manifest, palette, scheme), 'fill-opacity': 0.9 } });
+    // Grey stripes over an area that fails a filter. Only the match shading has any, so the layer is clear for the others.
+    out.push({
+      id: failId(layer.id), type: 'fill', ...common,
+      paint: { 'fill-pattern': FAIL_HATCH_NAME, 'fill-opacity': shading.kind === 'match' ? failOpacity : 0 },
+    });
     for (const [name, overlay] of Object.entries(OVERLAYS) as [OverlayId, (typeof OVERLAYS)[OverlayId]][]) {
       out.push({
         id: overlayId(layer.id, name), type: 'fill', ...common,
@@ -75,10 +90,39 @@ function dataLayers(manifest: TilesManifest, shading: Shading, overlays: readonl
     });
     out.push({
       id: selectedId(layer.id), type: 'line', ...common, filter: noneSelected,
-      paint: { 'line-color': '#74355f', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2, 14, 4] },
+      paint: { 'line-color': dark ? '#cf86b8' : '#74355f', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2, 14, 4] },
     });
   });
   return out;
+}
+
+export const PINS_SOURCE = 'pins';
+
+/** A circle on the ground, `km` from the centre, as a polygon (the map has no distance circle of its own). */
+export function ringPolygon(lat: number, lng: number, km: number, steps = 64): number[][] {
+  const ring: number[][] = [];
+  const earth = 6371;
+  for (let i = 0; i <= steps; i++) {
+    const bearing = (i / steps) * 2 * Math.PI;
+    const d = km / earth;
+    const la = (lat * Math.PI) / 180;
+    const lo = (lng * Math.PI) / 180;
+    const lat2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(bearing));
+    const lng2 = lo + Math.atan2(Math.sin(bearing) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(lat2));
+    ring.push([(lng2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
+  }
+  return ring;
+}
+
+/** The pins: each a point with a label, and a ring at its distance. */
+export function pinsGeoJson(pins: readonly Pin[]) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: pins.flatMap((pin) => [
+      { type: 'Feature' as const, properties: { kind: 'point', label: `${pin.label} · ${pin.maxKm} km` }, geometry: { type: 'Point' as const, coordinates: [pin.lng, pin.lat] } },
+      { type: 'Feature' as const, properties: { kind: 'ring' }, geometry: { type: 'LineString' as const, coordinates: ringPolygon(pin.lat, pin.lng, pin.maxKm) } },
+    ]),
+  };
 }
 
 export const USER_SOURCE = 'user';
@@ -88,14 +132,26 @@ export const userPoint = (lng: number, lat: number) => ({
   features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: [lng, lat] } }],
 });
 
-export function buildStyle(manifest: TilesManifest, base: URL, origin: string, shading: Shading, overlays: readonly OverlayId[]): StyleSpecification {
+export function buildStyle(manifest: TilesManifest, base: URL, origin: string, shading: Shading, overlays: readonly OverlayId[], palette: PaletteName, pins: readonly Pin[], scheme: Scheme): StyleSpecification {
   const tiles = (file: string) => `pmtiles://${new URL(file, base).href}`;
-  const basemap = basemapLayers('basemap', namedFlavor('light'), { lang: 'en' }) as LayerSpecification[];
+  const basemap = basemapLayers('basemap', namedFlavor(scheme), { lang: 'en' }) as LayerSpecification[];
+  const dark = scheme === 'dark';
+  const plum = dark ? '#cf86b8' : '#74355f';
   const at = basemap.findIndex((layer) => layer.id === SOURCE_LAYER_BEFORE);
   const index = at === -1 ? basemap.length : at;
   const mask: LayerSpecification[] = [
-    { id: 'coverage-mask', type: 'fill', source: 'coverage', paint: { 'fill-color': '#fcfbf9', 'fill-opacity': 0.72 } },
-    { id: 'coverage-edge', type: 'line', source: 'coverage', paint: { 'line-color': '#74355f', 'line-width': 1.5, 'line-dasharray': [3, 2] } },
+    { id: 'coverage-mask', type: 'fill', source: 'coverage', paint: { 'fill-color': dark ? '#151917' : '#fcfbf9', 'fill-opacity': 0.72 } },
+    { id: 'coverage-edge', type: 'line', source: 'coverage', paint: { 'line-color': plum, 'line-width': 1.5, 'line-dasharray': [3, 2] } },
+  ];
+  // "Near places I care about": a ring at each distance and a labelled marker (told apart by shape, not colour).
+  const pinLayers: LayerSpecification[] = [
+    { id: 'pin-ring', type: 'line', source: PINS_SOURCE, filter: ['==', ['get', 'kind'], 'ring'], paint: { 'line-color': plum, 'line-width': 2, 'line-dasharray': [2, 2] } },
+    { id: 'pin-dot', type: 'circle', source: PINS_SOURCE, filter: ['==', ['get', 'kind'], 'point'], paint: { 'circle-radius': 7, 'circle-color': plum, 'circle-stroke-color': dark ? '#151917' : '#ffffff', 'circle-stroke-width': 3 } },
+    {
+      id: 'pin-label', type: 'symbol', source: PINS_SOURCE, filter: ['==', ['get', 'kind'], 'point'],
+      layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-allow-overlap': true },
+      paint: { 'text-color': dark ? '#ecefec' : '#1f2421', 'text-halo-color': dark ? '#151917' : '#ffffff', 'text-halo-width': 2 },
+    },
   ];
   // Where the visitor is, if they asked for it: a blue dot with a white ring, above everything.
   const you: LayerSpecification[] = [
@@ -105,14 +161,15 @@ export function buildStyle(manifest: TilesManifest, base: URL, origin: string, s
   return {
     version: 8,
     glyphs: `${origin}/map-assets/fonts/{fontstack}/{range}.pbf`,
-    sprite: `${origin}/map-assets/sprites/light`,
+    sprite: `${origin}/map-assets/sprites/${scheme}`,
     sources: {
       basemap: { type: 'vector', url: tiles(manifest.basemap.file), maxzoom: manifest.basemap.maxZoom },
       areas: { type: 'vector', url: tiles(manifest.areas.file), promoteId: metrics.tiles.id_property },
       coverage: { type: 'geojson', data: maskGeoJson(manifest.areas.bounds) },
       [USER_SOURCE]: { type: 'geojson', data: noUser },
+      [PINS_SOURCE]: { type: 'geojson', data: pinsGeoJson(pins) },
     },
-    layers: [...basemap.slice(0, index), ...dataLayers(manifest, shading, overlays), ...basemap.slice(index), ...mask, ...you],
+    layers: [...basemap.slice(0, index), ...dataLayers(manifest, shading, overlays, palette, scheme), ...basemap.slice(index), ...mask, ...pinLayers, ...you],
   };
 }
 
@@ -133,5 +190,23 @@ export function hatchImage(size = 16): ImageData {
   };
   stripe(5, '#ffffff');
   stripe(2.5, OVERLAYS.flood.colour);
+  return context.getImageData(0, 0, size, size);
+}
+
+/** The stripes over an area that fails a filter: a thin grey line on a pale background, so it reads as "not available". */
+export function failHatchImage(scheme: Scheme = 'light', size = 12): ImageData {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = failColour(scheme);
+  context.fillRect(0, 0, size, size);
+  context.strokeStyle = scheme === 'dark' ? '#7d8581' : '#8c8c8c';
+  context.lineWidth = 1.5;
+  context.beginPath();
+  for (const shift of [-size, 0, size]) {
+    context.moveTo(shift, size + 1);
+    context.lineTo(shift + size + 1, -1);
+  }
+  context.stroke();
   return context.getImageData(0, 0, size, size);
 }

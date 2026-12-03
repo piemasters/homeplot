@@ -16,7 +16,7 @@ export const features = {
     "category": "map",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "map_layers": {
     "name": "Map layers",
@@ -25,7 +25,7 @@ export const features = {
     "category": "map",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "price_layers": {
     "name": "House prices and sold prices on the map",
@@ -63,7 +63,7 @@ export const features = {
     "category": "map",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "ranked_list": {
     "name": "Your 20 best-matching areas",
@@ -72,7 +72,7 @@ export const features = {
     "category": "search",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "near_places": {
     "name": "Places you care about",
@@ -82,7 +82,7 @@ export const features = {
     "type": "limit",
     "unit": "place",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "compare_within": {
     "name": "Compare in England or your region",
@@ -91,7 +91,7 @@ export const features = {
     "category": "search",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "starting_profiles": {
     "name": "Starting profiles",
@@ -100,7 +100,7 @@ export const features = {
     "category": "search",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "shortlist": {
     "name": "Shortlist",
@@ -109,7 +109,7 @@ export const features = {
     "category": "saved",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "summary_reports": {
     "name": "Area and street summaries",

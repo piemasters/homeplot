@@ -1,6 +1,11 @@
 import { metrics } from './generated/metrics';
 
 export type PaletteName = keyof typeof metrics.legend.palettes;
+export type Scheme = 'light' | 'dark';
+
+/** The grey for an area with no figure, and for one that fails a filter, on a light or a dark map. */
+export const noDataColour = (scheme: Scheme = 'light'): string => (scheme === 'dark' ? metrics.legend.no_data_dark : metrics.legend.no_data);
+export const failColour = (scheme: Scheme = 'light'): string => (scheme === 'dark' ? metrics.legend.fail_dark : metrics.legend.fail);
 
 export interface Band {
   min: number;
@@ -21,13 +26,13 @@ export function bands(palette: PaletteName = 'default'): Band[] {
 }
 
 /** A MapLibre colour rule for a 0–100 score held in a feature property, using the same bands as `bandFor`. */
-export function scoreColourExpression(property: string, palette: PaletteName = 'default'): unknown[] {
+export function scoreColourExpression(property: string, palette: PaletteName = 'default', scheme: Scheme = 'light'): unknown[] {
   const [first, ...rest] = bands(palette);
   return [
     'case',
     ['has', property],
     ['step', ['get', property], first!.colour, ...rest.flatMap((band) => [band.min, band.colour])],
-    metrics.legend.no_data,
+    noDataColour(scheme),
   ];
 }
 

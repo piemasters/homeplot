@@ -7,17 +7,17 @@ Generated from `packages/shared/features.yaml` and `plans.yaml`. Do not edit: ru
 | Feature | Description | Status | Cost | Free | Find Starter | Find Premium | My Home Starter | My Home Premium | Find + My Home Starter | Find + My Home Premium |
 |---|---|---|---|---|---|---|---|---|---|---|
 | **Area map** `area_map` | Colour each area on the map by one measure and show its value when tapped. | beta | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Colour-coded match map** `match_engine` | Every area shaded by how well it fits what you want. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Map layers** `map_layers` | Recorded crime, schools, transport, flooding, green space, conservation areas and amenities, with search. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Colour-coded match map** `match_engine` | Every area shaded by how well it fits what you want. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Map layers** `map_layers` | Recorded crime, schools, transport, flooding, green space, conservation areas and amenities, with search. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **House prices and sold prices on the map** `price_layers` | Shade areas by price and see what homes nearby sold for. | planned | low |  | ✓ | ✓ |  |  | ✓ | ✓ |
 | **Planning applications layer** `planning_layer` | Planning applications near you on the map. National data is still incomplete. | planned | low |  |  | ✓ |  |  |  | ✓ |
 | **Property boundaries** `plot_boundaries` | Indicative boundaries at street level, with plot size. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Why this colour?** `area_panel` | What each of your priorities contributes to an area. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Your 20 best-matching areas** `ranked_list` | A ranked list with each area’s strengths and weak points, and share by link. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Places you care about** `near_places` | Only show areas within reach of your places. | planned | none | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
-| **Compare in England or your region** `compare_within` | Rank areas against all of England or their own region. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Starting profiles** `starting_profiles` | A useful map in one tap, then adjust it. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Shortlist** `shortlist` | Save favourite areas and plots, with notes, in this browser. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Why this colour?** `area_panel` | What each of your priorities contributes to an area. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Your 20 best-matching areas** `ranked_list` | A ranked list with each area’s strengths and weak points, and share by link. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Places you care about** `near_places` | Only show areas within reach of your places. | live | none | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
+| **Compare in England or your region** `compare_within` | Rank areas against all of England or their own region. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Starting profiles** `starting_profiles` | A useful map in one tap, then adjust it. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Shortlist** `shortlist` | Save favourite areas and plots, with notes, in this browser. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Area and street summaries** `summary_reports` | The key figures for any area or street. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Full street and property reports** `full_reports` | Every chart, table and record behind the key figures. | planned | low |  | ✓ | ✓ |  |  | ✓ | ✓ |
 | **PDF report downloads** `pdf_reports` | Download a street or property report as an A4 PDF. | planned | metered |  | 5 / month | 30 / month |  |  | 5 / month | 30 / month |

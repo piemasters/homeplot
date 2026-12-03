@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { catchOutside, type Sent } from './outside';
 
-const SECRET = '?near=51.3755,-0.0925';
+const SECRET = '?p=balanced&near=51.3755,-0.0925';
+const HOME = '/?p=balanced'; // a link that already carries criteria, so the first-visit question isn't asked
 const analytics = (sent: Sent[]) => sent.filter((s) => s.host === 'analytics');
 const ready = (page: Page) => expect(page.locator('[data-status="ready"]')).toBeVisible({ timeout: 30_000 });
 const tapArea = async (page: Page) => {
@@ -14,7 +15,7 @@ const banner = (page: Page) => page.getByRole('region', { name: 'Analytics choic
 
 test('sends no analytics, and stores nothing, before consent', async ({ page, context }) => {
   const sent = await catchOutside(page);
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   await expect(banner(page)).toBeVisible();
   await tapArea(page);
@@ -26,7 +27,7 @@ test('sends no analytics, and stores nothing, before consent', async ({ page, co
 
 test('sends nothing after “No thanks”, and remembers the answer', async ({ page }) => {
   const sent = await catchOutside(page);
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   await banner(page).getByRole('button', { name: 'No thanks' }).click();
   await expect(banner(page)).toBeHidden();
@@ -69,7 +70,7 @@ test('lets the answer be changed, stops sending and deletes what was stored', as
   await expect(page.getByRole('status')).toHaveText('Analytics is off.');
   await page.waitForTimeout(4000);
   sent.length = 0;
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   await tapArea(page);
   await page.waitForTimeout(4000);
@@ -78,7 +79,7 @@ test('lets the answer be changed, stops sending and deletes what was stored', as
   // And it works again if allowed a second time.
   await page.goto('/privacy');
   await page.getByRole('button', { name: 'Allow analytics' }).click();
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   await tapArea(page);
   await expect.poll(() => analytics(sent).some((s) => s.body.includes('area_opened')), { timeout: 15_000 }).toBe(true);
@@ -109,7 +110,7 @@ test('has no automatically detectable accessibility problems on the privacy page
   await catchOutside(page);
   await page.goto('/privacy');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   await expect(banner(page)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

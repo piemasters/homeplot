@@ -31,7 +31,10 @@ export const metrics = {
         "#0e3f7a"
       ]
     },
-    "no_data": "#d4d4d4"
+    "no_data": "#d4d4d4",
+    "fail": "#ebebeb",
+    "no_data_dark": "#59605c",
+    "fail_dark": "#363c39"
   },
   "criteria": {
     "levels": [
@@ -40,6 +43,7 @@ export const metrics = {
       "Important",
       "Essential"
     ],
+    "min_match": 35,
     "near_places_max_km": 25
   },
   "overall": {
@@ -539,11 +543,29 @@ export const metrics = {
       }
     ],
     "properties": {
+      "schools": "schools",
+      "schools_region": "schools_region",
+      "safety": "safety",
+      "safety_region": "safety_region",
+      "transport": "transport",
+      "transport_region": "transport_region",
+      "amenities": "amenities",
+      "amenities_region": "amenities_region",
       "greenspace": "greenspace",
       "greenspace_region": "greenspace_region",
+      "deprivation": "deprivation",
+      "deprivation_region": "deprivation_region",
       "flood_zone": "fz",
       "surface_water_risk": "sw",
       "nearest_station_m": "st",
+      "flood_zone_best": "fzb",
+      "surface_water_risk_best": "swb",
+      "nearest_station_best_m": "stb",
+      "in_conservation_area_best": "cvb",
+      "lat": "lat",
+      "lng": "lng",
+      "name": "nm",
+      "street": "sn",
       "in_conservation_area": "cv",
       "population": "pop"
     },

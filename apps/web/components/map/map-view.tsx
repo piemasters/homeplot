@@ -1,10 +1,10 @@
 'use client';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { areaFigures, metrics, type AreaFigures, type TilesManifest } from '@app/shared';
+import { areaFigures, matchArea, metrics, stateOf, type AreaFigures, type Criteria, type PaletteName, type Scheme, type TilesManifest } from '@app/shared';
 import type { GeoJSONSource, IControl, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
-import { buildStyle, fillColour, noUser, USER_SOURCE, userPoint, fillId, hatchImage, HATCH_NAME, OVERLAYS, overlayId, selectedId, type OverlayId, type Shading } from '@/lib/map-style';
+import { buildStyle, failHatchImage, failId, failOpacity, fillColour, FAIL_HATCH_NAME, MATCH_STATE, noUser, PINS_SOURCE, pinsGeoJson, USER_SOURCE, userPoint, fillId, hatchImage, HATCH_NAME, OVERLAYS, overlayId, selectedId, type OverlayId, type Shading } from '@/lib/map-style';
 import { reportError } from '@/lib/errors';
 
 export interface FlyTarget {
@@ -20,6 +20,11 @@ interface Props {
   tilesBase: URL;
   shading: Shading;
   overlays: readonly OverlayId[];
+  /** What the visitor asked for. The match is worked out here, in the browser, for every area the map has loaded. */
+  criteria: Criteria | null;
+  palette: PaletteName;
+  /** Light or dark. Changing it draws the map again, as the background map is a different style. */
+  scheme: Scheme;
   selectedCode: string | null;
   flyTo: FlyTarget | null;
   /** Where the visitor is, once they've asked for it. */
@@ -31,6 +36,8 @@ interface Props {
   onReady: () => void;
   onFailed: () => void;
   onSelect: (area: AreaFigures | null) => void;
+  /** The areas in view, whenever they change, for the ranked list. */
+  onAreas: (inView: AreaFigures[], loaded: AreaFigures[]) => void;
 }
 
 const idProperty = metrics.tiles.id_property;
@@ -39,12 +46,15 @@ interface State {
   shading: Shading;
   overlays: readonly OverlayId[];
   selectedCode: string | null;
+  palette: PaletteName;
+  scheme: Scheme;
 }
 
 /** Shading, overlays and the selected outline are changed in place, so the map doesn't reload. */
-function applyState(map: MapLibreMap, manifest: TilesManifest, { shading, overlays, selectedCode }: State) {
+function applyState(map: MapLibreMap, manifest: TilesManifest, { shading, overlays, selectedCode, palette, scheme }: State) {
   for (const layer of manifest.areas.layers) {
-    map.setPaintProperty(fillId(layer.id), 'fill-color', fillColour(shading, manifest));
+    map.setPaintProperty(fillId(layer.id), 'fill-color', fillColour(shading, manifest, palette, scheme));
+    map.setPaintProperty(failId(layer.id), 'fill-opacity', shading.kind === 'match' ? failOpacity : 0);
     for (const name of Object.keys(OVERLAYS) as OverlayId[]) {
       map.setLayoutProperty(overlayId(layer.id, name), 'visibility', overlays.includes(name) ? 'visible' : 'none');
     }
@@ -69,21 +79,30 @@ function locateControl(onClick: () => void): IControl {
   return { onAdd: () => container, onRemove: () => container.remove() };
 }
 
+function showPins(map: MapLibreMap, criteria: Criteria | null) {
+  (map.getSource(PINS_SOURCE) as GeoJSONSource | undefined)?.setData(pinsGeoJson(criteria?.filters.pins ?? []));
+}
+
 function showUser(map: MapLibreMap, location: { lng: number; lat: number } | null) {
   (map.getSource(USER_SOURCE) as GeoJSONSource | undefined)?.setData(location ? userPoint(location.lng, location.lat) : noUser);
 }
 
 /** The map itself: draws the basemap and the areas, and reports taps. Everything it shows comes from its props. */
-export function MapView({ manifest, tilesBase, shading, overlays, selectedCode, flyTo, userLocation, bottomOffset, onLocate, onReady, onFailed, onSelect }: Props) {
+export function MapView({ manifest, tilesBase, shading, overlays, criteria, palette, scheme, selectedCode, flyTo, userLocation, bottomOffset, onLocate, onReady, onFailed, onSelect, onAreas }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const latest = useRef({ shading, overlays, selectedCode, onReady, onFailed, onSelect, onLocate, userLocation });
+  const latest = useRef({ shading, overlays, criteria, palette, scheme, selectedCode, onReady, onFailed, onSelect, onLocate, onAreas, userLocation });
   useEffect(() => {
-    latest.current = { shading, overlays, selectedCode, onReady, onFailed, onSelect, onLocate, userLocation };
+    latest.current = { shading, overlays, criteria, palette, scheme, selectedCode, onReady, onFailed, onSelect, onLocate, onAreas, userLocation };
   });
+  // Each area's figures as read from its tile, and the state last stored on it, so nothing is worked out or set twice.
+  const figures = useRef(new Map<string, AreaFigures>());
+  const stored = useRef(new Map<string, number>());
+  const painter = useRef<{ paint: () => void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    const painted = stored.current;
     (async () => {
       const [maplibregl, { Protocol }] = await Promise.all([import('maplibre-gl'), import('pmtiles')]);
       if (cancelled || !container.current) return;
@@ -103,7 +122,7 @@ export function MapView({ manifest, tilesBase, shading, overlays, selectedCode, 
         dragRotate: false,
         pitchWithRotate: false,
         attributionControl: false,
-        style: buildStyle(manifest, tilesBase, window.location.origin, latest.current.shading, latest.current.overlays),
+        style: buildStyle(manifest, tilesBase, window.location.origin, latest.current.shading, latest.current.overlays, latest.current.palette, latest.current.criteria?.filters.pins ?? [], latest.current.scheme),
       });
       map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: manifest.attribution.join(' · ') }), 'bottom-right');
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -115,9 +134,51 @@ export function MapView({ manifest, tilesBase, shading, overlays, selectedCode, 
       // The stripe pattern is drawn when a layer first asks for it.
       map.on('styleimagemissing', (event) => {
         if (event.id === HATCH_NAME && !map.hasImage(event.id)) map.addImage(event.id, hatchImage());
+        if (event.id === FAIL_HATCH_NAME && !map.hasImage(event.id)) map.addImage(event.id, failHatchImage(latest.current.scheme));
       });
 
-      const fills = manifest.areas.layers.map((layer) => fillId(layer.id));
+      // The match (D27): worked out in the browser with the shared scoring function for every area in the tiles loaded so far,
+      // and stored on each area as a state that one fixed paint rule reads. Areas in tiles that arrive later are coloured as they come.
+      const layerIds = manifest.areas.layers.map((layer) => layer.id);
+      const fillIds = layerIds.map(fillId);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const paint = () => {
+        const { criteria: c } = latest.current;
+        if (!c) return;
+        for (const layer of layerIds) {
+          for (const feature of map.querySourceFeatures('areas', { sourceLayer: layer })) {
+            const code = String(feature.properties[idProperty] ?? '');
+            if (!code) continue;
+            let area = figures.current.get(code);
+            if (!area) figures.current.set(code, (area = areaFigures(feature.properties)));
+            const state = stateOf(matchArea(area, c)) ?? -1;
+            if (stored.current.get(code) === state) continue;
+            stored.current.set(code, state);
+            map.setFeatureState({ source: 'areas', sourceLayer: layer, id: code }, { [MATCH_STATE]: state });
+          }
+        }
+        // The areas in view, for the ranked list.
+        const seen = new Set<string>();
+        const inView: AreaFigures[] = [];
+        for (const feature of map.queryRenderedFeatures({ layers: fillIds })) {
+          const code = String(feature.properties[idProperty] ?? '');
+          const area = figures.current.get(code);
+          if (area && !seen.has(code)) {
+            seen.add(code);
+            inView.push(area);
+          }
+        }
+        latest.current.onAreas(inView, [...figures.current.values()].filter((area) => area.level === 'oa'));
+      };
+      const soon = () => {
+        clearTimeout(timer);
+        timer = setTimeout(paint, 80);
+      };
+      painter.current = { paint: soon };
+      map.on('sourcedata', (event) => { if (event.sourceId === 'areas' && event.dataType === 'source') soon(); });
+      map.on('moveend', soon);
+
+      const fills = fillIds;
       const select = (point: [number, number]) => {
         const [feature] = map.queryRenderedFeatures(point, { layers: fills });
         latest.current.onSelect(feature ? areaFigures(feature.properties) : null);
@@ -135,6 +196,8 @@ export function MapView({ manifest, tilesBase, shading, overlays, selectedCode, 
       map.once('idle', () => {
         applyState(map, manifest, latest.current); // catches changes made while the map was loading
         showUser(map, latest.current.userLocation);
+        showPins(map, latest.current.criteria);
+        painter.current?.paint();
         // The credits start folded behind an info button, so they don't cover the search box. They're one tap away.
         container.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
         latest.current.onReady();
@@ -145,15 +208,25 @@ export function MapView({ manifest, tilesBase, shading, overlays, selectedCode, 
     });
     return () => {
       cancelled = true;
+      painter.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
+      painted.clear();
     };
-  }, [manifest, tilesBase]);
+  }, [manifest, tilesBase, scheme]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.isStyleLoaded()) applyState(map, manifest, { shading, overlays, selectedCode });
-  }, [manifest, shading, overlays, selectedCode]);
+    if (map?.isStyleLoaded()) applyState(map, manifest, { shading, overlays, selectedCode, palette, scheme });
+  }, [manifest, shading, overlays, selectedCode, palette, scheme]);
+
+  // New criteria: every stored state is out of date, so each area is worked out again.
+  useEffect(() => {
+    stored.current.clear();
+    painter.current?.paint();
+    const map = mapRef.current;
+    if (map?.isStyleLoaded()) showPins(map, criteria);
+  }, [criteria]);
 
   useEffect(() => {
     const map = mapRef.current;

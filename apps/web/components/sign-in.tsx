@@ -14,7 +14,7 @@ const PROBLEMS: Record<Exclude<Outcome, 'ok'>, string> = {
   failed: 'Something went wrong. Check your connection and try again.',
 };
 
-const field = 'min-h-12 w-full rounded-2xl border border-muted-foreground bg-white px-4 text-base';
+const field = 'min-h-12 w-full rounded-2xl border border-muted-foreground bg-card px-4 text-base';
 
 export function SignIn({ allowSignUp }: { allowSignUp: boolean }) {
   const [step, setStep] = useState<Step>({ name: 'checking' });

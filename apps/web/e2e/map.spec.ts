@@ -2,9 +2,16 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { catchOutside } from './outside';
 
-// The test map files hold one square area in the middle of the map: green-space score 72 (England) and 40 (region),
-// terraced houses at £450,000 from 12 sales in the neighbourhood, flood zone 3 and surface-water risk 1.
+// The test map files hold three small areas side by side (see etl/make_fixtures.py). The middle one, "Middleton": green-space
+// score 72 (England) and 40 (region), terraced houses at £450,000 from 12 sales in the neighbourhood, flood zone 3 and
+// surface-water risk 1. "Eastbourne Park" to its east scores higher and has flood zone 1; "Westfold" to the west scores lower.
+// A link that already carries criteria skips the first-visit question.
+const HOME = '/?p=balanced';
 const ready = (page: Page) => expect(page.locator('[data-status="ready"]')).toBeVisible({ timeout: 30_000 });
+async function openLayers(page: Page, isMobile: boolean) {
+  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
+  else await page.getByRole('complementary', { name: 'Panels' }).getByRole('tab', { name: 'Layers' }).click();
+}
 const tapMiddle = async (page: Page) => {
   const box = (await page.locator('canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -15,14 +22,46 @@ test.beforeEach(async ({ page }) => {
   await catchOutside(page);
 });
 
-test('draws the map and shows an area’s figures when tapped', async ({ page }) => {
-  await page.goto('/');
+const sidePanel = (page: Page) => page.getByRole('complementary', { name: 'Panels' });
+/** The criteria, in the side panel on a large screen and in a dialog on a phone. */
+async function openCriteria(page: Page, isMobile: boolean) {
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Criteria' }).click();
+    return page.getByRole('dialog', { name: 'What matters to you?' });
+  }
+  await sidePanel(page).getByRole('tab', { name: 'Criteria' }).click();
+  return sidePanel(page);
+}
+const closeCriteria = async (page: Page, isMobile: boolean) => {
+  if (isMobile) await page.getByRole('dialog', { name: 'What matters to you?' }).getByRole('button', { name: 'Done', exact: true }).first().click();
+};
+/** Flies to the test area (zoom 14, where all three small areas are drawn) by searching a postcode. */
+async function goToAreas(page: Page) {
+  await page.route('https://api.postcodes.io/**', (route) =>
+    route.fulfill({ json: { status: 200, result: { latitude: 51.3, longitude: 0, postcode: 'CR0 1AA', admin_district: 'Croydon' } }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await page.getByRole('search').getByLabel('Place or postcode').fill('cr01aa');
+  await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
+  await page.waitForTimeout(1500);
+}
+/** The list of matches: a tab of the side panel on a large screen, the Matches page on a phone. */
+async function openMatches(page: Page, isMobile: boolean) {
+  if (isMobile) await page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: 'Matches' }).click();
+  else await sidePanel(page).getByRole('tab', { name: 'Matches' }).click();
+  return page.getByRole('region', { name: 'Matches' });
+}
+
+test('draws the map in the match colours and shows an area’s figures when tapped', async ({ page }) => {
+  await page.goto(HOME);
   await ready(page);
-  await expect(page.getByText('darker is more')).toBeVisible();
+  await expect(page.getByText('darker is closer')).toBeVisible();
+  await expect(page.getByText('Fails', { exact: true })).toBeVisible();
   await expect(page.getByText('Made-up test data')).toBeAttached(); // data credits
   await tapMiddle(page);
-  await expect(panel(page)).toContainText('72 out of 100');
-  await expect(panel(page)).toContainText('Within its region: 40 out of 100');
+  await expect(panel(page).getByRole('heading', { level: 2 })).toContainText('Middleton'); // the nearest place
+  await expect(panel(page)).toContainText('Match 68%'); // balanced: schools 80, safety 60, transport 90, amenities 40, green space 72
+  await expect(panel(page)).toContainText('Why this colour?');
+  await expect(panel(page)).toContainText('Schools');
+  await expect(panel(page)).toContainText('Scores are 0 to 100 compared with all of England');
   await expect(panel(page)).toContainText('£450,000');
   await expect(panel(page)).toContainText('based on 12 sales in the neighbourhood');
   await expect(panel(page)).toContainText('Not enough sales'); // the test area has no detached or semi-detached figure
@@ -32,8 +71,22 @@ test('draws the map and shows an area’s figures when tapped', async ({ page })
   await expect(panel(page)).toBeHidden();
 });
 
+test('shows the green-space score when the map is coloured by it', async ({ page, isMobile }) => {
+  await page.goto(HOME);
+  await ready(page);
+  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
+  else await sidePanel(page).getByRole('tab', { name: 'Layers' }).click();
+  const layers = isMobile ? page.getByRole('dialog', { name: 'Layers' }) : sidePanel(page);
+  await layers.getByLabel('Green space score').check();
+  if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('darker is more')).toBeVisible();
+  await tapMiddle(page);
+  await expect(panel(page)).toContainText('72 out of 100');
+  await expect(panel(page)).toContainText('Within its region: 40 out of 100');
+});
+
 test('works from the keyboard', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   await page.locator('canvas').focus();
   await page.keyboard.press('Enter');
@@ -43,10 +96,10 @@ test('works from the keyboard', async ({ page }) => {
 });
 
 test('changes what the map is coloured by, and what is drawn on top', async ({ page, isMobile }) => {
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
-  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
-  const layers = isMobile ? page.getByRole('dialog', { name: 'Layers' }) : page.getByRole('complementary', { name: 'Layers' });
+  await openLayers(page, isMobile);
+  const layers = isMobile ? page.getByRole('dialog', { name: 'Layers' }) : sidePanel(page);
   await layers.getByLabel('Median house price').check();
   await layers.getByLabel('Flood zones 2 and 3').check();
   await layers.getByLabel('Surface water risk: medium or high').check();
@@ -66,10 +119,10 @@ test('changes what the map is coloured by, and what is drawn on top', async ({ p
 });
 
 test('shows the price of any types of home switched on together', async ({ page, isMobile }) => {
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
-  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
-  const layers = isMobile ? page.getByRole('dialog', { name: 'Layers' }) : page.getByRole('complementary', { name: 'Layers' });
+  await openLayers(page, isMobile);
+  const layers = isMobile ? page.getByRole('dialog', { name: 'Layers' }) : sidePanel(page);
   await layers.getByLabel('Median house price').check();
   const types = layers.getByRole('group', { name: 'Types of home' });
   const on = (name: string) => expect(types.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -77,9 +130,10 @@ test('shows the price of any types of home switched on together', async ({ page,
   // Everything is on to begin with.
   for (const name of ['All', 'Detached', 'Semi-detached', 'Terraced', 'Flats']) await on(name);
 
-  // Flats alone. The last type can't be switched off.
-  for (const name of ['Detached', 'Semi-detached', 'Terraced']) await types.getByRole('button', { name, exact: true }).click();
-  await off('All');
+  // From "All", choosing a type picks just that one. The last type can't be switched off.
+  await types.getByRole('button', { name: 'Flats', exact: true }).click();
+  await on('Flats');
+  for (const name of ['All', 'Detached', 'Semi-detached', 'Terraced']) await off(name);
   await types.getByRole('button', { name: 'Flats', exact: true }).click({ force: true }); // it's marked unavailable, so a click does nothing
   await on('Flats');
   if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
@@ -89,10 +143,10 @@ test('shows the price of any types of home switched on together', async ({ page,
   await expect(panel(page)).toContainText('Based on 99+ sales in this area');
 
   // Detached and semi-detached together have no price in this area, and the panel says so.
-  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
-  await types.getByRole('button', { name: 'Detached', exact: true }).click();
+  await openLayers(page, isMobile);
+  await types.getByRole('button', { name: 'Detached', exact: true }).click(); // adds to flats
   await types.getByRole('button', { name: 'Semi-detached', exact: true }).click();
-  await types.getByRole('button', { name: 'Flats', exact: true }).click();
+  await types.getByRole('button', { name: 'Flats', exact: true }).click(); // takes flats off
   if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('Median price: detached and semi-detached · darker is dearer')).toBeVisible();
   await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Median price, detached and semi-detached: not enough sales');
@@ -102,7 +156,7 @@ test('shows the price of any types of home switched on together', async ({ page,
   await expect(panel(page).getByRole('listitem').nth(1)).toContainText('£525,000');
 
   // "All" puts everything back.
-  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
+  await openLayers(page, isMobile);
   await types.getByRole('button', { name: 'All', exact: true }).click();
   await on('Semi-detached');
   if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
@@ -115,7 +169,7 @@ test.describe('show my location', () => {
       await page.context().grantPermissions(['geolocation']);
       await page.context().setGeolocation(at);
     }
-    await page.goto('/');
+    await page.goto(HOME);
     await ready(page);
     await page.getByRole('button', { name: 'Show my location' }).click();
   };
@@ -143,7 +197,7 @@ test('finds a place and says so when it is outside the preview', async ({ page }
       : { latitude: 52.48, longitude: -1.9, postcode: 'B1 1AA', admin_district: 'Birmingham' };
     return route.fulfill({ json: { status: 200, result: where }, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   const search = page.getByRole('search');
   await search.getByLabel('Place or postcode').fill('cr01aa');
@@ -158,7 +212,7 @@ test('finds a place and says so when it is outside the preview', async ({ page }
 
 test('says so when nothing matches a search', async ({ page }) => {
   await page.route('https://api.postcodes.io/**', (route) => route.fulfill({ status: 404, json: { status: 404, error: 'Postcode not found' }, headers: { 'Access-Control-Allow-Origin': '*' } }));
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   await page.getByLabel('Place or postcode').fill('ZZ9 9ZZ');
   await page.getByRole('button', { name: 'Search' }).click();
@@ -166,17 +220,20 @@ test('says so when nothing matches a search', async ({ page }) => {
 });
 
 test('has the main navigation, and its pages that are not built yet say so', async ({ page, isMobile }) => {
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
   await expect(nav.getByRole('link', { name: 'Map' })).toHaveAttribute('aria-current', 'page');
   await nav.getByRole('link', { name: 'Matches' }).click();
-  await expect(page.getByRole('heading', { name: 'Matches' })).toBeVisible();
-  await page.getByRole('link', { name: 'Back to the map' }).click();
-  await ready(page);
+  await expect(nav.getByRole('link', { name: 'Matches' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('region', { name: 'Matches' })).toBeVisible();
+  expect(page.url()).toContain('p=balanced'); // the criteria go with the visitor
+  await nav.getByRole('link', { name: 'Map' }).click();
+  await expect(page.locator('[data-status="ready"]')).toBeVisible(); // the same map, not a new one
   if (isMobile) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'More' }).click();
     await expect(page.getByRole('heading', { name: 'More' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Settings/ })).toHaveAttribute('href', '/settings');
     // Your account first, privacy last.
     const rows = page.getByRole('main').getByRole('listitem');
     await expect(rows.first()).toContainText('Your account');
@@ -185,7 +242,7 @@ test('has the main navigation, and its pages that are not built yet say so', asy
 });
 
 test('has no automatically detectable accessibility problems', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(HOME);
   await ready(page);
   await page.locator('canvas').focus();
   await page.keyboard.press('Enter');
@@ -196,11 +253,302 @@ test('has no automatically detectable accessibility problems', async ({ page }) 
 
 test('says so when the map file list can’t be loaded', async ({ page }) => {
   await page.route('**/tiles.json', (route) => route.fulfill({ status: 500 }));
-  await page.goto('/');
+  await page.goto(HOME);
   // Next.js adds its own hidden alert region, so pick ours by its text.
   await expect(page.getByRole('alert').filter({ hasText: 'couldn’t be loaded' })).toBeVisible();
   // Trying again, once the list is reachable, draws the map.
   await page.unroute('**/tiles.json');
   await page.getByRole('button', { name: 'Try again' }).click();
   await ready(page);
+});
+
+test('the map credits open above the legend and can be closed', async ({ page }) => {
+  await page.goto(HOME);
+  await ready(page);
+  await page.locator('.maplibregl-ctrl-attrib-button').click();
+  const credits = page.locator('.maplibregl-ctrl-attrib');
+  await expect(credits).toContainText('Made-up test data');
+  // Nothing is drawn over the credits: what's at the middle of the box is the box.
+  const covered = await credits.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !top || !el.contains(top);
+  });
+  expect(covered).toBe(false);
+  await page.locator('.maplibregl-ctrl-attrib-button').click();
+  await expect(credits).not.toHaveClass(/compact-show/);
+});
+
+test.describe('light and dark', () => {
+  test('follows the device, and can be set to light or dark and remembered', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/settings');
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
+    await expect(page.getByText('Your device is set to dark colours, so that’s what you’re seeing.')).toBeVisible();
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(await background()).toBe('rgb(21, 25, 23)');
+    await page.getByText('Light', { exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light');
+    expect(await background()).toBe('rgb(252, 251, 249)');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light'); // remembered, even though the device is dark
+    await page.getByText('System', { exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
+    expect(await page.evaluate(() => Object.keys(localStorage))).not.toContain('color-scheme'); // back to following the device
+  });
+
+  test('draws the map and passes the accessibility checks in dark colours', async ({ page, isMobile }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(HOME);
+    await ready(page);
+    await expect(page.getByText('darker is closer')).toBeVisible();
+    await tapMiddle(page);
+    await expect(panel(page)).toContainText('Match 68%');
+    await openLayers(page, isMobile);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+});
+
+test.describe('the match engine', () => {
+  test('asks a first-time visitor what matters, then remembers it in the address', async ({ page }) => {
+    await page.goto('/');
+    await ready(page);
+    const question = page.getByRole('dialog', { name: 'What matters most?' });
+    await expect(question).toBeVisible();
+    await question.getByText('Schools first').click();
+    await question.getByLabel(/Budget/).selectOption('500000');
+    await question.getByRole('button', { name: 'Show me the map' }).click();
+    await expect(question).toBeHidden();
+    expect(page.url()).toContain('p=schools');
+    expect(page.url()).toContain('pr=dstf%3A-500000');
+    await page.reload();
+    await ready(page);
+    await expect(question).toBeHidden(); // the link carries the answer
+  });
+
+  test('greys out areas that fail a must-have and says why', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await goToAreas(page);
+    const criteria = await openCriteria(page, isMobile);
+    await criteria.getByRole('button', { name: /^River and sea flooding/ }).click();
+    await criteria.locator('#editor-flood').getByText('Lowest risk only').click();
+    await closeCriteria(page, isMobile);
+    expect(page.url()).toContain('fz=1');
+    await tapMiddle(page); // Middleton is in flood zone 3
+    await expect(panel(page).getByRole('heading', { level: 2 })).toContainText('Middleton');
+    await expect(panel(page)).toContainText('Doesn’t pass your filters');
+    await expect(panel(page)).toContainText('High river or sea flood risk (flood zone 3; you asked for the lowest risk only)');
+    await expect(panel(page)).toContainText('Its scores would otherwise be');
+  });
+
+  test('does not grey out a larger area when some part of it could pass', async ({ page }) => {
+    // The test neighbourhood is in flood zone 3 in its worst part but zone 1 in its best, so with "lowest risk only" it stays coloured.
+    await page.goto(`${HOME}&fz=1`);
+    await ready(page);
+    await tapMiddle(page);
+    await expect(panel(page)).toContainText('Match 68%');
+    await expect(panel(page)).toContainText('Some parts of this area don’t pass your must-haves. Zoom in to see which.');
+    await expect(panel(page)).toContainText('High river or sea flood risk somewhere inside');
+  });
+
+  test('lists the best matches first, and filters take areas out', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await goToAreas(page);
+    const list = await openMatches(page, isMobile);
+    const rows = list.locator('ol > li');
+    // Westfold scores 20, below the lowest a match can be (35), so it isn't listed.
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('2 matches');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('Eastbourne Park');
+    await expect(rows.nth(0)).toContainText('Near Park Road'); // the nearest street tells areas in one place apart
+    await expect(rows.nth(0)).toContainText('78%');
+    await expect(rows.nth(1)).toContainText('Middleton');
+    await expect(rows.nth(0)).toContainText('Strong: Schools');
+    await expect(rows.nth(1)).toContainText('Weaker:');
+    // A filter chip: taking flood zones 2 and 3 out leaves only the area in zone 1.
+    await page.goto(`${HOME}&fz=1`);
+    await ready(page);
+    await goToAreas(page);
+    await openMatches(page, isMobile);
+    await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('1 match');
+    await page.getByRole('button', { name: 'Remove: Lowest flood risk only' }).click();
+    await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('2 matches');
+  });
+
+  test('lists every area that passes the must-haves when nothing is marked as mattering', async ({ page, isMobile }) => {
+    await page.goto(`${HOME}&w=000000`);
+    await ready(page);
+    await goToAreas(page);
+    const list = await openMatches(page, isMobile);
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('3 matches');
+    await expect(list).toContainText('You haven’t said anything matters yet');
+    // Must-haves still apply.
+    await page.goto(`${HOME}&w=000000&fz=1`);
+    await ready(page);
+    await goToAreas(page);
+    await openMatches(page, isMobile);
+    await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('1 match');
+  });
+
+  test('opens an area from the list', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await goToAreas(page);
+    const list = await openMatches(page, isMobile);
+    await list.getByRole('button', { name: /Eastbourne Park/ }).click();
+    await expect(panel(page)).toContainText('Eastbourne Park');
+    await expect(panel(page)).toContainText('Match 78%');
+  });
+
+  test('switches to comparing within the region, and the match changes', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    const criteria = await openCriteria(page, isMobile);
+    await criteria.getByText('Within my region').click();
+    await closeCriteria(page, isMobile);
+    await expect(page.getByText('compared within the region')).toBeVisible();
+    await tapMiddle(page);
+    // The region scores of the middle area: schools 70, safety 55, transport 85, amenities 35, green space 40.
+    await expect(panel(page)).toContainText('Match 57%');
+    await expect(panel(page)).toContainText('compared with the other areas in its region');
+  });
+
+  test('keeps places you care about as a distance from each area’s centre', async ({ page, isMobile }) => {
+    // A place at the east area, half a kilometre: only that area is close enough.
+    await page.goto(`${HOME}&pin=51.3~0.011~0.5~Work`);
+    await ready(page);
+    await goToAreas(page);
+    const list = await openMatches(page, isMobile);
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('1 match');
+    await expect(list.locator('ol > li').first()).toContainText('Eastbourne Park');
+    await expect(list).toContainText('Work within 0.5 km');
+  });
+
+  test('applies a budget for the types of home chosen', async ({ page, isMobile }) => {
+    // The middle area: £525,000 for all types of home, no figure for detached and semi-detached together.
+    await page.goto(`${HOME}&pr=dstf:500000`);
+    await ready(page);
+    await goToAreas(page);
+    const list = await openMatches(page, isMobile);
+    // All types of home: east £350,000 passes; the middle £525,000 and west £800,000 are over £500,000.
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('1 match');
+    await expect(list).toContainText('up to £500k');
+  });
+
+  test('takes a price range typed in, with either end left open, and says when it can’t be read', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await goToAreas(page);
+    const criteria = await openCriteria(page, isMobile);
+    await criteria.getByRole('button', { name: /^Budget/ }).click();
+    const budget = criteria.getByRole('group', { name: 'Budget' });
+    await budget.getByLabel('From').fill('300k');
+    await budget.getByLabel('To').fill('£400,000');
+    await budget.getByLabel('To').press('Enter');
+    expect(page.url()).toContain('pr=dstf%3A300000-400000');
+    await expect(criteria.getByRole('button', { name: /^Budget/ })).toContainText('£300k to £400k');
+    // A number under 1,000 with no k or m is taken as thousands.
+    await budget.getByLabel('From').fill('250');
+    await budget.getByLabel('From').press('Enter');
+    await expect(criteria.getByRole('button', { name: /^Budget/ })).toContainText('£250k to £400k');
+    await budget.getByLabel('From').fill('300k');
+    await budget.getByLabel('From').press('Enter');
+    await budget.getByLabel('To').fill('lots');
+    await budget.getByLabel('To').press('Enter');
+    await expect(budget.getByText('Enter a price such as 650k')).toBeVisible();
+    await budget.getByLabel('To').fill('200k');
+    await budget.getByLabel('To').press('Enter');
+    await expect(budget.getByText('“From” can’t be higher than “To”.')).toBeVisible();
+    await budget.getByLabel('To').fill('');
+    await budget.getByLabel('To').press('Enter');
+    expect(page.url()).toContain('pr=dstf%3A300000-');
+    await closeCriteria(page, isMobile);
+    const list = await openMatches(page, isMobile);
+    // From £300,000 up: east (£350,000) and the middle (£525,000) pass; west (£800,000) passes too but scores too low to be a match.
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('2 matches');
+  });
+
+  test('picks one type of home when all are on, then adds and removes', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    const criteria = await openCriteria(page, isMobile);
+    await criteria.getByRole('button', { name: /^Budget/ }).click();
+    const types = criteria.getByRole('group', { name: 'Types of home' });
+    await types.getByRole('button', { name: 'Terraced', exact: true }).click();
+    await expect(types.getByRole('button', { name: 'Terraced', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    for (const name of ['All', 'Detached', 'Semi-detached', 'Flats']) await expect(types.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await types.getByRole('button', { name: 'Flats', exact: true }).click();
+    await expect(types.getByRole('button', { name: 'Flats', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(types.getByRole('button', { name: 'Terraced', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('explains each setting in an info button, and the page behind never scrolls', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    const criteria = await openCriteria(page, isMobile);
+    const about = criteria.getByRole('button', { name: 'About River and sea flooding' });
+    if (isMobile) {
+      await about.click();
+      const note = page.getByRole('dialog', { name: 'River and sea flooding' });
+      await expect(note).toContainText('Environment Agency');
+      await note.getByRole('button', { name: 'Close' }).click();
+      await expect(note).toBeHidden();
+    } else {
+      await about.hover();
+      await expect(criteria.getByRole('tooltip').filter({ hasText: 'Environment Agency' })).toBeVisible();
+    }
+    await criteria.getByRole('button', { name: 'About Schools' }).focus();
+    // Whatever is scrolled inside the panel, the page itself stays put.
+    await criteria.getByText('How much each matters').scrollIntoViewIfNeeded();
+    const scrolled = await page.evaluate(() => ({ top: document.scrollingElement!.scrollTop, over: document.scrollingElement!.scrollHeight - window.innerHeight }));
+    expect(scrolled.top).toBe(0);
+    expect(scrolled.over).toBeLessThanOrEqual(0);
+  });
+
+  test('saves areas to a shortlist with a note, on this device only', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await tapMiddle(page);
+    await panel(page).getByRole('button', { name: 'Save to shortlist' }).click();
+    await expect(panel(page).getByRole('button', { name: 'Saved to shortlist' })).toBeVisible();
+    await page.reload();
+    await ready(page);
+    const list = await openMatches(page, isMobile);
+    await list.getByRole('button', { name: /Shortlist/ }).click();
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('Shortlist · 1');
+    await list.getByLabel('Your note').fill('Near the park');
+    await list.getByLabel('Your note').blur();
+    await page.reload();
+    await ready(page);
+    await openMatches(page, isMobile);
+    await page.getByRole('region', { name: 'Matches' }).getByRole('button', { name: /Shortlist/ }).click();
+    await expect(page.getByLabel('Your note')).toHaveValue('Near the park');
+  });
+
+  test('offers a high-contrast set of colours', async ({ page, isMobile }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await openLayers(page, isMobile);
+    const layers = isMobile ? page.getByRole('dialog', { name: 'Layers' }) : sidePanel(page);
+    await layers.getByLabel('High-contrast colours').check();
+    if (isMobile) await layers.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('list').filter({ hasText: 'Fails' }).locator('li').nth(1)).toHaveCSS('background-color', 'rgb(253, 231, 37)');
+  });
+
+  test('has no automatically detectable accessibility problems in the criteria, the list and the question', async ({ page, isMobile }) => {
+    await page.goto('/');
+    await ready(page);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]); // the first-visit question
+    await page.getByRole('dialog', { name: 'What matters most?' }).getByRole('button', { name: 'Show me the map' }).click();
+    await goToAreas(page);
+    const criteria = await openCriteria(page, isMobile);
+    await expect(criteria.getByText('How much each matters')).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await closeCriteria(page, isMobile);
+    await openMatches(page, isMobile);
+    await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
 });
