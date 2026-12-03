@@ -1,5 +1,5 @@
 import { metrics } from './generated/metrics';
-import { bands, type Band } from './legend';
+import { bands, noDataColour, type Band, type Scheme } from './legend';
 
 // What the areas map file holds for each area, and how to read it. The property names are in metrics.yaml (`tiles`),
 // so the pipeline and the app can't drift apart.
@@ -67,6 +67,8 @@ export interface AreaFigures {
   level: AreaLevel | null;
   /** The nearest place, for lists. */
   name: string | null;
+  /** For an Output Area, the nearest named street, so areas in one place can be told apart. */
+  street: string | null;
   residents: number | null;
   scores: Record<ScoreId, ScorePair>;
   /** Where the area's people are centred. */
@@ -80,6 +82,9 @@ export interface AreaFigures {
   greenspaceRegion: number | null;
   floodZone: 1 | 2 | 3 | null;
   surfaceWaterRisk: 0 | 1 | 2 | 3 | null;
+  /** For a larger area, the best case of the four figures above (the lowest risk, the nearest station, wholly in a conservation area), so
+   * the area is only ruled out when no part of it could pass. Null for Output Areas, which have just one figure each. */
+  best: { floodZone: 1 | 2 | 3 | null; surfaceWaterRisk: 0 | 1 | 2 | 3 | null; stationM: number | null; inConservationArea: boolean | null } | null;
   /** The median price for every choice of house types, by its key ("t", "ds", "dstf"). */
   prices: Record<string, PriceFigure | null>;
 }
@@ -114,10 +119,21 @@ export function areaFigures(properties: Record<string, unknown>): AreaFigures {
     SCORE_IDS.map((id) => [id, { england: number(properties[TILE_PROPERTY[id]]), region: number(properties[TILE_PROPERTY[`${id}_region` as const]]) }]),
   ) as Record<ScoreId, ScorePair>;
   const conservation = number(properties[TILE_PROPERTY.in_conservation_area]);
+  const hasBest = TILE_PROPERTY.flood_zone_best in properties || TILE_PROPERTY.nearest_station_best_m in properties;
+  const bestConservation = number(properties[TILE_PROPERTY.in_conservation_area_best]);
+  const best = hasBest
+    ? {
+        floodZone: oneOf(properties[TILE_PROPERTY.flood_zone_best], [1, 2, 3] as const),
+        surfaceWaterRisk: oneOf(properties[TILE_PROPERTY.surface_water_risk_best], [0, 1, 2, 3] as const),
+        stationM: number(properties[TILE_PROPERTY.nearest_station_best_m]),
+        inConservationArea: bestConservation === null ? null : bestConservation > 0,
+      }
+    : null;
   return {
     code,
     level: levelOf(code),
     name: typeof properties[TILE_PROPERTY.name] === 'string' ? (properties[TILE_PROPERTY.name] as string) : null,
+    street: typeof properties[TILE_PROPERTY.street] === 'string' && properties[TILE_PROPERTY.street] ? (properties[TILE_PROPERTY.street] as string) : null,
     residents: number(properties[TILE_PROPERTY.population]),
     scores,
     lat: number(properties[TILE_PROPERTY.lat]),
@@ -128,6 +144,7 @@ export function areaFigures(properties: Record<string, unknown>): AreaFigures {
     greenspaceRegion: number(properties[TILE_PROPERTY.greenspace_region]),
     floodZone: oneOf(properties[TILE_PROPERTY.flood_zone], [1, 2, 3] as const),
     surfaceWaterRisk: oneOf(properties[TILE_PROPERTY.surface_water_risk], [0, 1, 2, 3] as const),
+    best,
     prices,
   };
 }
@@ -155,14 +172,14 @@ export function priceBands(edges: readonly number[]): Band[] {
 }
 
 /** A MapLibre colour rule for the median price of a choice of house types (thousands of pounds in the feature). */
-export function priceColourExpression(types: readonly HouseType[], edges: readonly number[]): unknown[] {
+export function priceColourExpression(types: readonly HouseType[], edges: readonly number[], scheme: Scheme = 'light'): unknown[] {
   const property = priceProperty(types).median;
   const [first, ...rest] = priceBands(edges);
   return [
     'case',
     ['has', property],
     ['step', ['get', property], first!.colour, ...rest.flatMap((band) => [band.min, band.colour])],
-    metrics.legend.no_data,
+    noDataColour(scheme),
   ];
 }
 

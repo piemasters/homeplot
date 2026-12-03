@@ -18,7 +18,7 @@ const DESCRIPTION: Record<OverlayId, string> = {
   surface_water: 'Where heavy rain can collect on streets and ground, even with no river nearby, because drains and the ground can’t cope. Shown where the chance is at least 1 in 100 in any year (medium or high). Drawn as a teal tint.',
 };
 
-const card = 'rounded-2xl border border-border bg-white has-[:checked]:border-primary has-[:checked]:bg-accent';
+const card = 'rounded-2xl border border-border bg-card has-[:checked]:border-primary has-[:checked]:bg-accent';
 
 /** One choice with a plain-English description under it, tied to the input so a screen reader reads both. */
 function Choice({ type, name, checked, disabled, onChange, title, children }: {
@@ -94,7 +94,7 @@ export function LayerPanel({ shading, onShading, overlays, onOverlays, highContr
         <p className="text-xs text-muted-foreground">Both describe an area, not any one property. An area is marked where more than a tenth of it is affected. Many places have one and not the other.</p>
       </fieldset>
 
-      <label className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-white px-3 text-sm font-bold">
+      <label className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card px-3 text-sm font-bold">
         <input type="checkbox" checked={highContrast} onChange={(e) => onHighContrast(e.target.checked)} />
         High-contrast colours
         <span className="sr-only">: a more distinct set of colours for your match</span>

@@ -1,5 +1,5 @@
 import { metrics } from './generated/metrics';
-import { bandFor, bands, type PaletteName } from './legend';
+import { bandFor, bands, failColour, noDataColour, type PaletteName, type Scheme } from './legend';
 import { HOUSE_TYPES, normaliseTypes, priceFor, SCORE_IDS, typesKey, typesName, type AreaFigures, type HouseType, type ScoreId } from './tiles';
 
 // The match engine (§6.2). One function works out an area's match from its figures and the user's criteria. The map's
@@ -74,11 +74,13 @@ export interface PinDistance {
 }
 
 export interface MatchResult {
-  /** "match" has a percentage; "fails" didn't pass a filter; "none" has no figures to match on. */
+  /** "match" has a percentage; "fails" didn't pass a filter; "none" passes but has no figures to match on (nothing is marked as mattering). */
   status: 'match' | 'fails' | 'none';
   /** 0 to 100, whole number; null unless status is "match". */
   match: number | null;
   failures: Failure[];
+  /** For a larger area that passes: the filters some part of it fails, so the visitor knows to zoom in. */
+  partial: Failure[];
   contributions: Contribution[];
   pins: PinDistance[];
   /** The score band, 0 (lowest) to 4; null unless status is "match". */
@@ -99,15 +101,22 @@ const WATER = ['no', 'low', 'medium', 'high'];
 const money = (pounds: number) => `£${Math.round(pounds).toLocaleString('en-GB')}`;
 
 /** Which filters the area fails. Nothing is assumed where a figure is missing, except for flood and surface water,
- * where no figure means nothing was found. "Near places" is judged on Output Areas only (§6.2). */
-function failures(area: AreaFigures, filters: Filters): { failures: Failure[]; pins: PinDistance[] } {
+ * where no figure means nothing was found. "Near places" is judged on Output Areas only (§6.2).
+ *
+ * A larger area is made of many Output Areas. `view` says how to read it: "best" uses the best case of each figure (the area fails
+ * only if every part of it fails), "worst" the worst case (it fails if any part does). Output Areas are the same either way. */
+function failures(area: AreaFigures, filters: Filters, view: 'best' | 'worst'): { failures: Failure[]; pins: PinDistance[] } {
   const out: Failure[] = [];
-  if (filters.maxFloodZone !== undefined && area.floodZone !== null && area.floodZone > filters.maxFloodZone) {
-    const where = area.level !== 'oa' ? ' somewhere inside' : '';
-    out.push({ kind: 'flood', text: `${FLOOD[area.floodZone]} river or sea flood risk${where} (flood zone ${area.floodZone}; you asked for ${filters.maxFloodZone === 1 ? 'the lowest risk only' : 'no high risk'})` });
+  const use = view === 'best' && area.best ? area.best : area;
+  const everywhere = view === 'best' && area.best !== null && area.level !== 'oa';
+  const where = area.level === 'oa' ? '' : everywhere ? ' everywhere inside' : ' somewhere inside';
+  const flood = 'floodZone' in use ? use.floodZone : null;
+  if (filters.maxFloodZone !== undefined && flood !== null && flood > filters.maxFloodZone) {
+    out.push({ kind: 'flood', text: `${FLOOD[flood]} river or sea flood risk${where} (flood zone ${flood}; you asked for ${filters.maxFloodZone === 1 ? 'the lowest risk only' : 'no high risk'})` });
   }
-  if (filters.maxSurfaceWaterRisk !== undefined && area.surfaceWaterRisk !== null && area.surfaceWaterRisk > filters.maxSurfaceWaterRisk) {
-    out.push({ kind: 'surface_water', text: `${WATER[area.surfaceWaterRisk]![0]!.toUpperCase()}${WATER[area.surfaceWaterRisk]!.slice(1)} surface water risk (you asked for ${filters.maxSurfaceWaterRisk === 0 ? 'none' : `${WATER[filters.maxSurfaceWaterRisk]} risk or less`})` });
+  const water = 'surfaceWaterRisk' in use ? use.surfaceWaterRisk : null;
+  if (filters.maxSurfaceWaterRisk !== undefined && water !== null && water > filters.maxSurfaceWaterRisk) {
+    out.push({ kind: 'surface_water', text: `${WATER[water]![0]!.toUpperCase()}${WATER[water]!.slice(1)} surface water risk${where} (you asked for ${filters.maxSurfaceWaterRisk === 0 ? 'none' : `${WATER[filters.maxSurfaceWaterRisk]} risk or less`})` });
   }
   if (filters.price) {
     const { min, max } = filters.price;
@@ -117,11 +126,14 @@ function failures(area: AreaFigures, filters: Filters): { failures: Failure[]; p
     else if (max !== undefined && figure.median > max) out.push({ kind: 'price', text: `Median ${typesName(types)} ${money(figure.median)} (over your ${money(max)})` });
     else if (min !== undefined && figure.median < min) out.push({ kind: 'price', text: `Median ${typesName(types)} ${money(figure.median)} (under your ${money(min)})` });
   }
-  if (filters.maxStationDistanceM !== undefined && area.stationM !== null && area.stationM > filters.maxStationDistanceM) {
-    out.push({ kind: 'station', text: `Station ${area.stationM >= 1000 ? `${(area.stationM / 1000).toFixed(1)} km` : `${area.stationM} m`} away (over your ${filters.maxStationDistanceM >= 1000 ? `${filters.maxStationDistanceM / 1000} km` : `${filters.maxStationDistanceM} m`})` });
+  const station = 'stationM' in use ? use.stationM : null;
+  if (filters.maxStationDistanceM !== undefined && station !== null && station > filters.maxStationDistanceM) {
+    const far = station >= 1000 ? `${(station / 1000).toFixed(1)} km` : `${station} m`;
+    out.push({ kind: 'station', text: `${everywhere ? 'Nearest station' : 'Station'} ${far} away (over your ${filters.maxStationDistanceM >= 1000 ? `${filters.maxStationDistanceM / 1000} km` : `${filters.maxStationDistanceM} m`})` });
   }
-  if (filters.excludeConservationAreas && area.inConservationArea) {
-    out.push({ kind: 'conservation', text: 'In a conservation area' });
+  const conservation = 'inConservationArea' in use ? use.inConservationArea : null;
+  if (filters.excludeConservationAreas && conservation) {
+    out.push({ kind: 'conservation', text: everywhere ? 'All of it is in a conservation area' : 'In a conservation area' });
   }
   const pins: PinDistance[] = [];
   if (area.level === 'oa' && area.lat !== null && area.lng !== null) {
@@ -139,8 +151,10 @@ function failures(area: AreaFigures, filters: Filters): { failures: Failure[]; p
  * A score the area has no figure for is left out and the rest count in proportion. */
 export function matchArea(area: AreaFigures, criteria: Criteria): MatchResult {
   const contributions: Contribution[] = SCORE_IDS.map((id) => ({ id, importance: criteria.weights[id], score: area.scores[id][criteria.compare] }));
-  const { failures: failed, pins } = failures(area, criteria.filters);
-  if (failed.length) return { status: 'fails', match: null, failures: failed, contributions, pins, band: null };
+  const { failures: failed, pins } = failures(area, criteria.filters, 'best');
+  if (failed.length) return { status: 'fails', match: null, failures: failed, partial: [], contributions, pins, band: null };
+  // A larger area that passes in its best case but not its worst has some parts that don't: it stays coloured, with a note.
+  const partial = area.level === 'oa' || !area.best ? [] : failures(area, criteria.filters, 'worst').failures;
   let sum = 0;
   let weight = 0;
   for (const c of contributions) {
@@ -149,14 +163,15 @@ export function matchArea(area: AreaFigures, criteria: Criteria): MatchResult {
       weight += c.importance;
     }
   }
-  if (weight === 0) return { status: 'none', match: null, failures: [], contributions, pins, band: null };
+  if (weight === 0) return { status: 'none', match: null, failures: [], partial, contributions, pins, band: null };
   const match = Math.round(sum / weight);
   const band = bandFor(match);
-  return { status: 'match', match, failures: [], contributions, pins, band: band ? bands().findIndex((b) => b.min === band.min) : null };
+  return { status: 'match', match, failures: [], partial, contributions, pins, band: band ? bands().findIndex((b) => b.min === band.min) : null };
 }
 
-/** Whether an area counts as a match: it passes every filter and its match is high enough to be worth listing. */
-export const qualifies = (result: MatchResult): boolean => result.status === 'match' && result.match! >= metrics.criteria.min_match;
+/** Whether an area counts as a match: it passes every filter and its match is high enough to be worth listing. When nothing is
+ * marked as mattering there is nothing to score, so every area that passes the filters counts. */
+export const qualifies = (result: MatchResult): boolean => result.status === 'none' || (result.status === 'match' && result.match! >= metrics.criteria.min_match);
 
 /** Which of the scores the user cares about this area is strongest and weakest in (up to `count` of each, never the same one twice). */
 export function strengths(result: MatchResult, count = 2): { strong: ScoreId[]; weak: ScoreId[] } {
@@ -173,9 +188,9 @@ export const FAIL_STATE = 0;
 export const stateOf = (result: MatchResult): number | null => (result.status === 'fails' ? FAIL_STATE : result.band === null ? null : result.band + 1);
 
 /** The MapLibre colour rule that reads the stored state. A failing area is pale grey, with stripes drawn over it by its own layer. */
-export function matchColourExpression(stateProperty: string, palette: PaletteName = 'default'): unknown[] {
+export function matchColourExpression(stateProperty: string, palette: PaletteName = 'default', scheme: Scheme = 'light'): unknown[] {
   const colours = bands(palette).map((band) => band.colour);
-  return ['match', ['coalesce', ['feature-state', stateProperty], -1], ...colours.flatMap((colour, i) => [i + 1, colour]), FAIL_STATE, metrics.legend.fail, metrics.legend.no_data];
+  return ['match', ['coalesce', ['feature-state', stateProperty], -1], ...colours.flatMap((colour, i) => [i + 1, colour]), FAIL_STATE, failColour(scheme), noDataColour(scheme)];
 }
 
 // ---------- the address bar ----------
@@ -246,5 +261,5 @@ export function criteriaFromParams(params: URLSearchParams): Criteria {
 
 /** The areas that count as matches, best first: used by the ranked list. Ties go to the area code so the order never jumps about. */
 export function rank<T extends { area: AreaFigures; result: MatchResult }>(items: readonly T[]): T[] {
-  return items.filter((item) => qualifies(item.result)).sort((a, b) => b.result.match! - a.result.match! || a.area.code.localeCompare(b.area.code));
+  return items.filter((item) => qualifies(item.result)).sort((a, b) => (b.result.match ?? -1) - (a.result.match ?? -1) || a.area.code.localeCompare(b.area.code));
 }

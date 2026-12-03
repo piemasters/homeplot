@@ -16,7 +16,7 @@ import { MAX_NOTE, type Saved } from '@/lib/shortlist';
 const LIMIT = 20;
 const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
 const names = (ids: readonly string[]) => ids.map((id) => SCORE_LABEL[id as keyof typeof SCORE_LABEL]).join(', ');
-const tab = (on: boolean) => `min-h-11 flex-1 rounded-xl px-3 text-sm font-bold ${on ? 'bg-white shadow' : ''}`;
+const tab = (on: boolean) => `min-h-11 flex-1 rounded-xl px-3 text-sm font-bold ${on ? 'bg-card shadow' : ''}`;
 
 interface Props {
   /** The areas in view, and every area loaded so far (for "near a place"). */
@@ -73,6 +73,7 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
   }, [view, scope]);
 
   const active = chips(criteria);
+  const nothingMatters = Object.values(criteria.weights).every((w) => w === 0);
   const typeNames = criteria.filters.price ? normaliseTypes(criteria.filters.price.types) : normaliseTypes([]);
 
   return (
@@ -114,7 +115,7 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
               <SearchBox onPick={setPlace} />
               <label className="flex items-center gap-2 text-sm font-bold">
                 Within
-                <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} className="min-h-11 rounded-xl border border-border bg-white px-3">
+                <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} className="min-h-11 rounded-xl border border-border bg-card px-3">
                   {[1, 2, 3, 5, 10].map((km) => <option key={km} value={km}>{km} km</option>)}
                 </select>
                 {place && <span className="min-w-0 truncate font-normal text-muted-foreground">of {place.label}</span>}
@@ -134,17 +135,18 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
                 return (
                   <li key={area.code}>
                     <button type="button" onClick={() => onOpen(area, i + 1)} aria-current={selectedCode === area.code ? 'true' : undefined}
-                      className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left ${selectedCode === area.code ? 'border-2 border-primary bg-accent' : 'border-border bg-white'}`}>
+                      className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left ${selectedCode === area.code ? 'border-2 border-primary bg-accent' : 'border-border bg-card'}`}>
                       <MatchBadge match={result.match} band={result.band} palette={palette} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-extrabold">{area.name ?? 'Area'}</span>
+                        {area.street && <span className="block text-xs font-bold">Near {area.street}</span>}
                         <span className="block text-xs text-muted-foreground">
                           {area.code}
                           {price && ` · ${typesName(typeNames)} ${pounds.format(price.median)}, ${priceBasis(price)}`}
                         </span>
                         {strong.length > 0 && <span className="block text-xs">Strong: {names(strong)}</span>}
                         {weak.length > 0 && <span className="block text-xs">Weaker: {names(weak)}</span>}
-                        <span className="sr-only">Match {result.match} out of 100. Rank {i + 1}.</span>
+                        <span className="sr-only">{result.match === null ? `Rank ${i + 1}.` : `Match ${result.match} out of 100. Rank ${i + 1}.`}</span>
                       </span>
                     </button>
                   </li>
@@ -152,6 +154,7 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
               })}
             </ol>
           )}
+          {nothingMatters && <p className="rounded-2xl bg-muted p-3 text-sm">You haven’t said anything matters yet, so every area that passes your must-haves is listed, in no particular order. Set what matters in the criteria to rank them.</p>}
           {passing > LIMIT && <p className="text-xs text-muted-foreground">Showing the best {LIMIT} of {passing.toLocaleString('en-GB')}. Zoom in, or add a filter, to narrow the list.</p>}
           <p className="text-xs text-muted-foreground">Matches are worked out on your device from the areas the map has loaded, and compare {criteria.compare === 'region' ? 'each area with its region' : 'each area with all of England'}.</p>
         </>
@@ -160,7 +163,7 @@ export function MatchesList({ inView, loaded, criteria, palette, selectedCode, s
       ) : (
         <ul className="flex flex-col gap-2">
           {saved.map((item) => (
-            <li key={item.code} className="flex flex-col gap-2 rounded-2xl border border-border bg-white p-3">
+            <li key={item.code} className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3">
               <div className="flex items-start justify-between gap-2">
                 <button type="button" className="min-h-11 min-w-0 flex-1 text-left font-extrabold" onClick={() => onOpenSaved(item)}>
                   {item.name ?? item.code}

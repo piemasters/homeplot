@@ -36,7 +36,7 @@ export function SearchBox({ onPick }: { onPick: (place: Place) => void }) {
 
   return (
     <div className="relative">
-      <form role="search" onSubmit={search} className="flex items-center gap-2 rounded-full bg-white py-1 pr-1 pl-4 shadow-lg">
+      <form role="search" onSubmit={search} className="flex items-center gap-2 rounded-full bg-card py-1 pr-1 pl-4 shadow-lg">
         <SearchIcon className="flex-none text-muted-foreground" />
         <label htmlFor="place-search" className="sr-only">Place or postcode</label>
         <input id="place-search" name="q" type="search" autoComplete="off" placeholder="Place or postcode" aria-describedby={hint}
@@ -45,11 +45,11 @@ export function SearchBox({ onPick }: { onPick: (place: Place) => void }) {
       </form>
       <p id={hint} className="sr-only">Type a postcode, or the name of a town or area, then press Search.</p>
       <div aria-live="polite">
-        {state.name === 'searching' && <p className="mt-2 rounded-2xl bg-white px-4 py-2 text-sm shadow-lg">Searching…</p>}
-        {state.name === 'none' && <p className="mt-2 rounded-2xl bg-white px-4 py-2 text-sm shadow-lg">No match for “{state.text}”. Try a postcode, or a town name.</p>}
-        {state.name === 'error' && <p className="mt-2 rounded-2xl bg-white px-4 py-2 text-sm text-danger shadow-lg">Search isn’t working just now. Check your connection and try again.</p>}
+        {state.name === 'searching' && <p className="mt-2 rounded-2xl bg-card px-4 py-2 text-sm shadow-lg">Searching…</p>}
+        {state.name === 'none' && <p className="mt-2 rounded-2xl bg-card px-4 py-2 text-sm shadow-lg">No match for “{state.text}”. Try a postcode, or a town name.</p>}
+        {state.name === 'error' && <p className="mt-2 rounded-2xl bg-card px-4 py-2 text-sm text-danger shadow-lg">Search isn’t working just now. Check your connection and try again.</p>}
         {state.name === 'choose' && (
-          <ul className="mt-2 overflow-hidden rounded-2xl bg-white shadow-lg" aria-label="Search results">
+          <ul className="mt-2 overflow-hidden rounded-2xl bg-card shadow-lg" aria-label="Search results">
             {state.places.map((place) => (
               <li key={`${place.label}${place.lng}${place.lat}`} className="border-b border-border last:border-0">
                 <button type="button" className="min-h-11 w-full px-4 py-2 text-left text-sm font-bold"

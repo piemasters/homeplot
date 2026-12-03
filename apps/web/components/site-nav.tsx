@@ -16,7 +16,7 @@ const ITEMS = [
 /** The top bar: on larger screens only (§18.3). */
 export function TopBar({ current }: { current: Page }) {
   return (
-    <header className="hidden items-center gap-6 border-b border-border bg-white px-4 py-2 md:flex">
+    <header className="hidden items-center gap-6 border-b border-border bg-card px-4 py-2 md:flex">
       <Link href="/" className="flex items-center gap-2 text-lg font-extrabold">
         {brand.name}
         {stage.appStage === 'prototype' && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-primary">Preview</span>}
@@ -40,7 +40,7 @@ export function TopBar({ current }: { current: Page }) {
 /** The bottom bar: on phones only. Matches and My Home are signposts until they're built. */
 export function BottomNav({ current }: { current: Page }) {
   return (
-    <nav aria-label="Main" className="grid grid-cols-4 border-t border-border bg-white md:hidden">
+    <nav aria-label="Main" className="grid grid-cols-4 border-t border-border bg-card md:hidden">
       {ITEMS.map(({ id, href, label, Icon }) => (
         <Link key={id} href={href} aria-current={current === id ? 'page' : undefined}
           className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${current === id ? 'text-primary' : 'text-muted-foreground'}`}>

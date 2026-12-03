@@ -1,9 +1,11 @@
-/** A price typed by a person: "650k", "£650,000", "0.65m", "650000". Null if it isn't one. */
+/** A price typed by a person: "650k", "£650,000", "0.65m", "650000". A number under 1,000 with no k or m is taken as thousands, so
+ * "650" means £650,000 (nobody is searching for a £650 home). Null if it isn't a price. */
 export function parseMoney(text: string): number | null {
   const cleaned = text.trim().toLowerCase().replace(/[£,\s]/g, '');
   const match = cleaned.match(/^(\d+(?:\.\d+)?)(k|m)?$/);
   if (!match) return null;
-  const value = Number(match[1]) * (match[2] === 'm' ? 1_000_000 : match[2] === 'k' ? 1000 : 1);
+  const typed = Number(match[1]);
+  const value = typed * (match[2] === 'm' ? 1_000_000 : match[2] === 'k' || (!match[2] && typed < 1000) ? 1000 : 1);
   return value > 0 && value <= 100_000_000 ? Math.round(value) : null;
 }
 

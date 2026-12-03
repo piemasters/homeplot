@@ -6,8 +6,8 @@ function Swatches({ bands, dark, fails }: { bands: Band[]; dark: number; fails?:
     <ul className="flex gap-0.5">
       {fails && (
         <li className="flex h-6 min-w-12 items-center justify-center rounded border border-black/20 px-1 text-[11px] font-bold"
-          style={{ backgroundImage: `repeating-linear-gradient(135deg, ${metrics.legend.fail} 0 4px, #8c8c8c 4px 5px)` }}>
-          <span className="rounded bg-white/85 px-1">Fails</span>
+          style={{ backgroundImage: `repeating-linear-gradient(135deg, var(--fail) 0 4px, var(--fail-line) 4px 5px)` }}>
+          <span className="rounded bg-card/85 px-1">Fails</span>
         </li>
       )}
       {bands.map((band, i) => (
@@ -39,7 +39,7 @@ function OverlayKey({ id }: { id: OverlayId }) {
 export function Legend({ shading, overlays, priceEdges, palette, compare }: { shading: Shading; overlays: readonly OverlayId[]; priceEdges?: readonly number[]; palette: PaletteName; compare: 'england' | 'region' }) {
   if (shading.kind === 'none' && overlays.length === 0) return null;
   return (
-    <div className="rounded-2xl bg-white px-3 py-2 shadow-lg">
+    <div className="rounded-2xl bg-card px-3 py-2 shadow-lg">
       {shading.kind !== 'none' && (
         <>
           {shading.kind === 'match' ? (

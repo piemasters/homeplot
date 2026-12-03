@@ -32,7 +32,9 @@ export const metrics = {
       ]
     },
     "no_data": "#d4d4d4",
-    "fail": "#ebebeb"
+    "fail": "#ebebeb",
+    "no_data_dark": "#59605c",
+    "fail_dark": "#363c39"
   },
   "criteria": {
     "levels": [
@@ -556,9 +558,14 @@ export const metrics = {
       "flood_zone": "fz",
       "surface_water_risk": "sw",
       "nearest_station_m": "st",
+      "flood_zone_best": "fzb",
+      "surface_water_risk_best": "swb",
+      "nearest_station_best_m": "stb",
+      "in_conservation_area_best": "cvb",
       "lat": "lat",
       "lng": "lng",
       "name": "nm",
+      "street": "sn",
       "in_conservation_area": "cv",
       "population": "pop"
     },

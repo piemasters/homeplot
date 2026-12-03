@@ -23,7 +23,7 @@ const compact = (pound: number) => (pound >= 1_000_000 ? `£${+(pound / 1_000_00
 function Warn({ children, on }: { children: string; on: boolean }) {
   return (
     <p className={`flex items-start gap-2 text-sm ${on ? 'font-bold text-warning' : ''}`}>
-      {on && <span aria-hidden="true" className="mt-0.5 flex size-5 flex-none items-center justify-center rounded-full bg-warning text-xs text-white">!</span>}
+      {on && <span aria-hidden="true" className="mt-0.5 flex size-5 flex-none items-center justify-center rounded-full bg-warning text-xs text-background">!</span>}
       <span>{children}</span>
     </p>
   );
@@ -37,10 +37,11 @@ function Headline({ area, shading, priceEdges, result, palette }: { area: AreaFi
     return (
       <div className="flex items-start gap-3">
         {result.status === 'fails' ? (
-          <div aria-hidden="true" className="size-14 flex-none rounded-2xl border border-black/20" style={{ backgroundImage: `repeating-linear-gradient(135deg, ${metrics.legend.fail} 0 4px, #8c8c8c 4px 5px)` }} />
+          <div aria-hidden="true" className="size-14 flex-none rounded-2xl border border-black/20" style={{ backgroundImage: `repeating-linear-gradient(135deg, var(--fail) 0 4px, var(--fail-line) 4px 5px)` }} />
         ) : <MatchBadge match={result.match} band={result.band} palette={palette} size="lg" />}
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold sm:text-lg">{area.name ?? 'Area'}</h2>
+          {area.street && <p className="text-sm">Near {area.street}</p>}
           <p className="text-sm font-bold">{text}</p>
         </div>
       </div>
@@ -98,11 +99,19 @@ function WhyColour({ result, criteria }: { result: MatchResult; criteria: Criter
         <ul className="flex flex-col gap-1">
           {result.failures.map((failure) => (
             <li key={failure.kind} className="flex items-start gap-2 text-sm font-bold text-warning">
-              <span aria-hidden="true" className="mt-0.5 flex size-5 flex-none items-center justify-center rounded-full bg-warning text-xs text-white">!</span>
+              <span aria-hidden="true" className="mt-0.5 flex size-5 flex-none items-center justify-center rounded-full bg-warning text-xs text-background">!</span>
               {failure.text}
             </li>
           ))}
         </ul>
+      )}
+      {result.partial.length > 0 && (
+        <div className="rounded-2xl bg-muted p-3 text-sm">
+          <p className="font-bold">Some parts of this area don’t pass your must-haves. Zoom in to see which.</p>
+          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+            {result.partial.map((failure) => <li key={failure.kind}>{failure.text}</li>)}
+          </ul>
+        </div>
       )}
       {result.status === 'fails' && <p className="text-sm text-muted-foreground">Its scores would otherwise be:</p>}
       <ul className="flex flex-col gap-2">

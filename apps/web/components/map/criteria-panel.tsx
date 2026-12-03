@@ -57,7 +57,7 @@ function Tile({ title, value, active, open, onToggle, help, controls }: {
   title: string; value: string; active: boolean; open: boolean; onToggle: () => void; help: string; controls: string;
 }) {
   return (
-    <div className={`relative rounded-2xl border-2 ${open ? 'border-primary' : active ? 'border-primary bg-accent' : 'border-border bg-white'}`}>
+    <div className={`relative rounded-2xl border-2 ${open ? 'border-primary' : active ? 'border-primary bg-accent' : 'border-border bg-card'}`}>
       <button type="button" aria-expanded={open} aria-controls={controls} onClick={onToggle}
         className="flex min-h-16 w-full flex-col items-start justify-center rounded-2xl px-3 py-2 pr-11 text-left focus-visible:outline-2 focus-visible:outline-primary">
         <span className="text-xs text-muted-foreground">{title}</span>
@@ -95,7 +95,7 @@ function PriceRange({ criteria, onChange, types, setTypes }: { criteria: Criteri
       {label}
       <input name={name} type="text" inputMode="decimal" autoComplete="off" placeholder={placeholder} defaultValue={current === undefined ? '' : `£${current.toLocaleString('en-GB')}`}
         key={`${name}${current ?? ''}`} aria-describedby="price-problem"
-        className="min-h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-normal" />
+        className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm font-normal" />
     </label>
   );
   return (
@@ -202,7 +202,7 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
               </div>
               <label className="flex items-center gap-2">
                 Within
-                <select value={pin.maxKm} onChange={(e) => setPin(i, Number(e.target.value))} className="min-h-11 rounded-xl border border-border bg-white px-3 font-bold" aria-label={`Furthest from ${pin.label}`}>
+                <select value={pin.maxKm} onChange={(e) => setPin(i, Number(e.target.value))} className="min-h-11 rounded-xl border border-border bg-card px-3 font-bold" aria-label={`Furthest from ${pin.label}`}>
                   {[1, 2, 3, 5, 8, 10, 15, 25].filter((km) => km <= metrics.criteria.near_places_max_km).map((km) => <option key={km} value={km}>{km} km</option>)}
                 </select>
               </label>
@@ -232,7 +232,7 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
             <InfoTip title="Starting point">{HELP.profile}</InfoTip>
           </div>
           <select id="profile" value={criteria.profile} onChange={(e) => chooseProfile(e.target.value as ProfileId | 'custom')}
-            className="min-h-11 w-full rounded-full border border-primary bg-white pl-4 text-sm font-bold">
+            className="min-h-11 w-full rounded-full border border-primary bg-card pl-4 text-sm font-bold">
             {PROFILE_IDS.map((id) => <option key={id} value={id}>{metrics.profiles[id].label}: {metrics.profiles[id].description}</option>)}
             <option value="custom">My own</option>
           </select>
@@ -244,7 +244,7 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
         <p className="-mt-1 text-xs text-muted-foreground">Press one to change it. An area that doesn’t pass is striped grey on the map. Nothing is ruled out until you choose.</p>
         <div className="grid grid-cols-2 gap-2">{(['price', 'flood', 'surface', 'station', 'conservation', 'places'] as const).map(tile)}</div>
         {open && (
-          <div id={`editor-${open}`} role="group" aria-label={names[open]} className="flex flex-col gap-3 rounded-2xl border-2 border-primary bg-white p-3">
+          <div id={`editor-${open}`} role="group" aria-label={names[open]} className="flex flex-col gap-3 rounded-2xl border-2 border-primary bg-card p-3">
             <h3 className="text-sm font-extrabold">{names[open]}</h3>
             {editor[open]}
             <Button variant="soft" onClick={() => setOpen(null)}>Done</Button>
@@ -254,6 +254,7 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
 
       <section aria-labelledby="how-much" className="flex flex-col gap-3">
         <h2 id="how-much" className="text-base font-extrabold">How much each matters</h2>
+        <p className="-mt-2 text-xs text-muted-foreground">An area counts as a match when it passes your must-haves and its overall match is at least {metrics.criteria.min_match}%. If nothing matters yet, every area that passes your must-haves counts.</p>
         {SCORE_IDS.map((id) => (
           <div key={id}>
             <div className="mb-1 flex items-center justify-between">
@@ -264,7 +265,6 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
               options={IMPORTANCE_LABELS.map((text, value) => ({ value: value as Importance, text }))} />
           </div>
         ))}
-        <p className="text-xs text-muted-foreground">An area counts as a match when it passes your must-haves and its overall match is at least {metrics.criteria.min_match}%.</p>
       </section>
 
       <FeatureGate feature="compare_within">
@@ -278,7 +278,10 @@ export function CriteriaPanel({ criteria, onChange, matching, onShowMatches, onP
         </section>
       </FeatureGate>
 
-      <Button onClick={onShowMatches} className="sticky bottom-0">{matching === null ? 'See matching areas' : `See ${matching.toLocaleString('en-GB')} matching ${matching === 1 ? 'area' : 'areas'}`}</Button>
+      {/* Stays at the foot of the panel, with room above and below it and a soft edge so the settings behind don't run into it. */}
+      <div className="sticky bottom-0 -mx-4 -mb-4 bg-background px-4 pt-3 pb-5 shadow-[0_-10px_12px_-8px_rgba(0,0,0,0.18)]">
+        <Button onClick={onShowMatches} className="w-full">{matching === null ? 'See matching areas' : `See ${matching.toLocaleString('en-GB')} matching ${matching === 1 ? 'area' : 'areas'}`}</Button>
+      </div>
     </div>
   );
 }

@@ -3,17 +3,19 @@
 /* Theme tokens from the agreed design (docs/design/design-decisions.md). Match colours come from
    packages/shared, never from here (§18.2). */
 @theme {
-  --color-background: #fcfbf9;
-  --color-foreground: #1f2421;
-  --color-muted: #efeeea;
-  --color-muted-foreground: #59615d;
-  --color-border: #e3e2dd;
-  --color-primary: #74355f;
-  --color-primary-foreground: #ffffff;
-  --color-accent: #f4e9f0;
-  --color-success: #1f6b45;
-  --color-warning: #8a5200;
-  --color-danger: #b3261e;
+  /* Each is light-dark(light, dark): the page follows the visitor's system setting unless they choose otherwise (see below). */
+  --color-background: light-dark(#fcfbf9, #151917);
+  --color-foreground: light-dark(#1f2421, #ecefec);
+  --color-card: light-dark(#ffffff, #1f2522);
+  --color-muted: light-dark(#efeeea, #2a302d);
+  --color-muted-foreground: light-dark(#59615d, #a9b2ad);
+  --color-border: light-dark(#e3e2dd, #3a413d);
+  --color-primary: light-dark(#74355f, #cf86b8);
+  --color-primary-foreground: light-dark(#ffffff, #1d0f18);
+  --color-accent: light-dark(#f4e9f0, #3b2535);
+  --color-success: light-dark(#1f6b45, #6fd09c);
+  --color-warning: light-dark(#8a5200, #f2b45c);
+  --color-danger: light-dark(#b3261e, #ff8f86);
   --font-sans: var(--font-figtree), system-ui, sans-serif;
 }
 
@@ -30,6 +32,25 @@
   }
 }
 
+/* The grey stripes for an area that fails a filter, used outside the map. */
+:root {
+  --fail: light-dark(#ebebeb, #363c39);
+  --fail-line: light-dark(#8c8c8c, #7d8581);
+}
+
+/* The colour scheme follows the system by default. A visitor's own choice is kept in the <meta name="color-scheme"> that the
+   page's first script sets, and this maps it back to the CSS property (the meta alone is overridden by any CSS declaration). */
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
+}
+
 html,
 body {
   height: 100%;
@@ -40,14 +61,88 @@ body {
   color: var(--color-foreground);
 }
 
-/* Drop-down lists: room between the text and the arrow, and an arrow of our own so the room is the same in every browser. */
+/* Drop-down lists. Where the browser can style its own list (Chrome, Edge, Safari 27) and the visitor has a mouse, the list matches
+   the theme and opens below the control, flipping only if there's no room. Elsewhere, and on touch screens where the phone's own
+   picker is better, the native control stays; there, room is made for its arrow with one of our own. */
 select {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231f2421' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 1rem center;
   background-size: 1rem;
   padding-right: 2.75rem !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  @supports (appearance: base-select) {
+    select,
+    select::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      background-image: none;
+      padding-right: 1rem !important;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      cursor: pointer;
+    }
+    select::picker-icon {
+      color: var(--color-muted-foreground);
+      transition: rotate 150ms;
+    }
+    select:open::picker-icon {
+      rotate: 180deg;
+    }
+    select::picker(select) {
+      background: var(--color-card);
+      color: var(--color-foreground);
+      border: 1px solid var(--color-border);
+      border-radius: 1rem;
+      padding: 0.375rem;
+      margin-top: 0.25rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+      max-height: min(20rem, 60dvh);
+      /* Below the control; the browser flips it above only when there's no room. */
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block;
+    }
+    select option {
+      padding: 0.625rem 0.75rem;
+      border-radius: 0.625rem;
+      font-weight: 700;
+      font-size: 0.875rem;
+    }
+    select option:hover,
+    select option:focus-visible {
+      background: var(--color-accent);
+    }
+    select option:checked {
+      background: var(--color-muted);
+    }
+    select option::checkmark {
+      color: var(--color-primary);
+    }
+  }
+}
+
+/* The map's own buttons follow the theme. */
+.maplibregl-ctrl-group {
+  background: var(--color-card);
+}
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--color-border);
+}
+:root[data-scheme='dark'] .maplibregl-ctrl-group .maplibregl-ctrl-icon,
+:root[data-scheme='dark'] .maplibregl-ctrl-group button span[class*='icon'] {
+  filter: invert(1);
+}
+:root[data-scheme='dark'] .maplibregl-ctrl-attrib {
+  background: rgba(21, 25, 23, 0.8);
+  color: var(--color-muted-foreground);
+}
+:root[data-scheme='dark'] .maplibregl-ctrl-attrib a {
+  color: var(--color-foreground);
 }
 
 /* A dialog covers the page: the page behind it doesn't scroll, and neither does scrolling past the end of the dialog. */
@@ -56,4 +151,63 @@ body:has(dialog[open]) {
 }
 dialog {
   overscroll-behavior: contain;
+}
+
+/* The credits button and its open box sit above the legend (which is drawn after the map), and are easy to see in light and dark.
+   Closed, the control is just a round button with its icon in the middle; open, the same button sits at the end of the box.
+   (Prefixed with .maplibregl-map so these win over the library's own rules, which load after this file.) */
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  z-index: 30;
+}
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  position: relative;
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  margin: 0.5rem;
+  padding: 0;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  border-radius: 9999px;
+}
+/* The library also draws its own copy of the icon behind the button; one is enough. */
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact::after {
+  display: none;
+}
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  top: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 1.5rem;
+}
+:root[data-scheme='dark'] .maplibregl-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show {
+  width: auto;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0 2.75rem 0 0;
+  border-radius: 1.375rem;
+}
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+  padding: 0.75rem 0.25rem 0.75rem 1rem;
+  max-width: min(22rem, 70vw);
+  white-space: normal;
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: var(--color-primary);
 }

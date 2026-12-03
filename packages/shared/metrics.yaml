@@ -15,6 +15,9 @@ legend:
     blue: ["#d6e6f8", "#9ec5ee", "#5a9ad8", "#2468b0", "#0e3f7a"]
   no_data: "#d4d4d4"
   fail: "#ebebeb"            # an area that fails a filter: pale grey under grey stripes
+  # The same on a dark map: the lightest greys would glare there.
+  no_data_dark: "#59605c"
+  fail_dark: "#363c39"
 
 criteria:
   # The importance a user can give a metric: the weight used in the match score (§6.2).
@@ -298,9 +301,15 @@ tiles:
     flood_zone: fz
     surface_water_risk: sw
     nearest_station_m: st       # metres to the nearest station, at most the search distance (larger areas: the furthest)
+    # Larger areas also carry the best case of each filter figure, so an area is only greyed out when no part of it could pass.
+    flood_zone_best: fzb        # the lowest flood zone anywhere inside
+    surface_water_risk_best: swb
+    nearest_station_best_m: stb # the nearest station to any part
+    in_conservation_area_best: cvb   # 1 only if every part is inside, otherwise 0
     lat: lat                    # where the area's people are centred (population-weighted), to four decimal places
     lng: lng
     name: nm                    # the nearest place, for lists
+    street: sn                  # Output Areas only: the nearest named street, so areas in one place can be told apart
     in_conservation_area: cv    # 1 inside a conservation area (larger areas: any part inside), otherwise 0
     population: pop
   # Each choice of house types (15 of them) has a median price in thousands of pounds, then _n (sales behind it, at most 99)

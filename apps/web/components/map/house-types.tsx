@@ -3,7 +3,7 @@
 import { HOUSE_TYPES, metrics, normaliseTypes, type HouseType } from '@app/shared';
 
 const TYPE_LABEL = metrics.prices.property_types;
-export const chip = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm font-bold ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-white'}`;
+export const chip = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm font-bold ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card'}`;
 
 /**
  * Switches for the types of home in the price shading and the price range. While "All" is on, choosing a type picks just that

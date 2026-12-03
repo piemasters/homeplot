@@ -60,10 +60,11 @@ def test_the_tag_gate():
 def test_the_tile_figures_gate():
     con = duckdb.connect()
     properties = {"lat": "lat", "lng": "lng", "name": "nm", "nearest_station_m": "st", "in_conservation_area": "cv",
-                  "flood_zone": "fz", "surface_water_risk": "sw", "a": "a", "a_region": "a_region"}
+                  "street": "sn", "flood_zone": "fz", "surface_water_risk": "sw", "a": "a", "a_region": "a_region", "flood_zone_best": "fzb",
+                  "surface_water_risk_best": "swb", "nearest_station_best_m": "stb", "in_conservation_area_best": "cvb"}
     for level in ("oa", "lsoa", "msoa"):
-        con.execute(f"""CREATE TABLE tile_{level} AS SELECT 51.4 AS lat, -0.1 AS lng, 'Place' AS nm, 500 AS st, 0 AS cv, 1 AS fz,
-                        0 AS sw, 50 AS a, 40 AS a_region FROM range(10)""")
+        con.execute(f"""CREATE TABLE tile_{level} AS SELECT 51.4 AS lat, -0.1 AS lng, 'Place' AS nm, 'Road' AS sn, 500 AS st, 0 AS cv, 1 AS fz,
+                        0 AS sw, 50 AS a, 40 AS a_region, 1 AS fzb, 0 AS swb, 300 AS stb, 0 AS cvb FROM range(10)""")
     assert gate.check_tile_figures(con, properties, ["a"], {}) == []
     con.execute("UPDATE tile_oa SET a = NULL WHERE rowid < 2")
     assert any("have no value" in p for p in gate.check_tile_figures(con, properties, ["a"], {}))

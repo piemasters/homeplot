@@ -1,7 +1,7 @@
 'use client';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { areaFigures, matchArea, metrics, stateOf, type AreaFigures, type Criteria, type PaletteName, type TilesManifest } from '@app/shared';
+import { areaFigures, matchArea, metrics, stateOf, type AreaFigures, type Criteria, type PaletteName, type Scheme, type TilesManifest } from '@app/shared';
 import type { GeoJSONSource, IControl, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { buildStyle, failHatchImage, failId, failOpacity, fillColour, FAIL_HATCH_NAME, MATCH_STATE, noUser, PINS_SOURCE, pinsGeoJson, USER_SOURCE, userPoint, fillId, hatchImage, HATCH_NAME, OVERLAYS, overlayId, selectedId, type OverlayId, type Shading } from '@/lib/map-style';
@@ -23,6 +23,8 @@ interface Props {
   /** What the visitor asked for. The match is worked out here, in the browser, for every area the map has loaded. */
   criteria: Criteria | null;
   palette: PaletteName;
+  /** Light or dark. Changing it draws the map again, as the background map is a different style. */
+  scheme: Scheme;
   selectedCode: string | null;
   flyTo: FlyTarget | null;
   /** Where the visitor is, once they've asked for it. */
@@ -45,12 +47,13 @@ interface State {
   overlays: readonly OverlayId[];
   selectedCode: string | null;
   palette: PaletteName;
+  scheme: Scheme;
 }
 
 /** Shading, overlays and the selected outline are changed in place, so the map doesn't reload. */
-function applyState(map: MapLibreMap, manifest: TilesManifest, { shading, overlays, selectedCode, palette }: State) {
+function applyState(map: MapLibreMap, manifest: TilesManifest, { shading, overlays, selectedCode, palette, scheme }: State) {
   for (const layer of manifest.areas.layers) {
-    map.setPaintProperty(fillId(layer.id), 'fill-color', fillColour(shading, manifest, palette));
+    map.setPaintProperty(fillId(layer.id), 'fill-color', fillColour(shading, manifest, palette, scheme));
     map.setPaintProperty(failId(layer.id), 'fill-opacity', shading.kind === 'match' ? failOpacity : 0);
     for (const name of Object.keys(OVERLAYS) as OverlayId[]) {
       map.setLayoutProperty(overlayId(layer.id, name), 'visibility', overlays.includes(name) ? 'visible' : 'none');
@@ -85,12 +88,12 @@ function showUser(map: MapLibreMap, location: { lng: number; lat: number } | nul
 }
 
 /** The map itself: draws the basemap and the areas, and reports taps. Everything it shows comes from its props. */
-export function MapView({ manifest, tilesBase, shading, overlays, criteria, palette, selectedCode, flyTo, userLocation, bottomOffset, onLocate, onReady, onFailed, onSelect, onAreas }: Props) {
+export function MapView({ manifest, tilesBase, shading, overlays, criteria, palette, scheme, selectedCode, flyTo, userLocation, bottomOffset, onLocate, onReady, onFailed, onSelect, onAreas }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const latest = useRef({ shading, overlays, criteria, palette, selectedCode, onReady, onFailed, onSelect, onLocate, onAreas, userLocation });
+  const latest = useRef({ shading, overlays, criteria, palette, scheme, selectedCode, onReady, onFailed, onSelect, onLocate, onAreas, userLocation });
   useEffect(() => {
-    latest.current = { shading, overlays, criteria, palette, selectedCode, onReady, onFailed, onSelect, onLocate, onAreas, userLocation };
+    latest.current = { shading, overlays, criteria, palette, scheme, selectedCode, onReady, onFailed, onSelect, onLocate, onAreas, userLocation };
   });
   // Each area's figures as read from its tile, and the state last stored on it, so nothing is worked out or set twice.
   const figures = useRef(new Map<string, AreaFigures>());
@@ -119,7 +122,7 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
         dragRotate: false,
         pitchWithRotate: false,
         attributionControl: false,
-        style: buildStyle(manifest, tilesBase, window.location.origin, latest.current.shading, latest.current.overlays, latest.current.palette, latest.current.criteria?.filters.pins ?? []),
+        style: buildStyle(manifest, tilesBase, window.location.origin, latest.current.shading, latest.current.overlays, latest.current.palette, latest.current.criteria?.filters.pins ?? [], latest.current.scheme),
       });
       map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: manifest.attribution.join(' · ') }), 'bottom-right');
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -131,7 +134,7 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
       // The stripe pattern is drawn when a layer first asks for it.
       map.on('styleimagemissing', (event) => {
         if (event.id === HATCH_NAME && !map.hasImage(event.id)) map.addImage(event.id, hatchImage());
-        if (event.id === FAIL_HATCH_NAME && !map.hasImage(event.id)) map.addImage(event.id, failHatchImage());
+        if (event.id === FAIL_HATCH_NAME && !map.hasImage(event.id)) map.addImage(event.id, failHatchImage(latest.current.scheme));
       });
 
       // The match (D27): worked out in the browser with the shared scoring function for every area in the tiles loaded so far,
@@ -210,12 +213,12 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
       mapRef.current = null;
       painted.clear();
     };
-  }, [manifest, tilesBase]);
+  }, [manifest, tilesBase, scheme]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.isStyleLoaded()) applyState(map, manifest, { shading, overlays, selectedCode, palette });
-  }, [manifest, shading, overlays, selectedCode, palette]);
+    if (map?.isStyleLoaded()) applyState(map, manifest, { shading, overlays, selectedCode, palette, scheme });
+  }, [manifest, shading, overlays, selectedCode, palette, scheme]);
 
   // New criteria: every stored state is out of date, so each area is worked out again.
   useEffect(() => {

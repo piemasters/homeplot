@@ -233,6 +233,7 @@ test('has the main navigation, and its pages that are not built yet say so', asy
   if (isMobile) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'More' }).click();
     await expect(page.getByRole('heading', { name: 'More' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Settings/ })).toHaveAttribute('href', '/settings');
     // Your account first, privacy last.
     const rows = page.getByRole('main').getByRole('listitem');
     await expect(rows.first()).toContainText('Your account');
@@ -259,6 +260,53 @@ test('says so when the map file list can’t be loaded', async ({ page }) => {
   await page.unroute('**/tiles.json');
   await page.getByRole('button', { name: 'Try again' }).click();
   await ready(page);
+});
+
+test('the map credits open above the legend and can be closed', async ({ page }) => {
+  await page.goto(HOME);
+  await ready(page);
+  await page.locator('.maplibregl-ctrl-attrib-button').click();
+  const credits = page.locator('.maplibregl-ctrl-attrib');
+  await expect(credits).toContainText('Made-up test data');
+  // Nothing is drawn over the credits: what's at the middle of the box is the box.
+  const covered = await credits.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !top || !el.contains(top);
+  });
+  expect(covered).toBe(false);
+  await page.locator('.maplibregl-ctrl-attrib-button').click();
+  await expect(credits).not.toHaveClass(/compact-show/);
+});
+
+test.describe('light and dark', () => {
+  test('follows the device, and can be set to light or dark and remembered', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/settings');
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
+    await expect(page.getByText('Your device is set to dark colours, so that’s what you’re seeing.')).toBeVisible();
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(await background()).toBe('rgb(21, 25, 23)');
+    await page.getByText('Light', { exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light');
+    expect(await background()).toBe('rgb(252, 251, 249)');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light'); // remembered, even though the device is dark
+    await page.getByText('System', { exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
+    expect(await page.evaluate(() => Object.keys(localStorage))).not.toContain('color-scheme'); // back to following the device
+  });
+
+  test('draws the map and passes the accessibility checks in dark colours', async ({ page, isMobile }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(HOME);
+    await ready(page);
+    await expect(page.getByText('darker is closer')).toBeVisible();
+    await tapMiddle(page);
+    await expect(panel(page)).toContainText('Match 68%');
+    await openLayers(page, isMobile);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
 });
 
 test.describe('the match engine', () => {
@@ -294,6 +342,16 @@ test.describe('the match engine', () => {
     await expect(panel(page)).toContainText('Its scores would otherwise be');
   });
 
+  test('does not grey out a larger area when some part of it could pass', async ({ page }) => {
+    // The test neighbourhood is in flood zone 3 in its worst part but zone 1 in its best, so with "lowest risk only" it stays coloured.
+    await page.goto(`${HOME}&fz=1`);
+    await ready(page);
+    await tapMiddle(page);
+    await expect(panel(page)).toContainText('Match 68%');
+    await expect(panel(page)).toContainText('Some parts of this area don’t pass your must-haves. Zoom in to see which.');
+    await expect(panel(page)).toContainText('High river or sea flood risk somewhere inside');
+  });
+
   test('lists the best matches first, and filters take areas out', async ({ page, isMobile }) => {
     await page.goto(HOME);
     await ready(page);
@@ -304,6 +362,7 @@ test.describe('the match engine', () => {
     await expect(list.getByRole('heading', { level: 2 })).toHaveText('2 matches');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('Eastbourne Park');
+    await expect(rows.nth(0)).toContainText('Near Park Road'); // the nearest street tells areas in one place apart
     await expect(rows.nth(0)).toContainText('78%');
     await expect(rows.nth(1)).toContainText('Middleton');
     await expect(rows.nth(0)).toContainText('Strong: Schools');
@@ -316,6 +375,21 @@ test.describe('the match engine', () => {
     await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('1 match');
     await page.getByRole('button', { name: 'Remove: Lowest flood risk only' }).click();
     await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('2 matches');
+  });
+
+  test('lists every area that passes the must-haves when nothing is marked as mattering', async ({ page, isMobile }) => {
+    await page.goto(`${HOME}&w=000000`);
+    await ready(page);
+    await goToAreas(page);
+    const list = await openMatches(page, isMobile);
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText('3 matches');
+    await expect(list).toContainText('You haven’t said anything matters yet');
+    // Must-haves still apply.
+    await page.goto(`${HOME}&w=000000&fz=1`);
+    await ready(page);
+    await goToAreas(page);
+    await openMatches(page, isMobile);
+    await expect(page.getByRole('region', { name: 'Matches' }).getByRole('heading', { level: 2 })).toHaveText('1 match');
   });
 
   test('opens an area from the list', async ({ page, isMobile }) => {
@@ -375,6 +449,12 @@ test.describe('the match engine', () => {
     await budget.getByLabel('To').press('Enter');
     expect(page.url()).toContain('pr=dstf%3A300000-400000');
     await expect(criteria.getByRole('button', { name: /^Budget/ })).toContainText('£300k to £400k');
+    // A number under 1,000 with no k or m is taken as thousands.
+    await budget.getByLabel('From').fill('250');
+    await budget.getByLabel('From').press('Enter');
+    await expect(criteria.getByRole('button', { name: /^Budget/ })).toContainText('£250k to £400k');
+    await budget.getByLabel('From').fill('300k');
+    await budget.getByLabel('From').press('Enter');
     await budget.getByLabel('To').fill('lots');
     await budget.getByLabel('To').press('Enter');
     await expect(budget.getByText('Enter a price such as 650k')).toBeVisible();

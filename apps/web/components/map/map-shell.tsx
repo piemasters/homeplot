@@ -19,6 +19,7 @@ import { useEntitlement } from '@/lib/entitlements';
 import { reportError } from '@/lib/errors';
 import { priceEdges, type OverlayId, type Shading } from '@/lib/map-style';
 import { useHighContrast } from '@/lib/palette';
+import { useScheme } from '@/lib/theme';
 import { useShortlist, type Saved } from '@/lib/shortlist';
 import { useMediaQuery } from '@/lib/use-media-query';
 
@@ -41,6 +42,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
   const view: 'map' | 'matches' = pathname === '/matches' ? 'matches' : 'map';
   const { criteria, loaded: criteriaLoaded, update } = useCriteria();
   const [palette, setHighContrast] = useHighContrast();
+  const scheme = useScheme();
   const shortlist = useShortlist();
   const pinLimit = Math.min(useEntitlement('near_places').limit, MAX_PINS);
   const [shading, setShading] = useState<Shading>({ kind: 'match' });
@@ -196,7 +198,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
   const closeArea = () => choose(null);
   const areaPanel = (area: AreaFigures) => (
     <AreaPanel area={area} shading={shading} priceEdges={panelEdges} onClose={closeArea} criteria={active} result={selectedResult} palette={palette} saved={shortlist.has(area.code)}
-      onToggleSaved={() => shortlist.toggle({ code: area.code, level: area.level, name: area.name, lat: area.lat, lng: area.lng })} />
+      onToggleSaved={() => shortlist.toggle({ code: area.code, level: area.level, name: area.street ? `${area.name ?? 'Area'}, near ${area.street}` : area.name, lat: area.lat, lng: area.lng })} />
   );
   const panelEdges = shading.kind === 'price' && loaded ? priceEdges(loaded.manifest, shading.types) : undefined;
 
@@ -221,7 +223,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
       <div className="relative min-h-0 min-w-0 flex-1">
         {loaded && (
           <MapView manifest={loaded.manifest} tilesBase={loaded.base}
-            shading={shading} overlays={overlays} criteria={active} palette={palette} selectedCode={selected?.code ?? null} flyTo={flyTo}
+            shading={shading} overlays={overlays} criteria={active} palette={palette} scheme={scheme} selectedCode={selected?.code ?? null} flyTo={flyTo}
             userLocation={userLocation} onLocate={locate} bottomOffset={desktop ? '0px' : `calc(${SHEET_HEIGHT[sheet]} + 0.25rem)`}
             onReady={() => setStatus((s) => (s === 'loading' ? 'ready' : s))} onFailed={() => setStatus('error')} onSelect={(area) => choose(area)}
             onAreas={(inView, loadedAreas) => setAreas({ inView, loaded: loadedAreas })} />
@@ -236,7 +238,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
                   <SlidersIcon />
                   <span className="sr-only">Criteria</span>
                 </button>
-                <button type="button" onClick={() => layers.current?.showModal()} className="flex size-13 flex-none items-center justify-center rounded-full bg-white text-primary shadow-lg">
+                <button type="button" onClick={() => layers.current?.showModal()} className="flex size-13 flex-none items-center justify-center rounded-full bg-card text-primary shadow-lg">
                   <LayersIcon />
                   <span className="sr-only">Layers</span>
                 </button>
@@ -244,7 +246,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
             )}
           </div>
           {notice && (
-            <p role="status" className="pointer-events-auto rounded-2xl bg-white px-4 py-3 text-sm shadow-lg">
+            <p role="status" className="pointer-events-auto rounded-2xl bg-card px-4 py-3 text-sm shadow-lg">
               {notice}
               <button type="button" className="ml-2 font-bold text-primary underline" onClick={() => setNotice(null)}>Dismiss</button>
             </p>
@@ -252,12 +254,12 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
         </div>
 
         {status === 'loading' && (
-          <p role="status" className="absolute top-20 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white px-4 py-2 text-sm font-bold shadow-lg">
+          <p role="status" className="absolute top-20 left-1/2 z-10 -translate-x-1/2 rounded-full bg-card px-4 py-2 text-sm font-bold shadow-lg">
             Loading the map…
           </p>
         )}
         {status === 'error' && (
-          <div role="alert" className="absolute inset-x-4 top-24 z-30 flex flex-col items-center gap-2 rounded-3xl bg-white p-4 text-center shadow-lg md:mx-auto md:max-w-sm">
+          <div role="alert" className="absolute inset-x-4 top-24 z-30 flex flex-col items-center gap-2 rounded-3xl bg-card p-4 text-center shadow-lg md:mx-auto md:max-w-sm">
             <p className="font-bold">The map couldn’t be loaded.</p>
             <p className="text-sm text-muted-foreground">Check your connection and try again.</p>
             <Button onClick={() => { setStatus('loading'); setLoaded(null); setSelected(null); setAttempt((n) => n + 1); }}>Try again</Button>

@@ -290,8 +290,16 @@ def check_tile_figures(con, properties, score_ids, allowed_gaps):
             for column in (properties[metric], properties[f"{metric}_region"]):
                 if column not in columns:
                     problems.append(f"{level}: no {column} property in the map file")
+        if level != "oa":
+            for wanted in ("flood_zone_best", "surface_water_risk_best", "nearest_station_best_m", "in_conservation_area_best"):
+                if properties[wanted] not in columns:
+                    problems.append(f"{level}: no {properties[wanted]} property in the map file")
         if problems:
             continue
+        if level == "oa":
+            streets = con.execute(f"SELECT count(*) FILTER (WHERE {properties['street']} IS NULL) / count(*) FROM tile_oa").fetchone()[0]
+            if streets > 0.05:
+                problems.append(f"oa: {streets:.0%} of areas have no street name (limit 5%)")
         total, no_centre, no_name = con.execute(f"""
             SELECT count(*), count(*) FILTER (WHERE {properties['lat']} IS NULL OR {properties['lng']} IS NULL),
                    count(*) FILTER (WHERE {properties['name']} IS NULL OR {properties['name']} = '') FROM tile_{level}""").fetchone()

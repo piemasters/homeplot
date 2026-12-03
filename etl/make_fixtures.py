@@ -36,17 +36,17 @@ def lines(features):
 # Three Output Areas side by side (the middle one is also the only neighbourhood and wider neighbourhood), each with its own
 # scores (England, region), flood and surface-water figures, distance to a station, conservation area and house prices (£ thousands).
 AREAS = [
-    {"code": "E00000001", "name": "Middleton", "x": 0.0, "scores": {"schools": (80, 70), "safety": (60, 55), "transport": (90, 85), "amenities": (40, 35),
+    {"code": "E00000001", "name": "Middleton", "street": "High Street", "x": 0.0, "scores": {"schools": (80, 70), "safety": (60, 55), "transport": (90, 85), "amenities": (40, 35),
      "greenspace": (72, 40), "deprivation": (30, 20)}, "fz": 3, "sw": 1, "st": 650, "cv": 0, "prices": {"d": 800, "s": 600, "t": 450, "f": 250}},
-    {"code": "E00000002", "name": "Eastbourne Park", "x": 0.011, "scores": {"schools": (95, 90), "safety": (85, 80), "transport": (50, 45), "amenities": (70, 60),
+    {"code": "E00000002", "name": "Eastbourne Park", "street": "Park Road", "x": 0.011, "scores": {"schools": (95, 90), "safety": (85, 80), "transport": (50, 45), "amenities": (70, 60),
      "greenspace": (90, 80), "deprivation": (70, 60)}, "fz": 1, "sw": 0, "st": 300, "cv": 0, "prices": {"d": 500, "s": 400, "t": 300, "f": 200}},
-    {"code": "E00000003", "name": "Westfold", "x": -0.011, "scores": {"schools": (20, 30), "safety": (25, 30), "transport": (15, 20), "amenities": (10, 15),
+    {"code": "E00000003", "name": "Westfold", "street": "Mill Lane", "x": -0.011, "scores": {"schools": (20, 30), "safety": (25, 30), "transport": (15, 20), "amenities": (10, 15),
      "greenspace": (30, 50), "deprivation": (20, 25)}, "fz": 2, "sw": 3, "st": 4000, "cv": 1, "prices": {"d": 1200, "s": 900, "t": 700, "f": 400}},
 ]
 
 
 def properties(area):
-    props = {"fz": area["fz"], "sw": area["sw"], "pop": 300, "st": area["st"], "cv": area["cv"], "lat": CENTRE[1], "lng": area["x"], "nm": area["name"]}
+    props = {"fz": area["fz"], "sw": area["sw"], "pop": 300, "st": area["st"], "cv": area["cv"], "lat": CENTRE[1], "lng": area["x"], "nm": area["name"], "sn": area["street"]}
     for metric, (england, region) in area["scores"].items():
         props.update({metric: england, f"{metric}_region": region})
     for key in prices.subsets():
@@ -65,7 +65,10 @@ def areas(tmp):
         path = tmp / f"{layer['id']}.geojsonl"
         # Only the closest zoom has the three areas; the larger shapes are the middle one.
         used = AREAS if layer["id"] == "oa" else [{**middle, "code": {"msoa": "E02000001", "lsoa": "E01000001"}[layer["id"]]}]
-        path.write_text(lines([({"code": a["code"], **properties(a)}, square(0.005 if layer["id"] == "oa" else 0.03, 0.01 if layer["id"] == "oa" else 0.03, (a["x"], CENTRE[1]))) for a in used]))
+        # A larger area also carries its best case: somewhere inside is in flood zone 1, with no surface water, near a station, outside a
+        # conservation area, so with those filters on it is coloured (with a note) instead of greyed out.
+        best = {} if layer["id"] == "oa" else {"fzb": 1, "swb": 0, "stb": 300, "cvb": 0, "sn": None}
+        path.write_text(lines([({"code": a["code"], **properties(a), **best}, square(0.005 if layer["id"] == "oa" else 0.03, 0.01 if layer["id"] == "oa" else 0.03, (a["x"], CENTRE[1]))) for a in used]))
         piece = tmp / f"{layer['id']}.mbtiles"
         subprocess.run(["tippecanoe", "-q", "-f", "-o", str(piece), "-l", layer["id"], f"-Z{layer['min_zoom']}", f"-z{layer['max_zoom']}",
                         "--no-feature-limit", "--no-tile-size-limit", str(path)], check=True)
