@@ -37,7 +37,7 @@ metrics:
     label: Schools
     description: State schools close by, weighted by inspection result and distance.
     direction: higher
-    built: false
+    built: true
     in_tiles: true
     column: schools_pct
     default_weight: 1         # DRAFT (D7)
@@ -47,48 +47,77 @@ metrics:
       secondary_radius_m: 3000
       # Which result counts, in order (decision D6). How each converts to a weight is set in phase 5.
       outcome_order: [report_card, legacy_overall, legacy_areas, ungraded_named_grade, distance_only]
-      outcome_weights: null
-      distance_decay: null    # set in phase 5
+      # DRAFT (D7). Each outcome becomes a quality from 0 to 1, from the first outcome in the order above that a school has.
+      # A school with none counts at `unknown_quality`. Results that belong to a predecessor school are not used.
+      outcome_weights:
+        # The six core areas of a report card are averaged. A school that doesn't meet safeguarding standards counts as 0.
+        report_card: { Exceptional: 1.0, Strong standard: 0.85, Expected standard: 0.6, Needs attention: 0.3, Urgent improvement: 0.0 }
+        legacy: { "1": 1.0, "2": 0.75, "3": 0.35, "4": 0.0 }      # overall effectiveness, or the average of the four area grades
+        ungraded: { School remains Outstanding: 1.0, School remains Good: 0.75, School remains Good (Improving) - S5 Next: 0.75 }
+        unknown_quality: 0.5
+      distance_decay: linear    # a school counts in full beside the home and fades to nothing at the radius
+      top_n: 3                  # the best three schools of each kind nearby are averaged (fewer count as zero)
+      phase_weights: { primary: 0.5, secondary: 0.5 }
+      min_schools: 15000          # the gate: fewer open state schools than this means the files are wrong
+      max_distance_only_share: 0.30
 
   safety:
     label: Safety
     description: Recorded crime per 1,000 residents over 24 months. Lower rates score higher.
     direction: higher         # the score is already inverted
-    built: false
+    built: true
     in_tiles: true
     column: safety_pct
     default_weight: 1         # DRAFT (D7)
     sources: [police, census_ts001]
     method:
       months: 24
-      smoothing: neighbouring_areas
+      # DRAFT (D7): small areas use their neighbourhood's figures instead (§6.1), then the wider neighbourhood's
+      roll_up: true
+      max_unscored_share: 0.06   # Greater Manchester Police supplies no data, so its areas have no safety score (about 5%)
 
   transport:
     label: Transport
     description: How near a rail, tube or tram stop is, and how many bus stops are close.
     direction: higher
-    built: false
+    built: true 
     in_tiles: true
     column: transport_pct
     default_weight: 1         # DRAFT (D7)
     sources: [naptan, oa_centroids]
+    # DRAFT method (D7), reviewed with the other scores. Stop types are NaPTAN's: rail station entrances and access areas,
+    # platforms, and metro or tram stops; and bus or coach stops. Only active stops count.
     method:
+      rail_types: [RSE, RLY, PLT, TMU, MET]
+      bus_types: [BCT, BCS]
+      rail_search_m: 5000     # a rail stop further than this counts as this far
       bus_radius_m: 400
-      weights: null           # set in phase 5
+      weights: { rail: 0.6, bus: 0.4 }
 
   amenities:
     label: Amenities
     description: Everyday shops and services within a walk.
     direction: higher
-    built: false
+    built: true
     in_tiles: true
     column: amenities_pct
     default_weight: 1         # DRAFT (D7)
-    sources: [openstreetmap, oa_centroids]
+    sources: [osm_england, oa_centroids]
     method:
       radius_m: 800
-      categories: [supermarket, cafe, restaurant, pub, gym, gp, pharmacy, park, playground]
-      diminishing_returns: null   # set in phase 5
+      # DRAFT (D7). Parks are not counted here: green space has its own score. Each category counts up to `cap_per_category`
+      # places (the fourth cafe adds nothing), so variety matters more than a crowd of one kind.
+      categories:
+        supermarket: { shop: [supermarket] }
+        cafe:        { amenity: [cafe] }
+        restaurant:  { amenity: [restaurant] }
+        pub:         { amenity: [pub, bar] }
+        gym:         { leisure: [fitness_centre, sports_centre] }
+        gp:          { amenity: [doctors] }
+        pharmacy:    { amenity: [pharmacy] }
+        playground:  { leisure: [playground] }
+      cap_per_category: 3
+      min_places: 100000          # the gate
 
   greenspace:
     label: Green space
@@ -120,20 +149,22 @@ metrics:
     label: Deprivation
     description: The government's index of deprivation for the neighbourhood. Less deprived areas score higher.
     direction: higher         # the score is already inverted
-    built: false
+    built: true 
     in_tiles: true
     column: deprivation_pct
     default_weight: 0         # DRAFT (D7): shown, but not counted unless the user chooses it
-    sources: [imd_2025]
+    sources: [imd25]
     method:
       geography: lsoa
+      lsoa_column: "LSOA code (2021)"
+      score_column: "Index of Multiple Deprivation (IMD) Score"   # higher is more deprived
 
 # Values used as filters or shown on their own, not scored.
 measures:
   flood_zone:           { label: Flood zone, in_tiles: true, values: [1, 2, 3], area_share_threshold: 0.1, shape_tolerance_degrees: 0.00005, sources: [ea_flood_zones] }
   surface_water_risk:   { label: Surface water risk, in_tiles: true, values: [0, 1, 2, 3], area_share_threshold: 0.1, bands: { High: 3, Medium: 2, Low: 1 }, sources: [ea_surface_water] }
   nearest_station_m:    { label: Distance to a station, in_tiles: true, sources: [naptan] }
-  in_conservation_area: { label: Conservation area, in_tiles: true, sources: [planning_conservation_areas] }
+  in_conservation_area: { label: Conservation area, in_tiles: true, area_share_threshold: 0.1, sources: [conservation_areas] }
 
 prices:
   property_types: { D: Detached, S: Semi-detached, T: Terraced, F: Flat }
@@ -252,6 +283,8 @@ tiles:
     greenspace_region: greenspace_region
     flood_zone: fz
     surface_water_risk: sw
+    nearest_station_m: st       # metres to the nearest station (larger areas: the furthest); absent if none within the search distance
+    in_conservation_area: cv    # 1 inside a conservation area (larger areas: any part inside), otherwise 0
     population: pop
   # Each choice of house types (15 of them) has a median price in thousands of pounds, then _n (sales behind it, at most 99)
   # and _l (geography: o, l or m). The name is this prefix and the letters of the types in the order D, S, T, F, in lower case:
@@ -261,9 +294,19 @@ tiles:
 crime:
   window_months: 24
   min_count: 20                       # §6.1: otherwise roll up
+  min_forces: 40                      # forces supplying the latest month (Greater Manchester supplies none)
+  left_out: [Anti-social behaviour]   # not recorded crime
   levels: [oa, lsoa, msoa]
 
-# Area tags (§6.3), computed by the data pipeline. DRAFT thresholds, checked in phase 5.
+# Census figures a tag rule can name: the share of households (or residents) in one or more parts of a census group.
+tag_measures:
+  households_without_car:                { group: cars, parts: [none] }
+  households_with_dependent_children:    { group: household_types, parts: [with_dependent_children] }
+  owner_occupied_share:                  { group: tenure, parts: [owned_outright, mortgage] }
+
+# Area tags (§6.3), computed by the data pipeline. DRAFT thresholds (D7). A rule's conditions must all hold; a sub-score
+# or figure an area doesn't have makes the condition false. `at_least` on a sub-score is its national percentile; on a
+# census figure it is a share from 0 to 1. `top_share: 0.3` means the 30% of areas with the highest figure.
 tags:
   great-high-street:     { label: Great high street, all: [ { metric: amenities, at_least: 75 } ] }
   green-and-leafy:       { label: Green and leafy, all: [ { metric: greenspace, at_least: 70 } ] }

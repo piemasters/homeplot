@@ -11,6 +11,7 @@ import build
 import build_tiles
 import config
 import gate
+import plots
 import prices
 import publish
 
@@ -25,7 +26,7 @@ def main(argv):
         build.main()
     con = build.connect()
     cover = config.coverage()
-    fail(gate.check_scores(con, cover["england_output_areas"], cover["districts"]))
+    fail(gate.check_scores(con, cover["england_output_areas"], cover["districts"], config.built_metrics(), config.allowed_gaps()))
     print("score checks passed", flush=True)
     settings = config.metrics()["prices"]
     fail(gate.check_prices(con, settings["min_sales"], settings["levels"]))
@@ -36,9 +37,29 @@ def main(argv):
     print("flood checks passed", flush=True)
     fail(gate.check_surface_water(con, cover["districts"], config.metrics()["measures"]["surface_water_risk"]["bands"]))
     print("surface water checks passed", flush=True)
+    settings_schools = config.metrics()["metrics"]["schools"]["method"]
+    crime_settings = config.metrics()["crime"]
+    fail(gate.check_crime(con, cover["districts"], crime_settings["window_months"], crime_settings["min_forces"]))
+    print("crime checks passed", flush=True)
+    fail(gate.check_schools(con, settings_schools["min_schools"], settings_schools["max_distance_only_share"]))
+    print("school checks passed", flush=True)
+    fail(gate.check_amenities(con, config.metrics()["metrics"]["amenities"]["method"]["min_places"], config.metrics()["metrics"]["amenities"]["method"]["categories"]))
+    print("amenity checks passed", flush=True)
+    fail(gate.check_tags(con, cover["districts"], config.metrics()["tags"], config.metrics()["overall"]["grades"]))
+    print("tag checks passed", flush=True)
+    fail(gate.check_conservation(con, cover["districts"]))
+    fail(gate.check_hpi(con, cover["districts"], config.metrics()["home"]["hpi_provisional_months"]))
+    print("conservation and price index checks passed", flush=True)
     fail(gate.check_spot_checks(con, config.load_yaml(config.ETL / "spot_checks.yaml")))
     print("spot checks passed", flush=True)
     built = build_tiles.build(con)
+    sources = config.load_yaml(config.SOURCES)
+    if "inspire" in sources and (config.STAGE.parent / "raw" / "inspire").exists():
+        built["plots"] = plots.build_plots(con, sources)
+        plot_sizes = [size for size, _ in build_tiles.tile_sizes(built["plots"]["mbtiles"])]
+        fail(gate.check_plots(con, plot_sizes, sources["inspire"]["expected_files"]))
+        print(f"plot checks passed: {built['plots']['count']:,} plots, {built['plots']['pmtiles'].stat().st_size / 1e6:.1f} MB, "
+              f"largest tile {max(plot_sizes) / 1000:.0f} KB", flush=True)
     sizes = build_tiles.tile_sizes(built["mbtiles"])
     problems = gate.check_tiles([size for size, _ in sizes])
     for layer in build_tiles.settings()["layers"]:

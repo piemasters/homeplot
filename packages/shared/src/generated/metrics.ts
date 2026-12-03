@@ -59,7 +59,7 @@ export const metrics = {
       "label": "Schools",
       "description": "State schools close by, weighted by inspection result and distance.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "schools_pct",
       "default_weight": 1,
@@ -78,15 +78,42 @@ export const metrics = {
           "ungraded_named_grade",
           "distance_only"
         ],
-        "outcome_weights": null,
-        "distance_decay": null
+        "outcome_weights": {
+          "report_card": {
+            "Exceptional": 1,
+            "Strong standard": 0.85,
+            "Expected standard": 0.6,
+            "Needs attention": 0.3,
+            "Urgent improvement": 0
+          },
+          "legacy": {
+            "1": 1,
+            "2": 0.75,
+            "3": 0.35,
+            "4": 0
+          },
+          "ungraded": {
+            "School remains Outstanding": 1,
+            "School remains Good": 0.75,
+            "School remains Good (Improving) - S5 Next": 0.75
+          },
+          "unknown_quality": 0.5
+        },
+        "distance_decay": "linear",
+        "top_n": 3,
+        "phase_weights": {
+          "primary": 0.5,
+          "secondary": 0.5
+        },
+        "min_schools": 15000,
+        "max_distance_only_share": 0.3
       }
     },
     "safety": {
       "label": "Safety",
       "description": "Recorded crime per 1,000 residents over 24 months. Lower rates score higher.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "safety_pct",
       "default_weight": 1,
@@ -96,14 +123,15 @@ export const metrics = {
       ],
       "method": {
         "months": 24,
-        "smoothing": "neighbouring_areas"
+        "roll_up": true,
+        "max_unscored_share": 0.06
       }
     },
     "transport": {
       "label": "Transport",
       "description": "How near a rail, tube or tram stop is, and how many bus stops are close.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "transport_pct",
       "default_weight": 1,
@@ -112,36 +140,85 @@ export const metrics = {
         "oa_centroids"
       ],
       "method": {
+        "rail_types": [
+          "RSE",
+          "RLY",
+          "PLT",
+          "TMU",
+          "MET"
+        ],
+        "bus_types": [
+          "BCT",
+          "BCS"
+        ],
+        "rail_search_m": 5000,
         "bus_radius_m": 400,
-        "weights": null
+        "weights": {
+          "rail": 0.6,
+          "bus": 0.4
+        }
       }
     },
     "amenities": {
       "label": "Amenities",
       "description": "Everyday shops and services within a walk.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "amenities_pct",
       "default_weight": 1,
       "sources": [
-        "openstreetmap",
+        "osm_england",
         "oa_centroids"
       ],
       "method": {
         "radius_m": 800,
-        "categories": [
-          "supermarket",
-          "cafe",
-          "restaurant",
-          "pub",
-          "gym",
-          "gp",
-          "pharmacy",
-          "park",
-          "playground"
-        ],
-        "diminishing_returns": null
+        "categories": {
+          "supermarket": {
+            "shop": [
+              "supermarket"
+            ]
+          },
+          "cafe": {
+            "amenity": [
+              "cafe"
+            ]
+          },
+          "restaurant": {
+            "amenity": [
+              "restaurant"
+            ]
+          },
+          "pub": {
+            "amenity": [
+              "pub",
+              "bar"
+            ]
+          },
+          "gym": {
+            "leisure": [
+              "fitness_centre",
+              "sports_centre"
+            ]
+          },
+          "gp": {
+            "amenity": [
+              "doctors"
+            ]
+          },
+          "pharmacy": {
+            "amenity": [
+              "pharmacy"
+            ]
+          },
+          "playground": {
+            "leisure": [
+              "playground"
+            ]
+          }
+        },
+        "cap_per_category": 3,
+        "min_places": 100000
       }
     },
     "greenspace": {
@@ -180,15 +257,17 @@ export const metrics = {
       "label": "Deprivation",
       "description": "The government's index of deprivation for the neighbourhood. Less deprived areas score higher.",
       "direction": "higher",
-      "built": false,
+      "built": true,
       "in_tiles": true,
       "column": "deprivation_pct",
       "default_weight": 0,
       "sources": [
-        "imd_2025"
+        "imd25"
       ],
       "method": {
-        "geography": "lsoa"
+        "geography": "lsoa",
+        "lsoa_column": "LSOA code (2021)",
+        "score_column": "Index of Multiple Deprivation (IMD) Score"
       }
     }
   },
@@ -236,8 +315,9 @@ export const metrics = {
     "in_conservation_area": {
       "label": "Conservation area",
       "in_tiles": true,
+      "area_share_threshold": 0.1,
       "sources": [
-        "planning_conservation_areas"
+        "conservation_areas"
       ]
     }
   },
@@ -463,6 +543,8 @@ export const metrics = {
       "greenspace_region": "greenspace_region",
       "flood_zone": "fz",
       "surface_water_risk": "sw",
+      "nearest_station_m": "st",
+      "in_conservation_area": "cv",
       "population": "pop"
     },
     "price_property_prefix": "p"
@@ -470,11 +552,36 @@ export const metrics = {
   "crime": {
     "window_months": 24,
     "min_count": 20,
+    "min_forces": 40,
+    "left_out": [
+      "Anti-social behaviour"
+    ],
     "levels": [
       "oa",
       "lsoa",
       "msoa"
     ]
+  },
+  "tag_measures": {
+    "households_without_car": {
+      "group": "cars",
+      "parts": [
+        "none"
+      ]
+    },
+    "households_with_dependent_children": {
+      "group": "household_types",
+      "parts": [
+        "with_dependent_children"
+      ]
+    },
+    "owner_occupied_share": {
+      "group": "tenure",
+      "parts": [
+        "owned_outright",
+        "mortgage"
+      ]
+    }
   },
   "tags": {
     "great-high-street": {

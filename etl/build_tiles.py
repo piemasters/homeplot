@@ -75,11 +75,17 @@ def layer_tables(con, districts):
     covered = quoted(districts)
     min_sales = config.metrics()["prices"]["min_sales"]
     statistics_tables(con, covered)
+    metric_ids = config.built_metrics()
     base = f"""
         FROM areas a
-        JOIN census_totals t USING (oa_code) JOIN greenspace g USING (oa_code) JOIN flood f USING (oa_code)
-        JOIN surface_water s USING (oa_code)
+        JOIN census_totals t USING (oa_code) {" ".join(f"JOIN {m} USING (oa_code)" for m in metric_ids)} JOIN flood f USING (oa_code)
+        JOIN surface_water s USING (oa_code) JOIN conservation cons USING (oa_code)
         WHERE a.lad_code IN ({covered})"""
+    # Each score travels as its own short property, and a second one for the comparison within its region.
+    own = ", ".join(f"{m}.{m}_pct AS {m}, {m}.{m}_pct_region AS {m}_region" for m in metric_ids)
+    average = ", ".join(
+        f"CAST(round(sum({m}.{m}_pct * t.residents) / nullif(sum(CASE WHEN {m}.{m}_pct IS NOT NULL THEN t.residents END), 0)) AS INTEGER) AS {m}, "
+        f"CAST(round(sum({m}.{m}_pct_region * t.residents) / nullif(sum(CASE WHEN {m}.{m}_pct_region IS NOT NULL THEN t.residents END), 0)) AS INTEGER) AS {m}_region" for m in metric_ids)
     # Output Areas try their own sales, then their neighbourhood's, then the wider neighbourhood's; larger areas the same
     # from their own size up (§6.1).
     plans = {"oa": [("po", "o"), ("pl", "l"), ("pm", "m")], "lsoa": [("pl", "l"), ("pm", "m")], "msoa": [("pm", "m")]}
@@ -91,8 +97,9 @@ def layer_tables(con, districts):
     con.execute(f"""
         CREATE OR REPLACE TABLE x_oa AS
         SELECT a.oa_code AS code, a.lsoa_code, a.msoa_code, a.geom, t.residents AS {names['population']},
-               g.greenspace_pct AS {names['greenspace']}, g.greenspace_pct_region AS {names['greenspace_region']},
-               f.flood_zone AS {names['flood_zone']}, s.surface_water_risk AS {names['surface_water_risk']}
+               {own},
+               f.flood_zone AS {names['flood_zone']}, s.surface_water_risk AS {names['surface_water_risk']},
+               transport.rail_m AS {names['nearest_station_m']}, CAST(cons.in_conservation_area AS INTEGER) AS {names['in_conservation_area']}
         {base}""")
     # Larger areas: shapes joined up, scores averaged by population, the worst flood and surface-water value.
     for level in ("lsoa", "msoa"):
@@ -101,9 +108,10 @@ def layer_tables(con, districts):
             CREATE OR REPLACE TABLE x_{level} AS
             SELECT a.{key} AS code, any_value(a.msoa_code) AS msoa_code, ST_Union_Agg(a.geom) AS geom,
                    CAST(sum(t.residents) AS INTEGER) AS {names['population']},
-                   CAST(round(sum(g.greenspace_pct * t.residents) / nullif(sum(t.residents), 0)) AS INTEGER) AS {names['greenspace']},
-                   CAST(round(sum(g.greenspace_pct_region * t.residents) / nullif(sum(t.residents), 0)) AS INTEGER) AS {names['greenspace_region']},
-                   max(f.flood_zone) AS {names['flood_zone']}, max(s.surface_water_risk) AS {names['surface_water_risk']}
+                   {average},
+                   max(f.flood_zone) AS {names['flood_zone']}, max(s.surface_water_risk) AS {names['surface_water_risk']},
+                   CASE WHEN count(transport.rail_m) < count(*) THEN NULL ELSE max(transport.rail_m) END AS {names['nearest_station_m']},
+                   CAST(max(CAST(cons.in_conservation_area AS INTEGER)) AS INTEGER) AS {names['in_conservation_area']}
             {base}
             GROUP BY a.{key}""")
     leave_out = {"oa": "lsoa_code, msoa_code", "lsoa": "msoa_code", "msoa": None}

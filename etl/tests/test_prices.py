@@ -189,3 +189,25 @@ def test_row_counts_must_stay_within_ten_percent_of_the_last_version():
     assert gate.check_counts({"sales": 1000}, {"sales": 899})
     assert gate.check_counts({}, {"sales": 5}) == []
     assert gate.check_counts({"sales": 0}, {"sales": 5}) == []
+
+
+def test_archive_members_are_chosen_by_pattern_and_only_the_latest_months_kept():
+    names = [f"{m}/{m}-{force}-street.csv" for m in ("2026-07", "2026-08", "2026-09") for force in ("surrey", "avon-and-somerset")]
+    names += ["2026-09/2026-09-surrey-outcomes.csv", "README.txt"]
+    source = {"members_regex": r"^(\d{4}-\d{2})/\1-[a-z-]+-street\.csv$", "keep_latest_months": 2}
+    chosen = download.members_to_extract(names, source)
+    assert len(chosen) == 4 and all("-street.csv" in n for n in chosen)
+    assert {n[:7] for n in chosen} == {"2026-08", "2026-09"}
+    assert len(download.members_to_extract(names, {**source, "keep_latest_months": None})) == 6
+
+
+def test_a_single_member_still_works_with_or_without_a_leading_star():
+    names = ["Data/ONSPD_AUG_2026_UK.csv", "Data/other.csv"]
+    assert download.members_to_extract(names, {"member": "*_UK.csv"}) == ["Data/ONSPD_AUG_2026_UK.csv"]
+    assert download.members_to_extract(names, {"member": "Data/other.csv"}) == ["Data/other.csv"]
+
+
+def test_a_single_file_is_kept_under_its_filename(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RAW", tmp_path)
+    source = {"format": "file", "version": "1", "filename": "Stops.csv"}
+    assert download.target("naptan", source) == tmp_path / "naptan" / "1" / "Stops.csv"

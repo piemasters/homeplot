@@ -20,7 +20,7 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 SHORT = "public, max-age=60"
 
 
-def manifest(version, bounds, sources, used, price_bands):
+def manifest(version, bounds, sources, used, price_bands, plots=None):
     """The tiles.json content (packages/shared `TilesManifest`)."""
     layers = [{"id": layer["id"], "minZoom": layer["min_zoom"], "maxZoom": layer["max_zoom"]} for layer in build_tiles.settings()["layers"]]
     lines = []
@@ -32,6 +32,8 @@ def manifest(version, bounds, sources, used, price_bands):
         "basemap": {"file": f"basemap-{sources['basemap']['version']}.pmtiles", "maxZoom": sources["basemap"]["maxzoom"]},
         "shading": {"prices": price_bands},
         "attribution": lines,
+        **({"plots": {"file": plots["name"], "minZoom": plots["zoom"], "maxZoom": plots["zoom"], "attribution": plots["attribution"]}}
+           if plots else {}),
     }
 
 
@@ -74,25 +76,32 @@ def load(con, sources, keep=True):
                t.residents
         FROM areas a JOIN census_totals t USING (oa_code) WHERE a.lad_code IN ({districts}) ORDER BY a.oa_code""").fetchall()
     demographics = census.demographics(con, config.metrics()["census"], districts)
+    metric_ids = config.built_metrics()
+    score_columns = [f"{m}_pct" for m in metric_ids] + [f"{m}_pct_region" for m in metric_ids]
     scores = con.execute(f"""
-        SELECT g.oa_code, g.greenspace_pct, g.greenspace_pct_region
-        FROM greenspace g JOIN areas a USING (oa_code) WHERE a.lad_code IN ({districts}) ORDER BY g.oa_code""").fetchall()
+        SELECT a.oa_code, {", ".join(score_columns)}
+        FROM areas a {" ".join(f"JOIN {m} USING (oa_code)" for m in metric_ids)}
+        WHERE a.lad_code IN ({districts}) ORDER BY a.oa_code""").fetchall()
     medians = {}
     for code, kind, median, n, level in con.execute(f"""
             SELECT m.oa_code, m.property_type, m.median, m.n, m.level FROM price_medians m JOIN areas a USING (oa_code)
             WHERE a.lad_code IN ({districts}) ORDER BY m.oa_code, m.property_type""").fetchall():
         medians.setdefault(code, []).append((kind, median, n, level))
+    extras = {code: (rail, inside, crimes, level, overall, grade, tags) for code, rail, inside, crimes, level, overall, grade, tags in con.execute(
+        "SELECT t.oa_code, t.rail_m, c.in_conservation_area, s.crimes, s.level, g.overall_score, g.grade, g.tags FROM transport t "
+        "JOIN conservation c USING (oa_code) JOIN safety s USING (oa_code) JOIN area_tags g USING (oa_code)").fetchall()}
     flood = dict(con.execute("SELECT oa_code, flood_zone FROM flood").fetchall())
     surface = dict(con.execute("SELECT oa_code, surface_water_risk FROM surface_water").fetchall())
+    index = con.execute("SELECT area_code, month, property_type, index_value, average_price, sales_volume, provisional FROM hpi").fetchall()
     shapes = con.execute("SELECT kind, ST_AsHEXWKB(geom) FROM flood_shapes ORDER BY kind").fetchall()
     sales = con.execute(f"""
         SELECT s.transaction_id, s.price, s.transfer_date, s.postcode, s.property_type, s.new_build, s.tenure, s.paon, s.saon,
                s.street, s.oa_code, CASE WHEN s.lng IS NULL THEN NULL ELSE ST_AsHEXWKB(ST_Point(s.lng, s.lat)) END
         FROM sales s JOIN areas a USING (oa_code) WHERE a.lad_code IN ({districts}) ORDER BY s.transaction_id""").fetchall()
-    record = {key: {"version": str(s["version"]), "sha256": s["sha256"]} for key, s in sources.items()}
+    record = {key: {"version": str(s["version"]), "sha256": s["sha256"]} for key, s in sources.items() if "sha256" in s}  # sources not downloaded yet have none
     # What the uploaded flood shapes were made from: if it hasn't changed, they aren't uploaded again.
     record["ea_flood_zones"]["shape_tolerance"] = config.metrics()["measures"]["flood_zone"]["shape_tolerance_degrees"]
-    counts = {"output_areas": len(areas), "oa_metrics": len(scores), "property_sales": len(sales), "flood_shapes": len(shapes)}
+    counts = {"output_areas": len(areas), "oa_metrics": len(scores), "property_sales": len(sales), "flood_shapes": len(shapes), "uk_hpi": len(index)}
     with database() as db, db.cursor() as cur:
         cur.execute("SET search_path = public, extensions")
         cur.execute("SET LOCAL statement_timeout = '30min'")  # a large upload can take longer than the default
@@ -122,11 +131,10 @@ def load(con, sources, keep=True):
             ON CONFLICT (oa_code) DO UPDATE SET lsoa_code = excluded.lsoa_code, msoa_code = excluded.msoa_code,
                 lad_code = excluded.lad_code, region_code = excluded.region_code, geom = excluded.geom,
                 pop_centroid = excluded.pop_centroid, population = excluded.population""")
-        with cur.copy("""COPY oa_metrics (oa_code, data_version_id, greenspace_pct, greenspace_pct_region, median_price,
-                                           demographics, flood_zone, surface_water_risk) FROM STDIN""") as copy:
-            for code, national, regional in scores:
-                copy.write_row((code, version, national, regional, json_text(medians.get(code, [])), demographics[code],
-                                flood[code], surface[code]))
+        columns = ", ".join(["oa_code", "data_version_id", *score_columns, "median_price", "demographics", "flood_zone", "surface_water_risk", "nearest_station_m", "in_conservation_area", "crime_count_24m", "crime_level", "overall_score", "grade", "tags"])
+        with cur.copy(f"COPY oa_metrics ({columns}) FROM STDIN") as copy:
+            for code, *values in scores:
+                copy.write_row((code, version, *values, json_text(medians.get(code, [])), demographics[code], flood[code], surface[code], *extras[code]))
         if not shapes_unchanged:
             # Replaced as a whole. Cut into small pieces so a point lookup reads little.
             cur.execute("CREATE TEMP TABLE incoming_flood (kind text, geom text) ON COMMIT DROP")
@@ -138,6 +146,9 @@ def load(con, sources, keep=True):
                 INSERT INTO flood_areas (kind, geom)
                 SELECT kind, (ST_Dump(ST_CollectionExtract(ST_Subdivide(ST_MakeValid(shape), 256), 3))).geom
                 FROM (SELECT kind, ST_SetSRID(ST_GeomFromWKB(decode(geom, 'hex')), 4326) AS shape FROM incoming_flood) s""")
+        with cur.copy("COPY uk_hpi (area_code, month, property_type, index_value, average_price, sales_volume, provisional, data_version_id) FROM STDIN") as copy:
+            for row in index:
+                copy.write_row((*row, version))
         cur.execute("SELECT count(*) FROM flood_areas")
         pieces = cur.fetchone()[0]
         cur.execute("""CREATE TEMP TABLE incoming_sales (transaction_id uuid, price integer, transfer_date date, postcode text,
@@ -249,13 +260,15 @@ def make_current(version):
 def publish(con, built):
     sources = config.load_yaml(config.SOURCES)
     version = load(con, sources)
-    data = manifest(version, built["bounds"], sources, [key for key, s in sources.items() if s.get("in_map_file")], built["price_bands"])
+    data = manifest(version, built["bounds"], sources, [key for key, s in sources.items() if s.get("in_map_file")], built["price_bands"], built.get("plots"))
     bucket, client = config.env("R2_BUCKET_NAME"), r2()
     name = data["areas"]["file"]
     uploads = [(built["pmtiles"], name)]
     basemap_name = data["basemap"]["file"]
     if not exists(client, bucket, basemap_name):  # named for its version, so only uploaded once
         uploads.append((download.target("basemap", sources["basemap"]), basemap_name))
+    if built.get("plots") and not exists(client, bucket, built["plots"]["name"]):  # named for its version, so only uploaded once
+        uploads.append((built["plots"]["pmtiles"], built["plots"]["name"]))
     for path, key in uploads:
         client.upload_file(str(path), bucket, key, ExtraArgs={"ContentType": "application/vnd.pmtiles", "CacheControl": IMMUTABLE})
         if not readable(key):

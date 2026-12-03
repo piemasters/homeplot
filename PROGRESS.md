@@ -306,6 +306,18 @@ Nothing is published unless all of these pass: England has the expected number o
 - **Old versions are pruned.** Each version keeps its own `oa_metrics` rows (about 8 MB, with census figures), so after each publish only the current version and the one before it are kept (`versions_kept` in `coverage.yaml`). Versions 1, 3 and 7 were removed by hand on 2026-12-02, taking the database from 230 MB to 157 MB.
 - **Rehearsals and failed loads leave dead rows**, so the size looks larger until `VACUUM FULL`. The 270 MB seen at publish time fell to 142 MB.
 
+### Phase 5 data, first part (2026-12-02)
+
+- **Done and checked on real data:** deprivation (IMD 2025, by LSOA, scored nationally and by region), transport (nearest station within 5 km weighted 0.6, bus stops within 400 m weighted 0.4), conservation areas (inside when more than 10% of the area is covered), UK House Price Index (10,575 rows for the coverage districts, their regions and England, last months marked provisional). Rehearsal load passed at 261 MB of 400 MB.
+- **Station distance** is capped at the 5 km search distance, so "5000" means none nearer. Larger areas show their furthest area.
+- **New table** `uk_hpi` (migration `20261202213451`), one copy per data version, removed with old versions.
+- **Crime (published as version 13):** 9.0 million located crimes over the 24 months to September 2026, anti-social behaviour left out. An area uses its own rate if it has at least 20 crimes, otherwise its neighbourhood's, then the wider neighbourhood's (§6.1). **Greater Manchester Police supplies no data**, so its 8,663 areas (4.9% of England) have no safety score. Forces missing some months (Gloucestershire, Cumbria) are scaled up to a full window. The gate allows up to 6% unscored.
+- **Schools:** 20,087 open state schools; best result used per D6 (report card 3,366, legacy overall 6,603, legacy areas 2,939, named ungraded grade 4,075, distance only 3,104). Draft weights in `metrics.yaml`: the best three nearby of each kind, fading in a line to the radius, primary and secondary counting equally.
+- **Amenities:** 175,000 places from OpenStreetMap (cafes, pubs, restaurants, shops, surgeries and others). Counted within 800 m, up to three per category. Parks are left out because green space covers them.
+- **Overall score, grades and tags (published as version 15):** the weighted mean of each area's national percentiles (deprivation has weight 0), grades A 80+, B 65, C 50, D 35, E below. Tag rules are the blueprint's; the census figures they name are in `tag_measures` in `metrics.yaml`. In the covered districts: A 649, B 4,505, C 2,687, D 764, E 312 areas.
+- **Plot boundaries (published with data version 16):** INSPIRE outlines for the 12 councils, 775,424 plots in `plots-202612.pmtiles` (36.5 MB, largest tile 29 KB, limit 500 KB), zoom 16 only. The 12 council zips are saved by hand into `data/raw/inspire/2026-12/files/`; the build refuses to publish with fewer than 12. The map doesn't draw them or support tapping yet: that comes with the match engine so one Netlify deploy covers both. `tiles.json` has an optional `plots` entry carrying the required Crown copyright wording. The licence uses (D10) still need checking before launch.
+- **Still to do:** the crime trend table. Weights and thresholds stay drafts until D7.
+
 ### Draft values to review
 Chosen so the files are complete; each is marked DRAFT in `metrics.yaml`.
 
