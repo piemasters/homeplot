@@ -40,6 +40,8 @@ export function publicLog(entries: RawEntry[]): PublicLog {
       }
       return { kind, text: item[kind] };
     });
+    // New first, then improved, then fixed; items of the same kind keep the order they are written in.
+    changes.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
     if (changes.length) shown.push({ version: entry.version, date: entry.date, changes });
   }
   return { current: entries[0]!.version, entries: shown };

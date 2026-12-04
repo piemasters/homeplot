@@ -15,8 +15,8 @@ The public log in the app (`/versions`) shows only what a person can notice, mar
 **In the public log:**
 
 - new: See what is new since you last looked at your home: new sales nearby, a newer month of prices or crime, or a change in the crime trend. It is remembered in your browser only.
-- improved: Where the police force for your area does not supply crime data, My Home now says so instead of saying there is too little crime.
 - new: A version log, linked from More, and the version number in the header.
+- improved: Where the police force for your area does not supply crime data, My Home now says so instead of saying there is too little crime.
 
 ## v0.15.0 · 2026-12-04 · #28
 
@@ -133,9 +133,9 @@ _Not in the public log (nothing a person can see in the app)._
 
 **In the public log:**
 
-- improved: Clearer shading colours for house price and green space.
 - new: Flood zones and surface water on the map.
 - new: A button to show your location.
+- improved: Clearer shading colours for house price and green space.
 - improved: The area panel leads with what the map is showing.
 
 ## v0.7.1 · 2026-12-02 · #19

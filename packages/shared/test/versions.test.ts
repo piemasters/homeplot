@@ -46,6 +46,16 @@ describe('the public log', () => {
     expect(log.current).toBe('0.2.1'); // newest overall, even though it has nothing to show
     expect(log.entries[0]!.changes).toEqual([{ kind: 'fixed', text: 'A fix' }]);
   });
+  it('orders the items in a version as new, then improved, then fixed, keeping the written order within each', () => {
+    const log = publicLog([entry({ public: [{ fixed: 'f1' }, { improved: 'i1' }, { new: 'n1' }, { fixed: 'f2' }, { new: 'n2' }, { improved: 'i2' }] })]);
+    expect(log.entries[0]!.changes.map((c) => c.text)).toEqual(['n1', 'n2', 'i1', 'i2', 'f1', 'f2']);
+  });
+  it('shows every version of the real log in that order', () => {
+    for (const e of versionLog) {
+      const order = e.changes.map((c) => ['new', 'improved', 'fixed'].indexOf(c.kind));
+      expect(order, e.version).toEqual([...order].sort((a, b) => a - b));
+    }
+  });
   it('never carries the internal bullets, the title or the pull request number', () => {
     const text = JSON.stringify(publicLog([entry({ title: 'Secret title', changes: ['Internal only'], public: [{ new: 'Shown' }] })]));
     expect(text).not.toContain('Internal only');

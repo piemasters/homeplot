@@ -11,12 +11,12 @@ export const versions = {
           "text": "See what is new since you last looked at your home: new sales nearby, a newer month of prices or crime, or a change in the crime trend. It is remembered in your browser only."
         },
         {
-          "kind": "improved",
-          "text": "Where the police force for your area does not supply crime data, My Home now says so instead of saying there is too little crime."
-        },
-        {
           "kind": "new",
           "text": "A version log, linked from More, and the version number in the header."
+        },
+        {
+          "kind": "improved",
+          "text": "Where the police force for your area does not supply crime data, My Home now says so instead of saying there is too little crime."
         }
       ]
     },
@@ -129,16 +129,16 @@ export const versions = {
       "date": "2026-12-02",
       "changes": [
         {
-          "kind": "improved",
-          "text": "Clearer shading colours for house price and green space."
-        },
-        {
           "kind": "new",
           "text": "Flood zones and surface water on the map."
         },
         {
           "kind": "new",
           "text": "A button to show your location."
+        },
+        {
+          "kind": "improved",
+          "text": "Clearer shading colours for house price and green space."
         },
         {
           "kind": "improved",
