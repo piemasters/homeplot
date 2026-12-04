@@ -1,6 +1,7 @@
 export { brand } from './generated/brand';
 export { metrics } from './generated/metrics';
 export * from './entitlements';
+export * from './home';
 export * from './legend';
 export * from '../analytics/events';
 export * from './manifest';

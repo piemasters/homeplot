@@ -239,12 +239,13 @@ export const features = {
   },
   "home_local_save": {
     "name": "Save a home in this browser",
-    "description": "Keep one home in this browser. Nothing about it is stored on our side.",
+    "description": "Keep a home in this browser. Nothing about it is stored on our side.",
     "product": "home",
     "category": "home",
-    "type": "boolean",
+    "type": "limit",
+    "unit": "home",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "home_dashboard": {
     "name": "Home dashboard",
@@ -253,7 +254,7 @@ export const features = {
     "category": "home",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "home_relationship": {
     "name": "A dashboard that fits you",

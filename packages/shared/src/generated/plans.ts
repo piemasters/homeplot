@@ -17,7 +17,7 @@ export const plans = {
       "shortlist": true,
       "summary_reports": true,
       "moving_plan_local": 1,
-      "home_local_save": true,
+      "home_local_save": 1,
       "home_dashboard": true,
       "home_relationship": true,
       "home_whats_new": true,

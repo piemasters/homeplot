@@ -416,6 +416,16 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 | 2026-11-29 | D26: "near places" measures to the area's centre, calculated in the map expression |
 | 2026-11-29 | Supabase key variables use Supabase's names: publishable key and secret key |
 
+### My Home: saving a home (phase 6b, step 1, 2026-12-04)
+
+- **"This is my home"** on the plot card (`home_local_save`, now live, `cost: none`). It saves one home in the browser only (key `home.v1`): its Output Area code, tap position, nearest place and plot size. It needs the area under the plot to be an Output Area (close in), because that code is the only thing the dashboard will ever send to the server. `home_saved` is sent with `storage: browser, entry: plot`.
+- **My Home page** shows the saved home and "Forget this home", or says how to save one. A damaged saved value is ignored, not shown.
+- **The saved home stays on the map.** Its plot outline keeps an orange highlight (orange so it isn't mistaken for the green match colours or the plum selection), and an orange house marker shows at every zoom. Tapping the marker brings the map in close and opens the home's plot card. The marker's picture is added as soon as the style loads: adding it on demand left it unplaced until the map next moved. Found on the way: clearing a selected plot while tiles were still loading left its outline behind, now fixed.
+- **Tapping the marker also picks the area.** The map flies in close, then selects the area under the home, so the right-hand panel shows the home's plot card and its own area, not the wide one it was zoomed out on.
+- **Home limit.** `home_local_save` is now a limit (1 on every plan, in `plans.yaml`) instead of on/off. Once the browser holds that many homes, "This is my home" is no longer offered on other plots; a home can be forgotten on the My Home page. In `next dev` everything is allowed by design (`lib/entitlements.ts`), so the limit only shows in a production build.
+- **Dashboard cards are in place with no data yet.** Recent sales, local price trend, recorded crime, schools, flood risk and conservation, and council planning, in the owner's order from `metrics.yaml`. Each says what it will show, where the figures will come from, and "Coming soon". `home_dashboard` is now live (the layout); the figures follow in later steps.
+- Not yet (later steps of 6b): the dashboard cards and `/api/home/summary`, "Areas like mine", council planning link, "Report a data issue", saving from a report or an address search, the first-visit explainer and `/help`.
+
 ## Risks
 
 - **Demo date and scope.** 15 hours a week to 1 February 2027 is about 140 hours, or 3.5–4.5 focused weeks. §12.2 estimates Stage 0 at 10.5–13.5 focused weeks, and the design has since grown (layers, tabbed reports, profiles, shortlist, previews). The date is a target (D16); re-estimate after the first working version.

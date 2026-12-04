@@ -728,6 +728,82 @@ test.describe('property outlines', () => {
   });
 });
 
+test.describe('this is my home', () => {
+  test('saves a tapped plot in the browser, shows it on My Home, and can forget it', async ({ page }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await zoomToStreet(page);
+    await tapMiddle(page);
+    const card = page.getByRole('region', { name: 'Selected plot' });
+    await card.getByRole('button', { name: 'This is my home' }).click();
+    await expect(card.getByRole('status')).toContainText('This is your home');
+    const saved = await page.evaluate(() => window.localStorage.getItem('home.v1'));
+    expect(JSON.parse(saved!)).toMatchObject({ oa: expect.stringMatching(/^E00\d{6}$/), areaM2: 420 });
+    await card.getByRole('link', { name: 'See what’s around it' }).click();
+    await expect(page).toHaveURL(/\/my-home$/);
+    await expect(page.getByRole('region', { name: 'Your home' })).toContainText('420 m²');
+    // The cards are in place, in the order from the settings file, each saying it is coming soon.
+    const cards = page.getByRole('list', { name: 'What’s around your home' }).getByRole('region');
+    await expect(cards).toHaveText([/Recent sales nearby/, /Local price trend/, /Recorded crime/, /Schools nearby/, /Flood risk and conservation/, /Council planning/]);
+    for (const card of await cards.all()) await expect(card).toContainText('Coming soon');
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.reload();
+    await expect(page.getByRole('region', { name: 'Your home' })).toBeVisible();
+    await page.getByRole('button', { name: 'Forget this home' }).click();
+    await expect(page.getByText('choose “This is my home”')).toBeVisible();
+    expect(await page.evaluate(() => window.localStorage.getItem('home.v1'))).toBeNull();
+  });
+
+  test('keeps a marker on the map for the saved home, and tapping it opens the home again', async ({ page }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await zoomToStreet(page);
+    await tapMiddle(page);
+    const card = page.getByRole('region', { name: 'Selected plot' });
+    await card.getByRole('button', { name: 'This is my home' }).click();
+    // Escape puts the plot and the area away, so on a phone the sheet isn't covering the marker.
+    await page.locator('canvas').focus();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+    // Out to where no outlines are drawn: the marker is still there to tap.
+    await page.locator('canvas').focus();
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('-');
+      await page.waitForTimeout(600);
+    }
+    await page.waitForTimeout(1200);
+    await tapMiddle(page);
+    await expect(card.getByRole('status')).toContainText('This is your home');
+    await expect(card).toContainText('420 m²');
+    // The area panel follows the home too: once the map has come in close it shows the home's own area, not the wide one.
+    await expect(page.getByText('Why this colour?').first()).toBeVisible();
+    await expect(page.getByText('Near High Street').first()).toBeVisible();
+  });
+
+  test('stops offering to save a plot once the browser holds as many homes as the plan allows', async ({ page }) => {
+    await page.goto(HOME);
+    await ready(page);
+    await zoomToStreet(page);
+    await tapMiddle(page);
+    const card = page.getByRole('region', { name: 'Selected plot' });
+    await card.getByRole('button', { name: 'This is my home' }).click();
+    // Another plot: the neighbour to the right.
+    await page.locator('canvas').focus();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+    const box = (await page.locator('canvas').boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2 + 190, box.y + box.height / 2);
+    await expect(card).toContainText('indicative boundary');
+    await expect(card.getByRole('button', { name: 'This is my home' })).toHaveCount(0);
+  });
+
+  test('ignores a damaged saved home', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('home.v1', '{"oa":"nope"}'));
+    await page.goto('/my-home');
+    await expect(page.getByText('choose “This is my home”')).toBeVisible();
+  });
+});
+
 test('flips between light and dark from the top bar on a large screen', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the top bar is for large screens; phones use Settings');
   await page.goto(HOME);
