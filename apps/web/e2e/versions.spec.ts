@@ -14,7 +14,9 @@ test('the More page links to the version log, which lists each version newest fi
   const entries = page.getByRole('heading', { level: 2 });
   const first = await entries.first().innerText();
   expect(first).toMatch(/^v0\.\d+\.\d+/);
-  await expect(page.getByRole('heading', { level: 2, name: /^v0\.0\.1 / })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /^v0\.1\.0 / })).toBeVisible(); // the first release anyone could see
+  await expect(page.getByRole('heading', { level: 2, name: /^v0\.0\.1 / })).toHaveCount(0); // documents only, so left out
+  await expect(page.getByText('New', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/You’re on v0\.\d+\.\d+/)).toBeVisible();
 });
 

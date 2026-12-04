@@ -1,19 +1,19 @@
 import { versions } from './generated/versions';
 
-// The version log (versions.yaml). Kept out of the main export so the map page doesn't carry it.
+// The public version log (versions.yaml, public items only). Kept out of the main export so the map page doesn't carry it.
+// The full internal notes are docs/release-notes.md.
 
 export interface VersionEntry {
   version: string;
   date: string;
-  pr: number;
-  title: string;
-  changes: readonly string[];
+  changes: readonly { kind: 'new' | 'improved' | 'fixed'; text: string }[];
 }
 
+/** Versions with something a person can notice in the app, newest first. A release with only documents or behind-the-scenes work isn't listed. */
 export const versionLog: readonly VersionEntry[] = versions.entries;
 
-/** The current version: the newest entry. */
-export const currentVersion: string = versionLog[0]!.version;
+/** The current version, the newest release overall (which may not be in the public log). */
+export const currentVersion: string = versions.current;
 
 const parts = (version: string): [number, number, number] => {
   const [major = 0, minor = 0, patch = 0] = version.split('.').map(Number);
@@ -27,3 +27,5 @@ export function isNewer(a: string, b: string): boolean {
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! > y[i]!;
   return false;
 }
+
+export const KIND_LABELS = { new: 'New', improved: 'Improved', fixed: 'Fixed' } as const;
