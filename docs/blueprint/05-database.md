@@ -138,6 +138,11 @@ CREATE TABLE crime_trend (
     rate_recent     REAL,                -- per 1,000 residents, scaled up if a force missed months
     rate_before     REAL,
     gaps            BOOLEAN,             -- a force that counts here missed months
+    types           JSONB,               -- [{category, recent, before}], biggest first, same geography
+    monthly         JSONB,               -- {first, counts[]}: crimes in each month of the window, null where a force supplied nothing
+    lad_rate        REAL,                -- rate per 1,000 in the council area over the latest 12 months, for comparison
+    england_rate    REAL,                -- the same for England (areas whose force supplies data)
+    outcomes        JSONB,               -- [{outcome, count}]: how the earlier 12 months' crimes ended up, in plain groups
     PRIMARY KEY (data_version_id, oa_code)
 );
 

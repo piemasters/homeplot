@@ -66,6 +66,9 @@ def check_crime(con, districts, months, min_forces, trend_min_count=None):
                            [trend_min_count, trend_min_count]).fetchone()[0]
         if thin:
             problems.append(f"crime: {thin} trends rest on fewer than {trend_min_count} crimes in a period")
+        bare = con.execute("SELECT count(*) FROM crime_trend WHERE level IS NOT NULL AND (monthly IS NULL OR types IS NULL)").fetchone()[0]
+        if bare:
+            problems.append(f"crime: {bare} trends have no monthly counts or no types")
         areas, shown = con.execute("SELECT count(*), count(*) FILTER (WHERE level IS NOT NULL) FROM crime_trend").fetchone()
         if not areas or shown / areas < 0.5:
             problems.append(f"crime: only {shown} of {areas} areas have a trend")

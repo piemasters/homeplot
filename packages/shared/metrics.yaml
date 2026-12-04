@@ -324,6 +324,16 @@ crime:
   min_forces: 40                      # forces supplying the latest month (Greater Manchester supplies none)
   left_out: [Anti-social behaviour]   # not recorded crime
   levels: [oa, lsoa, msoa]
+  # How a crime ended up (the police's "last outcome"), in plain groups, in the order shown. The last group takes any outcome not
+  # named, and crimes with none. Counted for the earlier 12 months, whose outcomes have had time to settle. DRAFT wording.
+  outcome_groups:
+    - { label: Charged or awaiting court,                    outcomes: [Awaiting court outcome, Suspect charged as part of another case] }
+    - { label: Dealt with without going to court,            outcomes: [Local resolution, Offender given a caution, Offender given penalty notice, Offender given a drugs possession warning] }
+    - { label: Suspect identified but not prosecuted,        outcomes: [Unable to prosecute suspect] }
+    - { label: Not pursued,                                  outcomes: [Further investigation is not in the public interest, Further action is not in the public interest, Formal action is not in the public interest, Action to be taken by another organisation] }
+    - { label: No suspect identified,                        outcomes: [Investigation complete; no suspect identified] }
+    - { label: Still under investigation,                    outcomes: [Under investigation] }
+    - { label: Outcome not recorded,                         outcomes: [] }
 
 # Census figures a tag rule can name: the share of households (or residents) in one or more parts of a census group.
 tag_measures:

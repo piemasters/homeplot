@@ -174,4 +174,26 @@ describe('the recorded-crime trend', () => {
     expect(crimeIsGood('higher')).toBe(false);
     expect(crimeIsGood('same')).toBeNull();
   });
+
+  it('lists each month, and leaves a gap where a force supplied nothing', () => {
+    const months = summariseCrime(row({ monthly: { first: '2025-11', counts: [5, 6, null, 7, 8] } })).trend!.months;
+    expect(months.map((m) => m.month)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03']); // across a new year
+    expect(months[2]!.count).toBeNull();
+    expect(summariseCrime(row()).trend!.months).toEqual([]);
+  });
+
+  it('sets the rate against the council area and England, with the same margin for "about the same"', () => {
+    const { compare } = summariseCrime(row({ rateRecent: 150, ladRate: 100, englandRate: 148 })).trend!;
+    expect(compare.council).toEqual({ rate: 100, direction: 'higher' });
+    expect(compare.england).toEqual({ rate: 148, direction: 'same' });
+    expect(summariseCrime(row({ ladRate: null, englandRate: undefined })).trend!.compare).toEqual({ council: null, england: null });
+  });
+
+  it('shows how crimes ended up only when there are enough, with shares', () => {
+    const outcomes = summariseCrime(row({ outcomes: [{ outcome: 'A', count: 15 }, { outcome: 'B', count: 0 }, { outcome: 'C', count: 5 }] })).trend!.outcomes!;
+    expect(outcomes.total).toBe(20);
+    expect(outcomes.groups).toEqual([{ label: 'A', count: 15, share: 0.75 }, { label: 'C', count: 5, share: 0.25 }]);
+    expect(summariseCrime(row({ outcomes: [{ outcome: 'A', count: 19 }] })).trend!.outcomes).toBeNull();
+    expect(summariseCrime(row({ outcomes: null })).trend!.outcomes).toBeNull();
+  });
 });

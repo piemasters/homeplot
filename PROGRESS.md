@@ -468,3 +468,12 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 - **Published:** migrations `20261204162202` (applied empty by mistake, because `supabase migration new` hung when piped) and `20261204164047` (adds the column), data version 26 (274 MB of 400 MB), checked through the real route.
 - **Ideas not built:** a 24-month monthly chart, comparison with the council area and England, outcomes of crimes, crimes within 500 m (left out: locations are anonymised).
 
+### Crime: months, comparison and outcomes (2026-12-04)
+
+- **Month by month:** 24 monthly counts for the trend's area, as a line from zero with a table behind it that follows the pick (the price chart's pattern). A month in which a police force supplied nothing is a gap in the line and "Not supplied" in the table, not a zero.
+- **Comparison:** the area's rate for the latest 12 months against its council area and England (same measure, same period), with "higher than / about the same as / lower than" in words, arrow and colour. Decision: it sits **inside the Recorded crime card** (one place, one rate) rather than on every card. Per-type comparison is not built. A council area whose force supplies no data (Greater Manchester) has no rate and is left out of England's rate, and the card says so.
+- **How crimes were dealt with (outcomes):** the police's last outcome for the crimes of the **earlier** 12 months (the latest year's are mostly still under investigation), in seven plain groups defined in `metrics.yaml` (`crime.outcome_groups`, draft wording). Shown only with at least 20 crimes. Not a court result. To be reviewed by the owner: keep or drop.
+- **Fix:** the trend scaled a force's crimes by months that had crimes in them; it now uses the months the force actually supplied (`crime_coverage`), as the safety score already did. The published rates for forces with quiet months were slightly high.
+- **Migration:** `20261204172500_crime_trend_more.sql` (`monthly`, `lad_rate`, `england_rate`, `outcomes`), written by hand because `supabase migration new` hangs when its output is piped.
+- Left out by decision: crimes within 500 m (police locations are anonymised).
+

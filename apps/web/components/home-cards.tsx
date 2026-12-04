@@ -2,31 +2,15 @@
 
 import type { ReactNode } from 'react';
 import { formatDistanceM, metrics } from '@app/shared';
-import { changeText, compactPounds, crimeAreaText, crimeIsGood, crimeSentence, crimeWord, poundsText, roundPrice, saleDateText, streetText, type CrimeCard, type CrimeDirection, type HomeSummary } from '@app/shared/home-summary';
-import { Shell } from '@/components/home-shell';
+import { changeText, compactPounds, poundsText, roundPrice, saleDateText, streetText } from '@app/shared/home-summary';
+import { CrimeChange } from '@/components/home-crime';
+import { Shell, WhenReady, type SummaryState } from '@/components/home-shell';
 import type { HomeTab } from '@/components/home-tabs';
 import { Button } from '@/components/ui/button';
 import { useUnits } from '@/lib/units';
-import { cn } from '@/lib/utils';
 
 // The panels behind the My Home tabs (§6.5, §6.7), apart from Prices (`home-prices.tsx`). Cards whose figures aren't built yet say what
 // they will show and that they are coming soon, and show no made-up data.
-
-/** What the dashboard knows so far: waiting, failed, or the figures. */
-export type SummaryState = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; summary: HomeSummary };
-
-/** Shows its content once the figures are in, or says they are on the way or couldn't be loaded. */
-export function WhenReady({ state, onRetry, children }: { state: SummaryState; onRetry: () => void; children: (summary: HomeSummary) => ReactNode }) {
-  if (state.status === 'ready') return <>{children(state.summary)}</>;
-  return state.status === 'loading' ? (
-    <p role="status" className="mt-4 text-sm text-muted-foreground">Loading…</p>
-  ) : (
-    <p className="mt-4 text-sm">
-      We couldn’t load the figures just now.{' '}
-      <button type="button" onClick={onRetry} className="min-h-11 font-bold text-primary underline">Try again</button>
-    </p>
-  );
-}
 
 function SoonCard({ title, will, basis, badge = 'Coming soon' }: { title: string; will: string; basis?: string; badge?: string }) {
   return (
@@ -34,24 +18,6 @@ function SoonCard({ title, will, basis, badge = 'Coming soon' }: { title: string
       <p className="mt-1 text-sm">{will}</p>
       {basis && <p className="mt-1 text-sm text-muted-foreground">{basis}</p>}
     </Shell>
-  );
-}
-
-/**
- * An arrow and a word for a change in crime: down and green is good, up and red is bad, level is neither. The word and the arrow
- * carry the meaning too, so it never rests on colour alone.
- */
-function CrimeChange({ direction, word = crimeWord(direction) }: { direction: CrimeDirection; word?: string }) {
-  const good = crimeIsGood(direction);
-  return (
-    <span className={cn('inline-flex items-center gap-1', good === null ? 'text-foreground' : good ? 'text-success' : 'text-danger')}>
-      <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 flex-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        {direction === 'higher' && <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />}
-        {direction === 'lower' && <path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" />}
-        {direction === 'same' && <path d="M3 8h10M9 4l4 4-4 4" />}
-      </svg>
-      {word}
-    </span>
   );
 }
 
@@ -132,112 +98,6 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
           </>
         );
       }}
-    </WhenReady>
-  );
-}
-
-const per1000 = (rate: number): string => `${rate.toLocaleString('en-GB', { maximumFractionDigits: 1 })} per 1,000 residents`;
-
-/** The two periods side by side as bars from zero, so the difference is the size it really is. */
-function CrimeBars({ trend }: { trend: NonNullable<CrimeCard['trend']> }) {
-  const top = Math.max(trend.rateRecent, trend.rateBefore) || 1;
-  const rows = [
-    { label: 'Latest 12 months', rate: trend.rateRecent, crimes: trend.crimesRecent, strong: true },
-    { label: 'The 12 months before', rate: trend.rateBefore, crimes: trend.crimesBefore, strong: false },
-  ];
-  return (
-    <ul aria-label="Recorded crime in the two periods" className="mt-3 flex flex-col gap-3">
-      {rows.map((row) => (
-        <li key={row.label}>
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="font-bold">{row.label}</span>
-            <span><span className="font-bold">{per1000(row.rate)}</span> <span className="text-muted-foreground">· {row.crimes.toLocaleString('en-GB')} crimes</span></span>
-          </div>
-          <div aria-hidden="true" className="mt-1 h-2 rounded-r-sm bg-border" style={{ width: '100%' }}>
-            <div className={cn('h-2 rounded-r-sm', row.strong ? 'bg-primary' : 'bg-muted-foreground')} style={{ width: `${Math.max(2, (row.rate / top) * 100)}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** One line per type of crime: its name, how many, its share of the latest period as a bar, and the change from the period before. */
-function CrimeTypes({ trend }: { trend: NonNullable<CrimeCard['trend']> }) {
-  const top = Math.max(...trend.types.map((t) => t.share), 0.01);
-  return (
-    <ul aria-label="Types of recorded crime" className="mt-3 flex flex-col gap-3">
-      {trend.types.map((type) => (
-        <li key={type.category}>
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 font-bold">{type.category}</span>
-            <span className="flex-none text-right">
-              <span className="font-bold">{type.recent.toLocaleString('en-GB')}</span>{' '}
-              <span className="text-muted-foreground">({Math.round(type.share * 100)}%)</span>
-            </span>
-          </div>
-          <div aria-hidden="true" className="mt-1 h-2 rounded-r-sm bg-border">
-            <div className="h-2 rounded-r-sm bg-primary" style={{ width: `${Math.max(2, (type.share / top) * 100)}%` }} />
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {type.direction ? (
-              <>
-                <CrimeChange direction={type.direction} word={type.direction === 'same' ? 'About the same' : type.direction === 'higher' ? 'Up' : 'Down'} />{' '}
-                from {type.before.toLocaleString('en-GB')} the 12 months before
-              </>
-            ) : (
-              <>{type.before.toLocaleString('en-GB')} the 12 months before. Too few to call a change.</>
-            )}
-          </p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function SafetyPanel({ state, onRetry }: { state: SummaryState; onRetry: () => void }) {
-  return (
-    <WhenReady state={state} onRetry={onRetry}>
-      {({ crime }) => (
-        <ul className="mt-4 flex flex-col gap-3">
-          <Shell title="Recorded crime">
-            {crime.trend ? (
-              <>
-                <p className="mt-1 text-2xl font-extrabold"><CrimeChange direction={crime.trend.direction} /></p>
-                <p className="text-sm">{crimeSentence(crime.trend)}</p>
-                <CrimeBars trend={crime.trend} />
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Recorded crime for {crimeAreaText(crime.trend.level)}, about {crime.trend.residents.toLocaleString('en-GB')} residents.
-                  {crime.trend.level !== 'oa' && ' Your own area has too few recorded crimes to compare fairly, so the larger area is used.'}
-                  {crime.trend.gaps && ' A police force here didn’t report every month, so its figures are scaled up to a full year.'}
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  From police.uk. Crimes are placed on or near a street to protect privacy, and anti-social behaviour isn’t counted. A small change isn’t shown as higher or lower.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="mt-1 text-sm">Not enough recorded crime to show a trend here.</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  A trend needs at least {metrics.home.crime_trend.min_count} recorded crimes in each of the two 12-month periods, in your area or a larger one around it.
-                  Some police forces don’t supply data to police.uk.
-                </p>
-              </>
-            )}
-          </Shell>
-          {crime.trend && crime.trend.types.length > 0 && (
-            <Shell title="Types of recorded crime">
-              <p className="mt-1 text-sm text-muted-foreground">
-                Crimes in the latest 12 months for {crimeAreaText(crime.trend.level)}, with each type’s share of the total. A change is only shown where both years have at least {metrics.home.crime_trend.min_type_count} crimes of that type.
-              </p>
-              <CrimeTypes trend={crime.trend} />
-              <p className="mt-3 text-sm text-muted-foreground">
-                From police.uk, as totals for the area, never places on a street. Fewer is better, but a rise can also mean more crime is being reported.
-              </p>
-            </Shell>
-          )}
-        </ul>
-      )}
     </WhenReady>
   );
 }

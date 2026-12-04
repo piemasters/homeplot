@@ -122,6 +122,13 @@ export type CrimeDirection = 'lower' | 'same' | 'higher';
 export interface CrimeRow {
   /** The crimes of each type in the two periods, as the pipeline wrote them (biggest first). */
   types?: { category: string; recent: number; before: number }[] | null;
+  /** The crimes in each month of the window, oldest first, null for a month a force that counts here supplied nothing. */
+  monthly?: { first: string; counts: (number | null)[] } | null;
+  /** The rate per 1,000 residents over the latest period in the council area and in England, for comparison. */
+  ladRate?: number | null;
+  englandRate?: number | null;
+  /** How the crimes of the earlier period ended up, in the groups from `metrics.yaml`. */
+  outcomes?: { outcome: string; count: number }[] | null;
   level: CrimeLevel | null;
   crimesRecent: number | null;
   crimesBefore: number | null;
@@ -152,8 +159,42 @@ export interface CrimeCard {
     gaps: boolean;
     /** Each type of crime, biggest first. `direction` is null where a period has too few crimes of that type to compare. */
     types: CrimeType[];
+    /** Each month of the window, oldest first. `count` is null where a force that counts here supplied nothing that month. */
+    months: CrimeMonth[];
+    /** The area's rate set against the council area's and England's, the same measure over the same latest period. */
+    compare: { council: CrimeComparison | null; england: CrimeComparison | null };
+    /** How the crimes of the earlier period ended up; null where there are too few to show. */
+    outcomes: CrimeOutcomes | null;
   } | null;
 }
+
+export interface CrimeMonth { month: string; count: number | null }
+export interface CrimeComparison { rate: number; direction: CrimeDirection }
+export interface CrimeOutcomes {
+  total: number;
+  groups: { label: string; count: number; share: number }[];
+}
+
+const nextMonth = (month: string, by: number): string => {
+  const index = Number(month.slice(0, 4)) * 12 + (Number(month.slice(5, 7)) - 1) + by;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+};
+
+function summariseMonths(monthly: CrimeRow['monthly']): CrimeMonth[] {
+  if (!monthly || !monthly.counts.length) return [];
+  return monthly.counts.map((count, i) => ({ month: nextMonth(monthly.first, i), count }));
+}
+
+function summariseOutcomes(outcomes: CrimeRow['outcomes']): CrimeOutcomes | null {
+  if (!outcomes) return null;
+  const total = outcomes.reduce((sum, o) => sum + o.count, 0);
+  // The same minimum as the trend: a handful of crimes says nothing about how crimes usually end.
+  if (total < metrics.home.crime_trend.min_count) return null;
+  return { total, groups: outcomes.filter((o) => o.count > 0).map((o) => ({ label: o.outcome, count: o.count, share: o.count / total })) };
+}
+
+const comparison = (rate: number, other: number | null | undefined): CrimeComparison | null =>
+  other == null || other <= 0 ? null : { rate: other, direction: crimeDirection(other, rate) };
 
 export interface CrimeType {
   category: string;
@@ -212,6 +253,9 @@ export function summariseCrime(row: CrimeRow | null | undefined): CrimeCard {
       residents: row.residents,
       gaps: Boolean(row.gaps),
       types: summariseTypes(row.types ?? []),
+      months: summariseMonths(row.monthly),
+      compare: { council: comparison(row.rateRecent, row.ladRate), england: comparison(row.rateRecent, row.englandRate) },
+      outcomes: summariseOutcomes(row.outcomes),
     },
   };
 }

@@ -94,7 +94,7 @@ def load(con, sources, keep=True):
     surface = dict(con.execute("SELECT oa_code, surface_water_risk FROM surface_water").fetchall())
     index = con.execute("SELECT area_code, month, property_type, index_value, average_price, sales_volume, provisional FROM hpi").fetchall()
     trends = con.execute(f"""
-        SELECT t.oa_code, t.level, t.crimes_recent, t.crimes_before, t.residents, t.rate_recent, t.rate_before, t.gaps, CAST(t.types AS VARCHAR)
+        SELECT t.oa_code, t.level, t.crimes_recent, t.crimes_before, t.residents, t.rate_recent, t.rate_before, t.gaps, CAST(t.types AS VARCHAR), CAST(t.monthly AS VARCHAR), t.lad_rate, t.england_rate, CAST(t.outcomes AS VARCHAR)
         FROM crime_trend t JOIN areas a USING (oa_code) WHERE a.lad_code IN ({districts}) ORDER BY t.oa_code""").fetchall()
     shapes = con.execute("SELECT kind, ST_AsHEXWKB(geom) FROM flood_shapes ORDER BY kind").fetchall()
     sales = con.execute(f"""
@@ -152,7 +152,7 @@ def load(con, sources, keep=True):
         with cur.copy("COPY uk_hpi (area_code, month, property_type, index_value, average_price, sales_volume, provisional, data_version_id) FROM STDIN") as copy:
             for row in index:
                 copy.write_row((*row, version))
-        with cur.copy("COPY crime_trend (oa_code, level, crimes_recent, crimes_before, residents, rate_recent, rate_before, gaps, types, data_version_id) FROM STDIN") as copy:
+        with cur.copy("COPY crime_trend (oa_code, level, crimes_recent, crimes_before, residents, rate_recent, rate_before, gaps, types, monthly, lad_rate, england_rate, outcomes, data_version_id) FROM STDIN") as copy:
             for row in trends:
                 copy.write_row((*row, version))
         cur.execute("SELECT count(*) FROM flood_areas")

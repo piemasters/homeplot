@@ -25,18 +25,22 @@ function pointerAt(event: PointerEvent<SVGSVGElement | HTMLElement>, element: El
   return { x: ((event.clientX - box.left) / box.width) * W, y: ((event.clientY - box.top) / box.height) * H, scale: W / box.width };
 }
 
-export interface LinePoint { label: string; value: number }
+export interface LinePoint { label: string; value: number | null }
 
 /** Monthly figures as a line. Moving across it (or pressing the arrow keys) picks a month, which the table under it follows. */
-export function LineChart({ points, selected, onSelect, label }: { points: readonly LinePoint[]; selected: number; onSelect: (index: number) => void; label: string }) {
+/**
+ * `value` is null for a month with no figure: the line breaks there. `format` writes the axis numbers (pounds by default) and
+ * `zero` starts the axis at nothing, for counts, so a small change isn't drawn as a large one.
+ */
+export function LineChart({ points, selected, onSelect, label, format = compactPounds, zero = false }: { points: readonly LinePoint[]; selected: number; onSelect: (index: number) => void; label: string; format?: (value: number) => string; zero?: boolean }) {
   const hint = useId();
   const box = useRef<HTMLDivElement>(null);
-  if (points.length < 2) return null;
-  const values = points.map((p) => p.value);
-  const scale = niceScale(Math.min(...values), Math.max(...values));
+  const values = points.flatMap((p) => (p.value === null ? [] : [p.value]));
+  if (points.length < 2 || values.length < 2) return null;
+  const scale = niceScale(zero ? 0 : Math.min(...values), Math.max(...values));
   const x = (i: number) => M.left + (i / (points.length - 1)) * innerW;
   const y = (v: number) => M.top + innerH - ((v - scale.min) / (scale.max - scale.min)) * innerH;
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join(' ');
+  const path = points.map((p, i) => (p.value === null ? '' : `${i > 0 && points[i - 1]!.value !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`)).join(' ');
   const pick = (event: PointerEvent<SVGSVGElement>) => {
     const at = pointerAt(event, event.currentTarget);
     onSelect(Math.max(0, Math.min(points.length - 1, Math.round(((at.x - M.left) / innerW) * (points.length - 1)))));
@@ -57,13 +61,13 @@ export function LineChart({ points, selected, onSelect, label }: { points: reado
         {scale.ticks.map((tick) => (
           <g key={tick}>
             <line x1={M.left} x2={W - M.right} y1={y(tick)} y2={y(tick)} className="stroke-border" strokeWidth={1} />
-            <text x={M.left - 6} y={y(tick)} textAnchor="end" dominantBaseline="middle" className="fill-muted-foreground text-[10px]">{compactPounds(tick)}</text>
+            <text x={M.left - 6} y={y(tick)} textAnchor="end" dominantBaseline="middle" className="fill-muted-foreground text-[10px]">{format(tick)}</text>
           </g>
         ))}
         {years.map(({ i, text }) => <text key={text} x={x(i)} y={H - 6} textAnchor="middle" className="fill-muted-foreground text-[10px]">{text}</text>)}
         <path d={path} fill="none" className="stroke-primary" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         <line x1={x(selected)} x2={x(selected)} y1={M.top} y2={M.top + innerH} className="stroke-muted-foreground" strokeWidth={1} />
-        <circle cx={x(selected)} cy={y(picked.value)} r={4} className="fill-primary stroke-background" strokeWidth={2} />
+        {picked.value !== null && <circle cx={x(selected)} cy={y(picked.value)} r={4} className="fill-primary stroke-background" strokeWidth={2} />}
       </svg>
     </div>
   );

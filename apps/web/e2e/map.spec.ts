@@ -47,7 +47,12 @@ const SUMMARY = {
         { category: 'Shoplifting', recent: 30, before: 20, share: 0.5, direction: 'higher' },
         { category: 'Burglary', recent: 20, before: 25, share: 1 / 3, direction: 'lower' },
         { category: 'Bicycle theft', recent: 10, before: 5, share: 1 / 6, direction: null },
-      ] },
+      ],
+      // Twenty-four months (Oct 2024 to Sep 2026), one of which a police force didn't supply.
+      months: Array.from({ length: 24 }, (_, i) => ({ month: `${2024 + Math.floor((9 + i) / 12)}-${String(((9 + i) % 12) + 1).padStart(2, '0')}`, count: i === 5 ? null : 20 + (i % 7) })),
+      compare: { council: { rate: 100, direction: 'higher' }, england: { rate: 148, direction: 'same' } },
+      outcomes: { total: 50, groups: [{ label: 'No suspect identified', count: 30, share: 0.6 }, { label: 'Still under investigation', count: 20, share: 0.4 }] },
+    },
   },
 };
 async function mockSummary(page: Page, answer: (attempt: number) => { status: number; body: unknown } = () => ({ status: 200, body: SUMMARY })) {
@@ -1039,6 +1044,53 @@ test.describe('my home tabs and charts', () => {
     await expect(card.locator('[aria-live="polite"]')).toContainText('average in Sep 2026');
   });
 
+  test('the Safety tab compares the area, shows the months, and how crimes were dealt with', async ({ page }) => {
+    await mockSummary(page);
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Safety' }).click();
+    // Compared with the council area and England, as rates, with the direction in words.
+    const trend = page.getByRole('region', { name: 'Recorded crime', exact: true });
+    const compared = trend.getByRole('list', { name: 'Recorded crime compared with the council area and England' });
+    await expect(compared).toContainText('Your council area');
+    await expect(compared).toContainText('100 per 1,000 residents');
+    await expect(compared).toContainText('148 per 1,000 residents');
+    await expect(trend).toContainText('Higher than your council area');
+    await expect(trend).toContainText('About the same as England');
+    // The months: the chart leads into the table, and a month with no figures says so.
+    const months = page.getByRole('region', { name: 'Crimes month by month' });
+    await expect(months.locator('[aria-live="polite"]')).toContainText('recorded in Sep 2026');
+    await expect(months).toContainText('One month is missing');
+    await months.getByRole('button', { name: 'See monthly figures' }).click();
+    const table = months.getByRole('region', { name: 'Recorded crimes by month' });
+    await expect(table.getByRole('row')).toHaveCount(25);
+    await expect(table.getByRole('row').filter({ hasText: 'Mar 2025' })).toContainText('Not supplied'); // the fifth month after Oct 2024
+    await months.getByRole('group', { name: /Recorded crimes for your neighbourhood/ }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(months.locator('[aria-live="polite"]')).toContainText('Aug 2026');
+    await expect(table.locator('button[aria-current="true"]')).toContainText('Aug 2026');
+    await table.getByRole('button', { name: /Mar 2025/ }).click();
+    await expect(months.locator('[aria-live="polite"]')).toContainText('No figures for Mar 2025');
+    // How crimes were dealt with.
+    const outcomes = page.getByRole('region', { name: 'How crimes were dealt with' });
+    await expect(outcomes.getByRole('listitem')).toHaveCount(2);
+    await expect(outcomes).toContainText('No suspect identified');
+    await expect(outcomes).toContainText('60%');
+    await expect(outcomes).toContainText('50 crimes recorded in your neighbourhood');
+  });
+
+  test('leaves out the comparison and the outcomes where there is nothing to show', async ({ page }) => {
+    const trend = { ...SUMMARY.crime.trend, compare: { council: null, england: { rate: 148, direction: 'same' } }, outcomes: null };
+    await mockSummary(page, () => ({ status: 200, body: { ...SUMMARY, crime: { months: 12, trend } } }));
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Safety' }).click();
+    await expect(page.getByRole('region', { name: 'How crimes were dealt with' })).toHaveCount(0);
+    const trendCard = page.getByRole('region', { name: 'Recorded crime', exact: true });
+    await expect(trendCard.getByRole('list', { name: /compared with the council area/ })).not.toContainText('Your council area');
+    await expect(trendCard).toContainText('police force doesn’t supply data');
+  });
+
   test('has no automatically detectable accessibility problems on any tab, with the lists open', async ({ page }) => {
     await mockSummary(page);
     await OPEN(page);
@@ -1047,7 +1099,10 @@ test.describe('my home tabs and charts', () => {
     await page.getByRole('button', { name: 'See monthly figures' }).click();
     await page.getByRole('button', { name: /See all nearby sales/ }).click();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    for (const tab of ['Property', 'Trackers']) {
+    await page.getByRole('tab', { name: 'Safety' }).click();
+    await page.getByRole('button', { name: 'See monthly figures' }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations, 'Safety').toEqual([]);
+    for (const tab of ['Schools', 'Property', 'Trackers']) {
       await page.getByRole('tab', { name: new RegExp(tab) }).click();
       expect((await new AxeBuilder({ page }).analyze()).violations, tab).toEqual([]);
     }
