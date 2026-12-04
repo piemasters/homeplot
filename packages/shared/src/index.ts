@@ -1,6 +1,7 @@
 export { brand } from './generated/brand';
 export { metrics } from './generated/metrics';
 export * from './entitlements';
+// The dashboard's figures (`@app/shared/home-summary`) are left out of this list so the map page doesn't carry them.
 export * from './home';
 export * from './legend';
 export * from '../analytics/events';

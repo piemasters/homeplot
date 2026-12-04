@@ -34,7 +34,7 @@ Keep in the password manager: every key, token and password named below, the rec
 
 ## 2. Where each setting lives
 
-A variable name is the same everywhere. "Local" is `.env.local` at the repo root (git-ignored; copy from `.env.local.example`). Only names matching the allow-list in `apps/web/next.config.ts` reach the app from that file, so the database and storage secrets there never get into the web app by accident.
+A variable name is the same everywhere. "Local" is `.env.local` at the repo root (git-ignored; copy from `.env.local.example`). Only names matching the allow-list in `apps/web/next.config.ts` reach the app from that file, so the storage secrets and the direct database address there never get into the web app by accident. `DATABASE_URL` is on the list because the server reads it (`apps/web/lib/db.ts`, for `/api/home/summary`); it is never sent to the browser.
 
 | Variable | Local | Netlify | GitHub Actions | What it is |
 |---|:-:|:-:|:-:|---|
@@ -45,7 +45,7 @@ A variable name is the same everywhere. "Local" is `.env.local` at the repo root
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | ✓ | ✓ | | Safe in the browser; row-level security protects the data |
 | `SUPABASE_SECRET_KEY` | ✓ | when first needed | | **Server only.** Bypasses row-level security |
 | `SUPABASE_ACCESS_TOKEN` | ✓ | | later (migration deploys) | Personal token for the Supabase CLI |
-| `DATABASE_URL` | ✓ | ✓ | **secret** (keep-awake job) | Transaction pooler, port 6543 |
+| `DATABASE_URL` | ✓ | ✓ (**secret**, server only) | **secret** (keep-awake job) | Transaction pooler, port 6543. The app reads it on the server for the home summary route |
 | `DIRECT_DATABASE_URL` | ✓ | | | Session pooler, port 5432, for migrations and data loads |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | ✓ | | | Used only by the data pipeline's upload |
 | `NEXT_PUBLIC_SENTRY_DSN` | ✓ | ✓ | | Where error reports go |

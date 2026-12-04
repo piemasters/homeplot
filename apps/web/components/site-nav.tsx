@@ -24,7 +24,7 @@ export function TopBar({ current }: { current: Page }) {
       </Link>
       <nav aria-label="Main" className="flex gap-1">
         {ITEMS.filter((item) => item.id !== 'more').map(({ id, href, label }) => (
-          <Link key={id} href={href} aria-current={current === id ? 'page' : undefined}
+          <Link key={id} href={href} prefetch={false} aria-current={current === id ? 'page' : undefined}
             className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-bold ${current === id ? 'bg-accent text-primary' : 'text-foreground'}`}>
             {label}
           </Link>
@@ -32,7 +32,7 @@ export function TopBar({ current }: { current: Page }) {
       </nav>
       <nav aria-label="Account and information" className="ml-auto flex items-center gap-4">
         <AccountLink />
-        <Link href="/more" className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">More</Link>
+        <Link href="/more" prefetch={false} className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">More</Link>
         <ThemeToggle />
       </nav>
     </header>
@@ -44,7 +44,7 @@ export function BottomNav({ current }: { current: Page }) {
   return (
     <nav aria-label="Main" className="grid grid-cols-4 border-t border-border bg-card md:hidden">
       {ITEMS.map(({ id, href, label, Icon }) => (
-        <Link key={id} href={href} aria-current={current === id ? 'page' : undefined}
+        <Link key={id} href={href} prefetch={false} aria-current={current === id ? 'page' : undefined}
           className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${current === id ? 'text-primary' : 'text-muted-foreground'}`}>
           <span className={`flex h-7 w-12 items-center justify-center rounded-full ${current === id ? 'bg-accent' : ''}`}><Icon /></span>
           {label}

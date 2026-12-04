@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { metrics } from '../src';
+import { SALES_KEPT, compactPounds, niceScale, outlierCeiling, roundPrice, summariseSales, summariseTrend, type HpiRow, type SaleRow } from '../src/home-summary';
+
+const sale = (n: number, price = 300000): SaleRow => ({ price, date: `2026-0${(n % 9) + 1}-1${n % 9}`, type: 'S', street: `Road ${n}` });
+
+describe('sales near a home', () => {
+  it('shows no median below the minimum sample, but still lists the sales', () => {
+    const card = summariseSales(Array.from({ length: metrics.prices.min_sales - 1 }, (_, i) => sale(i)));
+    expect(card.median).toBeNull();
+    expect(card.total).toBe(metrics.prices.min_sales - 1);
+    expect(card.sales.length).toBe(metrics.prices.min_sales - 1);
+  });
+
+  it('shows a rounded median with its sample size once there are enough', () => {
+    const rows = Array.from({ length: metrics.prices.min_sales }, (_, i) => sale(i, 300000 + i * 1000));
+    const card = summariseSales(rows);
+    expect(card.median).toEqual({ price: roundPrice(303500), sales: metrics.prices.min_sales });
+    expect(card.median!.price % metrics.prices.round_to_gbp).toBe(0);
+  });
+
+  it('lists every sale newest first, up to a cap, while the median still uses them all', () => {
+    const rows = Array.from({ length: SALES_KEPT + 50 }, (_, i) => sale(i));
+    const card = summariseSales(rows);
+    expect(card.sales.length).toBe(SALES_KEPT);
+    expect(card.total).toBe(rows.length);
+    expect(card.median!.sales).toBe(rows.length);
+    const dates = card.sales.map((s) => s.date);
+    expect([...dates].sort().reverse()).toEqual(dates);
+  });
+
+  it('never carries a house number', () => {
+    const [first] = summariseSales([{ price: 1, date: '2026-01-01', type: 'D', street: 'High Street', paon: '12', saon: 'Flat 2' } as SaleRow]).sales;
+    expect(Object.keys(first!).sort()).toEqual(['date', 'price', 'street', 'type']);
+  });
+
+  it('gives the radius and window from the settings file', () => {
+    const card = summariseSales([]);
+    expect(card.radiusM).toBe(metrics.home.sales_radius_m);
+    expect(card.months).toBe(metrics.prices.window_months);
+  });
+});
+
+const hpi = (month: string, type: HpiRow['type'], averagePrice: number, provisional = false): HpiRow => ({ month, type, averagePrice, provisional });
+
+describe('local price trend', () => {
+  it('compares the latest month with the same month a year earlier', () => {
+    const card = summariseTrend('E09000006', [hpi('2025-09-01', 'A', 400000), hpi('2026-09-01', 'A', 420000, true), hpi('2026-08-01', 'A', 1)]);
+    expect(card.figures).toEqual([{ type: 'A', month: '2026-09', averagePrice: 420000, changePct: 5, provisional: true }]);
+    expect(card.series.A!.map((p) => p.month)).toEqual(['2025-09', '2026-08', '2026-09']); // oldest first
+  });
+
+  it('leaves the change out when the year-earlier month is missing', () => {
+    const [figure] = summariseTrend('E09000006', [hpi('2026-09-01', 'D', 700000)]).figures;
+    expect(figure!.changePct).toBeNull();
+  });
+
+  it('orders all types first, then detached, semi, terraced, flats, and skips types with no data', () => {
+    const rows = (['F', 'T', 'A', 'D'] as const).map((t) => hpi('2026-09-01', t, 1));
+    expect(summariseTrend('x', rows).figures.map((f) => f.type)).toEqual(['A', 'D', 'T', 'F']);
+  });
+});
+
+import { changeText, monthText, poundsText, saleDateText, streetText } from '../src/home-summary';
+
+describe('how figures are written', () => {
+  it('writes prices, dates and months plainly', () => {
+    expect(poundsText(545000)).toBe('£545,000');
+    expect(saleDateText('2026-09-08')).toBe('8 Sep 2026');
+    expect(monthText('2026-01')).toBe('Jan 2026');
+  });
+  it('turns capital-letter street names into names', () => {
+    expect(streetText('WIDMORE ROAD')).toBe('Widmore Road');
+    expect(streetText("ST JOHN'S WAY")).toBe("St John's Way");
+    expect(streetText("O'BRIEN ROAD")).toBe("O'Brien Road");
+    expect(streetText('KING-EDWARD CLOSE')).toBe('King-Edward Close');
+  });
+  it('describes a change over the year', () => {
+    expect(changeText(3)).toBe('up 3% in the year');
+    expect(changeText(-1)).toBe('down 1% in the year');
+    expect(changeText(0)).toBe('about the same over the year');
+    expect(changeText(null)).toBeNull();
+  });
+});
+
+describe('chart scales', () => {
+  it('gives clean steps that cover the data', () => {
+    const scale = niceScale(197000, 1150000);
+    expect(scale.min).toBeLessThanOrEqual(197000);
+    expect(scale.max).toBeGreaterThanOrEqual(1150000);
+    expect(scale.ticks[0]).toBe(scale.min);
+    expect(scale.ticks.at(-1)).toBe(scale.max);
+    const steps = scale.ticks.slice(1).map((t, i) => t - scale.ticks[i]!);
+    expect(new Set(steps).size).toBe(1); // evenly spaced
+    expect(scale.ticks.length).toBeLessThanOrEqual(7);
+  });
+  it('copes with a flat series', () => {
+    const scale = niceScale(500000, 500000);
+    expect(scale.min).toBeLessThan(500000);
+    expect(scale.max).toBeGreaterThan(500000);
+  });
+  it('writes short prices for an axis', () => {
+    expect(compactPounds(520000)).toBe('£520k');
+    expect(compactPounds(1100000)).toBe('£1.1m');
+    expect(compactPounds(462500)).toBe('£462.5k');
+  });
+});
+
+describe('outlier ceiling', () => {
+  const usual = [300, 320, 340, 360, 380, 400, 420, 440, 460, 480].map((k) => k * 1000);
+  it('cuts off a few very high prices but keeps the usual spread', () => {
+    const cap = outlierCeiling([...usual, 2_650_000, 2_200_000]);
+    expect(cap).toBeGreaterThan(Math.max(...usual));
+    expect(cap).toBeLessThan(2_200_000);
+  });
+  it('cuts nothing off when there are few sales', () => {
+    expect(outlierCeiling([100, 200, 9_000_000])).toBe(Number.POSITIVE_INFINITY);
+  });
+});

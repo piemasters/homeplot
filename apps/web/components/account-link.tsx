@@ -14,7 +14,7 @@ export function AccountLink() {
     () => false,
   );
   return (
-    <Link href="/sign-in" className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">
+    <Link href="/sign-in" prefetch={false} className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">
       {signedIn ? 'Account' : 'Sign in'}
     </Link>
   );

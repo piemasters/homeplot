@@ -1,60 +1,150 @@
-import { metrics } from '@app/shared';
+'use client';
 
-// The home dashboard's cards (§6.5). Their figures arrive in the next steps, so each one says what it will show and that it is coming soon.
-// The order comes from `metrics.yaml`; a relationship setting (which changes the order) is a later step, so the owner's order is used.
-type CardId = (typeof metrics.home.cards.owner)[number];
+import type { ReactNode } from 'react';
+import { formatDistanceM, metrics } from '@app/shared';
+import { changeText, compactPounds, poundsText, roundPrice, saleDateText, streetText, type HomeSummary } from '@app/shared/home-summary';
+import { Shell } from '@/components/home-shell';
+import type { HomeTab } from '@/components/home-tabs';
+import { Button } from '@/components/ui/button';
+import { useUnits } from '@/lib/units';
 
-const CARDS: Record<CardId, { title: string; will: string; basis: string }> = {
-  sales: {
-    title: 'Recent sales nearby',
-    will: 'What homes close by have sold for: date, price, type and street.',
-    basis: 'From HM Land Registry sales within a short walk. Summary figures will say how many sales they are based on.',
-  },
-  price_trend: {
-    title: 'Local price trend',
-    will: 'How house prices in your council area have moved, for your type of home.',
-    basis: 'From the UK House Price Index. The latest months are marked provisional.',
-  },
-  crime_trend: {
-    title: 'Recorded crime',
-    will: 'Whether recorded crime in your area is higher, lower or about the same as the year before.',
-    basis: 'From police.uk recorded crime. Shown only when there’s enough to compare fairly.',
-  },
-  schools: {
-    title: 'Schools nearby',
-    will: 'Nearby schools with their latest inspection and the date.',
-    basis: 'From Ofsted and the Department for Education.',
-  },
-  designations: {
-    title: 'Flood risk and conservation',
-    will: 'Whether your home is in a flood zone, at risk of surface water flooding, or in a conservation area.',
-    basis: 'From the Environment Agency and Historic England.',
-  },
-};
+// The panels behind the My Home tabs (§6.5, §6.7), apart from Prices (`home-prices.tsx`). Cards whose figures aren't built yet say what
+// they will show and that they are coming soon, and show no made-up data.
 
-/** The home dashboard's cards, in order. */
-export function HomeCards() {
+/** What the dashboard knows so far: waiting, failed, or the figures. */
+export type SummaryState = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; summary: HomeSummary };
+
+/** Shows its content once the figures are in, or says they are on the way or couldn't be loaded. */
+export function WhenReady({ state, onRetry, children }: { state: SummaryState; onRetry: () => void; children: (summary: HomeSummary) => ReactNode }) {
+  if (state.status === 'ready') return <>{children(state.summary)}</>;
+  return state.status === 'loading' ? (
+    <p role="status" className="mt-4 text-sm text-muted-foreground">Loading…</p>
+  ) : (
+    <p className="mt-4 text-sm">
+      We couldn’t load the figures just now.{' '}
+      <button type="button" onClick={onRetry} className="min-h-11 font-bold text-primary underline">Try again</button>
+    </p>
+  );
+}
+
+function SoonCard({ title, will, basis, badge = 'Coming soon' }: { title: string; will: string; basis?: string; badge?: string }) {
   return (
-    <ul aria-label="What’s around your home" className="mt-4 flex flex-col gap-3">
-      {metrics.home.cards.owner.map((id) => (
-        <Card key={id} title={CARDS[id].title} will={CARDS[id].will} basis={CARDS[id].basis} />
-      ))}
-      <Card title="Council planning" will="A link to your council’s planning search, to see applications near you." basis="From your council’s own website." />
+    <Shell title={title} badge={badge} dashed={badge === 'Planned'}>
+      <p className="mt-1 text-sm">{will}</p>
+      {basis && <p className="mt-1 text-sm text-muted-foreground">{basis}</p>}
+    </Shell>
+  );
+}
+
+/** A tile on the summary: the section's name, its main figure, and what the figure is. Tapping it opens the section. */
+function KeyFigure({ section, tab, value, note, soon, onOpen }: { section: string; tab: HomeTab; value: string; note: string; soon?: boolean; onOpen: (tab: HomeTab) => void }) {
+  return (
+    <li>
+      <button type="button" onClick={() => onOpen(tab)} className="flex h-full min-h-28 w-full flex-col items-start rounded-lg border border-border p-3 text-left">
+        <span className="text-xs font-bold text-primary">{section} <span aria-hidden="true">›</span></span>
+        <span className={soon ? 'mt-1 text-base font-extrabold text-muted-foreground' : 'mt-1 text-2xl font-extrabold'}>{value}</span>
+        <span className="text-xs text-muted-foreground">{note}</span>
+      </button>
+    </li>
+  );
+}
+
+const LATEST = 3;
+
+export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: SummaryState; onRetry: () => void; onOpen: (tab: HomeTab) => void; onOpenSales: () => void }) {
+  const units = useUnits();
+  return (
+    <WhenReady state={state} onRetry={onRetry}>
+      {({ sales, trend }) => {
+        const all = trend.figures.find((f) => f.type === 'A');
+        const latest = sales.sales.slice(0, LATEST);
+        return (
+          <>
+            <h2 className="mt-4 text-base font-extrabold">At a glance</h2>
+            <ul aria-label="Key figures" className="mt-2 grid grid-cols-2 gap-3">
+              <KeyFigure
+                section="Prices" tab="prices" onOpen={onOpen}
+                value={all ? compactPounds(roundPrice(all.averagePrice)) : 'No figure yet'} soon={!all}
+                note={all ? `Council area average${changeText(all.changePct) ? `, ${changeText(all.changePct)}` : ''}` : 'The price index isn’t available here yet'}
+              />
+              <KeyFigure
+                section="Nearby sales" tab="prices" onOpen={() => onOpenSales()}
+                value={sales.median ? compactPounds(sales.median.price) : sales.total === 0 ? 'None' : `${sales.total} ${sales.total === 1 ? 'sale' : 'sales'}`} soon={!sales.median}
+                note={sales.median ? `Typical, from ${sales.median.sales} sales within ${formatDistanceM(sales.radiusM, units)}` : `Too few within ${formatDistanceM(sales.radiusM, units)} for a typical price`}
+              />
+              <KeyFigure section="Safety" tab="safety" onOpen={onOpen} value="Coming soon" note="Recorded crime trend" soon />
+              <KeyFigure section="Schools" tab="schools" onOpen={onOpen} value="Coming soon" note="Latest inspections nearby" soon />
+              <KeyFigure section="Property" tab="property" onOpen={onOpen} value="Coming soon" note="Flood zone and conservation area" soon />
+              <KeyFigure section="Trackers" tab="trackers" onOpen={onOpen} value="Planned" note="Renewals and dates that matter" soon />
+            </ul>
+
+            {latest.length > 0 && (
+              <section aria-label="Latest nearby sales" className="mt-4 rounded-lg border border-border p-4">
+                <h2 className="text-base font-extrabold">Latest nearby sales</h2>
+                <ul className="mt-1 divide-y divide-border text-sm">
+                  {latest.map((sale, i) => (
+                    <li key={i} className="flex items-baseline justify-between gap-3 py-2">
+                      <span className="min-w-0">
+                        <span className="font-bold">{poundsText(sale.price)}</span>{' '}
+                        <span className="text-muted-foreground">{metrics.prices.property_types[sale.type]}{sale.street ? `, ${streetText(sale.street)}` : ''}</span>
+                      </span>
+                      <span className="flex-none text-muted-foreground">{saleDateText(sale.date)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={onOpenSales} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-full bg-accent px-4 text-sm font-bold text-primary">
+                  See all nearby sales <span aria-hidden="true">›</span>
+                </button>
+              </section>
+            )}
+
+            <section aria-label="Thinking of moving?" className="mt-4 rounded-lg bg-accent p-4">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="text-base font-extrabold">Thinking of moving?</h2>
+                <span className="flex-none rounded-full bg-background px-2.5 py-0.5 text-xs font-bold text-primary">Coming soon</span>
+              </div>
+              <p className="mt-1 text-sm">Find areas like the one around your home. You’ll be able to adjust the criteria before the map changes.</p>
+              <Button variant="strong" disabled className="mt-3 min-h-11 w-full rounded-full px-4 font-bold disabled:opacity-60">Find areas like mine</Button>
+            </section>
+          </>
+        );
+      }}
+    </WhenReady>
+  );
+}
+
+export function SafetyPanel() {
+  return (
+    <ul className="mt-4 flex flex-col gap-3">
+      <SoonCard title="Recorded crime" will="Whether recorded crime in your area is higher, lower or about the same as the year before." basis="From police.uk recorded crime. Shown only when there’s enough to compare fairly." />
     </ul>
   );
 }
 
-function Card({ title, will, basis }: { title: string; will: string; basis: string }) {
+export function SchoolsPanel() {
   return (
-    <li>
-      <section aria-label={title} className="rounded-lg border border-border p-4">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-base font-extrabold">{title}</h2>
-          <span className="flex-none rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-primary">Coming soon</span>
-        </div>
-        <p className="mt-1 text-sm">{will}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{basis}</p>
-      </section>
-    </li>
+    <ul className="mt-4 flex flex-col gap-3">
+      <SoonCard title="Schools nearby" will="Nearby schools with their latest inspection and the date." basis="From Ofsted and the Department for Education." />
+    </ul>
+  );
+}
+
+export function PropertyPanel() {
+  return (
+    <ul className="mt-4 flex flex-col gap-3">
+      <SoonCard title="Flood risk and conservation" will="Whether your home is in a flood zone, at risk of surface water flooding, or in a conservation area." basis="From the Environment Agency and Historic England." />
+      <SoonCard title="Council planning" will="A link to your council’s planning search, to see applications near you." basis="From your council’s own website." />
+      <SoonCard title="Live flood warnings" will="Current Environment Agency alerts for your area." badge="Planned" />
+      <SoonCard title="Your energy certificate" will="Rating, suggested improvements and expiry." badge="Planned" />
+      <SoonCard title="Brownfield sites and restrictions" will="Sites and rules that may affect your home." badge="Planned" />
+    </ul>
+  );
+}
+
+export function TrackersPanel() {
+  return (
+    <ul className="mt-4 flex flex-col gap-3">
+      <SoonCard title="Home trackers" will="Renewals and dates that matter, like insurance, boiler service and your energy certificate, with reminders." badge="Planned" />
+    </ul>
   );
 }
