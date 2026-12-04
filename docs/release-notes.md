@@ -45,7 +45,7 @@ The public log in the app (`/versions`) shows only what a person can notice, mar
 **In the public log:**
 
 - new: Recent sales near your home, with a typical price when there are enough sales to give one.
-- new: Your council area’s house price trend, with a chart and a table.
+- new: Your council area's house price trend, with a chart and a table.
 - improved: My Home is split into tabs.
 
 ## v0.13.0 · 2026-12-04 · #26
@@ -143,7 +143,6 @@ _Not in the public log (nothing a person can see in the app)._
 **Tidy old data versions**
 
 - After each publish, old data versions are removed from the database, keeping the current one and the one before.
-- Behind the scenes only.
 
 _Not in the public log (nothing a person can see in the app)._
 
@@ -195,10 +194,10 @@ _Not in the public log (nothing a person can see in the app)._
 - Errors are reported with personal details removed.
 - Usage analytics start only after you accept, and switching them off deletes what was stored.
 - A consent bar and a draft privacy page.
+- Analytics start only after accepted, and can be switched off.
 
 **In the public log:**
 
-- new: A choice about usage analytics: they start only after you accept, and you can switch them off.
 - new: A privacy page and friendlier error screens.
 
 ## v0.3.0 · 2026-12-01 · #13
@@ -259,7 +258,7 @@ _Not in the public log (nothing a person can see in the app)._
 
 **Hosting experiment**
 
-- Confirmed Netlify's free plan works for the site and map files (decision D4). Documents only.
+- Confirmed Netlify works for the site and map files (decision D4). Documents only.
 
 _Not in the public log (nothing a person can see in the app)._
 

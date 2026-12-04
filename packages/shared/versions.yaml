@@ -47,7 +47,7 @@ entries:
       - The dashboard is now split into tabs.
     public:
       - new: Recent sales near your home, with a typical price when there are enough sales to give one.
-      - new: Your council area’s house price trend, with a chart and a table.
+      - new: Your council area's house price trend, with a chart and a table.
       - improved: My Home is split into tabs.
 
   - version: 0.13.0
@@ -139,7 +139,6 @@ entries:
     title: Tidy old data versions
     changes:
       - After each publish, old data versions are removed from the database, keeping the current one and the one before.
-      - Behind the scenes only.
 
   - version: 0.7.0
     date: 2026-12-02
@@ -186,8 +185,8 @@ entries:
       - Errors are reported with personal details removed.
       - Usage analytics start only after you accept, and switching them off deletes what was stored.
       - A consent bar and a draft privacy page.
+      - Analytics start only after accepted, and can be switched off.
     public:
-      - new: "A choice about usage analytics: they start only after you accept, and you can switch them off."
       - new: A privacy page and friendlier error screens.
 
   - version: 0.3.0
@@ -243,7 +242,7 @@ entries:
     pr: 7
     title: Hosting experiment
     changes:
-      - Confirmed Netlify's free plan works for the site and map files (decision D4). Documents only.
+      - Confirmed Netlify works for the site and map files (decision D4). Documents only.
 
   - version: 0.0.6
     date: 2026-11-29

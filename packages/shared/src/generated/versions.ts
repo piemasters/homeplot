@@ -48,7 +48,7 @@ export const versions = {
         },
         {
           "kind": "new",
-          "text": "Your council area’s house price trend, with a chart and a table."
+          "text": "Your council area's house price trend, with a chart and a table."
         },
         {
           "kind": "improved",
@@ -170,10 +170,6 @@ export const versions = {
       "version": "0.4.0",
       "date": "2026-12-01",
       "changes": [
-        {
-          "kind": "new",
-          "text": "A choice about usage analytics: they start only after you accept, and you can switch them off."
-        },
         {
           "kind": "new",
           "text": "A privacy page and friendlier error screens."
