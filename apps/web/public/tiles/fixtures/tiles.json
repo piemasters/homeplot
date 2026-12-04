@@ -141,5 +141,13 @@
   },
   "attribution": [
     "Made-up test data"
-  ]
+  ],
+  "plots": {
+    "file": "plots-v0.pmtiles",
+    "minZoom": 16,
+    "maxZoom": 16,
+    "attribution": [
+      "Made-up plot outlines for tests"
+    ]
+  }
 }

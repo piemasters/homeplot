@@ -1,15 +1,16 @@
 'use client';
 
-import { DEFAULT_CRITERIA, isCovered, MAX_PINS, matchArea, parseManifest, profileCriteria, rank, type AreaFigures, type Criteria, type Place, type ProfileId, type TilesManifest } from '@app/shared';
+import { areaBand, DEFAULT_CRITERIA, isCovered, MAX_PINS, matchArea, parseManifest, profileCriteria, rank, type AreaFigures, type Criteria, type Place, type ProfileId, type TilesManifest } from '@app/shared';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LayersIcon, SlidersIcon } from '@/components/icons';
 import { AreaPanel } from '@/components/map/area-panel';
 import { BottomSheet, SHEET_HEIGHT, type SheetState } from '@/components/map/bottom-sheet';
+import { PlotCard } from '@/components/map/plot-card';
 import { LayerPanel } from '@/components/map/layer-panel';
 import { Legend } from '@/components/map/legend';
-import { MapView, type FlyTarget } from '@/components/map/map-view';
+import { MapView, type FlyTarget, type PlacedPin, type TappedPlot } from '@/components/map/map-view';
 import { SearchBox } from '@/components/map/search-box';
 import { FeatureGate } from '@/components/feature-gate';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import { reportError } from '@/lib/errors';
 import { priceEdges, type OverlayId, type Shading } from '@/lib/map-style';
 import { useHighContrast } from '@/lib/palette';
 import { useScheme } from '@/lib/theme';
+import { useUnits } from '@/lib/units';
 import { useShortlist, type Saved } from '@/lib/shortlist';
 import { useMediaQuery } from '@/lib/use-media-query';
 
@@ -41,8 +43,9 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
   const router = useRouter();
   const view: 'map' | 'matches' = pathname === '/matches' ? 'matches' : 'map';
   const { criteria, loaded: criteriaLoaded, update } = useCriteria();
-  const [palette, setHighContrast] = useHighContrast();
+  const [palette] = useHighContrast();
   const scheme = useScheme();
+  const units = useUnits();
   const shortlist = useShortlist();
   const pinLimit = Math.min(useEntitlement('near_places').limit, MAX_PINS);
   const [shading, setShading] = useState<Shading>({ kind: 'match' });
@@ -54,6 +57,9 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
   const [sheet, setSheet] = useState<SheetState>('peek');
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [plot, setPlot] = useState<TappedPlot | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const plotsOn = useEntitlement('plot_boundaries').allowed;
   const [userLocation, setUserLocation] = useState<{ lng: number; lat: number } | null>(null);
   const layers = useRef<HTMLDialogElement>(null);
   const criteriaDialog = useRef<HTMLDialogElement>(null);
@@ -105,6 +111,43 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
     }
   }, [active]);
 
+  function choosePlot(next: TappedPlot | null) {
+    setPlot(next);
+    if (next) void track('plot_selected', { area_m2_band: areaBand(next.areaM2) });
+  }
+
+  // "Tap the map to drop a pin": the panel is put away so the map can be tapped, and comes back with the pin added.
+  function startPlacing() {
+    setPlacing(true);
+    setNotice(null);
+    criteriaDialog.current?.close();
+  }
+  function stopPlacing() {
+    setPlacing(false);
+    if (!desktop) {
+      setCriteriaOpen(true);
+      criteriaDialog.current?.showModal();
+    }
+  }
+  function placePin({ lng, lat, near }: PlacedPin) {
+    if (loaded && !isCovered({ lng, lat }, loaded.manifest.areas.bounds)) {
+      setNotice('That’s outside the preview. It only covers part of south London and Surrey so far.');
+      return;
+    }
+    const pin = { label: near ? `Pin near ${near}` : 'Dropped pin', lat, lng, maxKm: 5 };
+    update({ ...active, filters: { ...active.filters, pins: [...active.filters.pins, pin].slice(0, pinLimit) } });
+    void track('pin_added', { pins_count: Math.min(active.filters.pins.length + 1, pinLimit), max_km: 5 });
+    stopPlacing();
+  }
+  useEffect(() => {
+    if (!placing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') stopPlacing();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   function openFromList(area: AreaFigures, position: number | null) {
     choose(area, 'list', position);
     if (area.lat !== null && area.lng !== null) setFlyTo({ lng: area.lng, lat: area.lat, zoom: 14.5, id: Date.now() });
@@ -146,7 +189,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
     else router.push('/matches');
   };
 
-  const selectedResult = useMemo(() => (selected ? matchArea(selected, active) : null), [selected, active]);
+  const selectedResult = useMemo(() => (selected ? matchArea(selected, active, units) : null), [selected, active, units]);
   const matching = useMemo(() => rank(areas.inView.map((area) => ({ area, result: matchArea(area, active) }))).length, [areas.inView, active]);
 
   function pick(place: Place) {
@@ -186,8 +229,8 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
     );
   }
 
-  const layerPanel = <FeatureGate feature="map_layers"><LayerPanel shading={shading} onShading={setShading} overlays={overlays} onOverlays={setOverlays} highContrast={palette === 'high_contrast'} onHighContrast={setHighContrast} /></FeatureGate>;
-  const criteriaPanel = <FeatureGate feature="match_engine"><CriteriaPanel criteria={active} onChange={update} matching={areas.inView.length ? matching : null} onShowMatches={showMatches} maxPins={pinLimit} /></FeatureGate>;
+  const layerPanel = <FeatureGate feature="map_layers"><LayerPanel shading={shading} onShading={setShading} overlays={overlays} onOverlays={setOverlays} /></FeatureGate>;
+  const criteriaPanel = <FeatureGate feature="match_engine"><CriteriaPanel criteria={active} onChange={update} matching={areas.inView.length ? matching : null} onShowMatches={showMatches} onPlacePin={startPlacing} maxPins={pinLimit} /></FeatureGate>;
   const matchesList = (
     <FeatureGate feature="ranked_list">
     <MatchesList inView={areas.inView} loaded={areas.loaded} criteria={active} palette={palette} selectedCode={selected?.code ?? null} saved={shortlist.saved}
@@ -195,7 +238,10 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
       onEditCriteria={editCriteria} onChipRemoved={removeChip} />
     </FeatureGate>
   );
-  const closeArea = () => choose(null);
+  const closeArea = () => {
+    choose(null);
+    setPlot(null);
+  };
   const areaPanel = (area: AreaFigures) => (
     <AreaPanel area={area} shading={shading} priceEdges={panelEdges} onClose={closeArea} criteria={active} result={selectedResult} palette={palette} saved={shortlist.has(area.code)}
       onToggleSaved={() => shortlist.toggle({ code: area.code, level: area.level, name: area.street ? `${area.name ?? 'Area'}, near ${area.street}` : area.name, lat: area.lat, lng: area.lng })} />
@@ -223,7 +269,8 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
       <div className="relative min-h-0 min-w-0 flex-1">
         {loaded && (
           <MapView manifest={loaded.manifest} tilesBase={loaded.base}
-            shading={shading} overlays={overlays} criteria={active} palette={palette} scheme={scheme} selectedCode={selected?.code ?? null} flyTo={flyTo}
+            shading={shading} overlays={overlays} criteria={active} palette={palette} scheme={scheme} selectedCode={selected?.code ?? null} plotsOn={plotsOn && !!loaded.manifest.plots} selectedPlot={plot?.id ?? null} onPlot={choosePlot}
+            placing={placing} onPlace={placePin} flyTo={flyTo}
             userLocation={userLocation} onLocate={locate} bottomOffset={desktop ? '0px' : `calc(${SHEET_HEIGHT[sheet]} + 0.25rem)`}
             onReady={() => setStatus((s) => (s === 'loading' ? 'ready' : s))} onFailed={() => setStatus('error')} onSelect={(area) => choose(area)}
             onAreas={(inView, loadedAreas) => setAreas({ inView, loaded: loadedAreas })} />
@@ -245,6 +292,12 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
               </>
             )}
           </div>
+          {placing && (
+            <p role="status" className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl bg-card px-4 py-3 text-sm font-bold shadow-lg">
+              Tap the map to place your pin.
+              <Button variant="soft" onClick={stopPlacing}>Cancel</Button>
+            </p>
+          )}
           {notice && (
             <p role="status" className="pointer-events-auto rounded-2xl bg-card px-4 py-3 text-sm shadow-lg">
               {notice}
@@ -272,6 +325,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
 
         {!desktop && (
           <BottomSheet state={sheet} onState={setSheet} title="Area details">
+            {plot && <PlotCard plot={plot} onClose={() => setPlot(null)} />}
             {selected ? areaPanel(selected) : (
               <p className="px-4 pb-4 text-sm text-muted-foreground">Tap an area on the map to see its figures.</p>
             )}
@@ -279,9 +333,10 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
         )}
       </div>
 
-      {desktop && selected && (
+      {desktop && (selected || plot) && (
         <aside aria-label="Selected area" className="w-96 flex-none overflow-y-auto border-l border-border bg-background">
-          {areaPanel(selected)}
+          {plot && <PlotCard plot={plot} onClose={() => setPlot(null)} />}
+          {selected && areaPanel(selected)}
         </aside>
       )}
 

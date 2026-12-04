@@ -54,7 +54,7 @@ export const features = {
     "category": "map",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "area_panel": {
     "name": "Why this colour?",

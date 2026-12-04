@@ -32,9 +32,10 @@ export const metrics = {
       ]
     },
     "no_data": "#d4d4d4",
-    "fail": "#ebebeb",
+    "fail": "#d2d5d3",
     "no_data_dark": "#59605c",
-    "fail_dark": "#363c39"
+    "fail_dark": "#d2d5d3",
+    "fail_opacity": 0.6
   },
   "criteria": {
     "levels": [

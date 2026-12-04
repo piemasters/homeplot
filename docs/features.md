@@ -11,7 +11,7 @@ Generated from `packages/shared/features.yaml` and `plans.yaml`. Do not edit: ru
 | **Map layers** `map_layers` | Recorded crime, schools, transport, flooding, green space, conservation areas and amenities, with search. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **House prices and sold prices on the map** `price_layers` | Shade areas by price and see what homes nearby sold for. | planned | low |  | ✓ | ✓ |  |  | ✓ | ✓ |
 | **Planning applications layer** `planning_layer` | Planning applications near you on the map. National data is still incomplete. | planned | low |  |  | ✓ |  |  |  | ✓ |
-| **Property boundaries** `plot_boundaries` | Indicative boundaries at street level, with plot size. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Property boundaries** `plot_boundaries` | Indicative boundaries at street level, with plot size. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Why this colour?** `area_panel` | What each of your priorities contributes to an area. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Your 20 best-matching areas** `ranked_list` | A ranked list with each area’s strengths and weak points, and share by link. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Places you care about** `near_places` | Only show areas within reach of your places. | live | none | 3 | 3 | 3 | 3 | 3 | 3 | 3 |

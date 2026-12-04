@@ -96,16 +96,31 @@ def basemap(tmp):
     subprocess.run(["pmtiles", "convert", str(mbtiles), str(OUT / "basemap-v0.pmtiles"), "--force"], check=True, capture_output=True)
 
 
+# Three made-up plots in the middle area, at the one zoom the real plots file is built at. Their sizes are made up too.
+PLOTS = [(0.0, 420), (0.001, 1800), (-0.001, 95)]
+
+
+def plots(tmp):
+    path = tmp / "plots.geojsonl"
+    path.write_text(lines([({"inspire_id": 90000 + i, "area_m2": area}, square(0.0003, 0.0002, (x, CENTRE[1]))) for i, (x, area) in enumerate(PLOTS)]))
+    mbtiles = tmp / "plots.mbtiles"
+    subprocess.run(["tippecanoe", "-q", "-f", "-o", str(mbtiles), "-l", "plots", "-Z16", "-z16", "--no-feature-limit", "--no-tile-size-limit",
+                    "--no-tiny-polygon-reduction", str(path)], check=True)
+    subprocess.run(["pmtiles", "convert", str(mbtiles), str(OUT / "plots-v0.pmtiles"), "--force"], check=True, capture_output=True)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         tmp = Path(folder)
         areas(tmp)
         basemap(tmp)
+        plots(tmp)
     layers = [{"id": layer["id"], "minZoom": layer["min_zoom"], "maxZoom": layer["max_zoom"]} for layer in config.metrics()["tiles"]["layers"]]
     manifest = {"dataVersion": 0, "areas": {"file": "areas-v0.pmtiles", "layers": layers, "bounds": BOUNDS},
                 "basemap": {"file": "basemap-v0.pmtiles", "maxZoom": 15},
-                "shading": {"prices": {key: [0, 200, 300, 450, 700] for key in prices.subsets()}}, "attribution": ["Made-up test data"]}
+                "shading": {"prices": {key: [0, 200, 300, 450, 700] for key in prices.subsets()}}, "attribution": ["Made-up test data"],
+                "plots": {"file": "plots-v0.pmtiles", "minZoom": 16, "maxZoom": 16, "attribution": ["Made-up plot outlines for tests"]}}
     (OUT / "tiles.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for path in sorted(OUT.iterdir()):
         print(path.name, path.stat().st_size, "bytes")

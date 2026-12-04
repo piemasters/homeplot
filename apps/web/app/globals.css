@@ -32,10 +32,9 @@
   }
 }
 
-/* The grey stripes for an area that fails a filter, used outside the map. */
+/* The light grey for an area that fails a filter, used outside the map. */
 :root {
-  --fail: light-dark(#ebebeb, #363c39);
-  --fail-line: light-dark(#8c8c8c, #7d8581);
+  --fail: #d2d5d3;
 }
 
 /* The colour scheme follows the system by default. A visitor's own choice is kept in the <meta name="color-scheme"> that the
@@ -210,4 +209,41 @@ dialog {
 }
 .maplibregl-map .maplibregl-ctrl-attrib a {
   color: var(--color-primary);
+}
+
+/* While a pin is being placed the pointer is a crosshair, so it is clear that a tap does something different. */
+[data-placing='true'] .maplibregl-canvas {
+  cursor: crosshair;
+}
+
+/* The sun that becomes a moon (a bite is cut out of the sun, its rays fold away and turn). Still, if the visitor asks for less motion. */
+.theme-toggle-body,
+.theme-toggle-cut,
+.theme-toggle-rays {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform 0.55s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.35s ease;
+}
+html[data-scheme='dark'] .theme-toggle-body {
+  transform: scale(1.7);
+}
+html[data-scheme='dark'] .theme-toggle-cut {
+  transform: translate(-8px, 8px);
+}
+html[data-scheme='dark'] .theme-toggle-rays {
+  transform: rotate(90deg) scale(0.3);
+  opacity: 0;
+}
+.theme-toggle:hover .theme-toggle-rays {
+  transform: rotate(25deg);
+}
+html[data-scheme='dark'] .theme-toggle:hover .theme-toggle-rays {
+  transform: rotate(90deg) scale(0.3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-body,
+  .theme-toggle-cut,
+  .theme-toggle-rays {
+    transition: none;
+  }
 }

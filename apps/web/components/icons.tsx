@@ -18,3 +18,10 @@ export const LayersIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="m1
 export const CloseIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M6 6l12 12M18 6 6 18" /></Icon>;
 export const SlidersIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></Icon>;
 export const InfoIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" /></Icon>;
+
+// Types of home, for the price choices.
+export const AllTypesIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></Icon>;
+export const DetachedIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M3 11 12 4l9 7M5.5 9.5V20h13V9.5M10 20v-5h4v5" /></Icon>;
+export const SemiDetachedIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M2 12l5-5 5 5 5-5 5 5M4 11v9h16v-9M12 12v8M6 20v-4h2v4M16 20v-4h2v4" /></Icon>;
+export const TerracedIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M2 11l3.3-4 3.4 4 3.3-4 3.4 4 3.3-4 3.3 4M3 11v9h18v-9M9 11v9M15 11v9" /></Icon>;
+export const FlatsIcon = (p: ComponentProps<'svg'>) => <Icon {...p}><path d="M6 20V4h12v16M4 20h16M9 8h2M13 8h2M9 12h2M13 12h2M10 20v-4h4v4" /></Icon>;
