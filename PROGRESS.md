@@ -426,6 +426,15 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 - **Dashboard cards are in place with no data yet.** Recent sales, local price trend, recorded crime, schools, flood risk and conservation, and council planning, in the owner's order from `metrics.yaml`. Each says what it will show, where the figures will come from, and "Coming soon". `home_dashboard` is now live (the layout); the figures follow in later steps.
 - Not yet (later steps of 6b): the dashboard cards and `/api/home/summary`, "Areas like mine", council planning link, "Report a data issue", saving from a report or an address search, the first-visit explainer and `/help`.
 
+### My Home: the summary route and first cards (phase 6b, step 2, 2026-12-04)
+
+- **`GET /api/home/summary?oa=`** (free, public, rate-limited by the proxy): takes only an Output Area code (anything else is a 400) and returns the sales card and the price-trend card for it, with `Cache-Control: public, s-maxage=3600`. It reads the database from the server through `lib/db.ts` (`DATABASE_URL`, pooler, `prepare: false`), which meant adding `DATABASE_URL` to the allow-list in `next.config.ts`. Netlify already has it (see `docs/ops/service-setup.md`).
+- **Sales near the home:** sales within `home.sales_radius_m` of the area's population-weighted centre over the last `prices.window_months`; a typical price (rounded to £1,000) only with at least `prices.min_sales` sales, with its basis; the eight most recent listed with date, price, type and street only (never a house number).
+- **Local price trend:** the council area's UK HPI for all homes and each type, the latest average price rounded to £1,000, the change over the year, and a note that the latest months are provisional.
+- The rules live in `packages/shared/src/home-summary.ts` (Vitest). Tried against the real database: about 1.2 s on a cold call, 77 sales and the right trend for a test area.
+- Cards show "Loading…", then the figures, or "We couldn't load this just now" with "Try again". Crime, schools, designations and council planning are still "Coming soon".
+- **Cache key:** the response carries the data version, but the URL doesn't, so the CDN cache is a one-hour time window rather than keyed to the version (§7). Revisit when the version can be added to the URL.
+
 ## Risks
 
 - **Demo date and scope.** 15 hours a week to 1 February 2027 is about 140 hours, or 3.5–4.5 focused weeks. §12.2 estimates Stage 0 at 10.5–13.5 focused weeks, and the design has since grown (layers, tabbed reports, profiles, shortlist, previews). The date is a target (D16); re-estimate after the first working version.

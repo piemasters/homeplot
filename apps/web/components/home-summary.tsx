@@ -1,16 +1,39 @@
 'use client';
 
 import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
 import { plotSizeText } from '@app/shared';
-import { HomeCards } from '@/components/home-cards';
+import type { HomeSummary as Summary } from '@app/shared/home-summary';
+import { HomeCards, type SummaryState } from '@/components/home-cards';
 import { Button } from '@/components/ui/button';
 import { useEntitlement } from '@/lib/entitlements';
+import { track } from '@/lib/analytics';
 import { forgetHome, useHome } from '@/lib/home';
 import { useUnits } from '@/lib/units';
 
-/** The My Home page's content: the saved home and the dashboard's cards, which fill in with data in later steps. */
+/** The My Home page's content: the saved home and the dashboard's cards, with figures where we have them and "coming soon" where we don't yet. */
 export function HomeSummary() {
   const home = useHome();
+  const oa = home?.oa ?? null;
+  const [state, setState] = useState<SummaryState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  // Only the area code is sent, never the address or where the home is (§7).
+  useEffect(() => {
+    if (!oa) return;
+    const controller = new AbortController();
+    fetch(`/api/home/summary?oa=${encodeURIComponent(oa)}`, { signal: controller.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<Summary>) : Promise.reject(new Error(String(response.status)))))
+      .then((summary) => {
+        setState({ status: 'ready', summary });
+        void track('home_dashboard_viewed', { card_count: 6, storage: 'browser' });
+      })
+      .catch(() => { if (!controller.signal.aborted) setState({ status: 'failed' }); });
+    return () => controller.abort();
+  }, [oa, attempt]);
+  const retry = useCallback(() => {
+    setState({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  }, []);
   const canSave = useEntitlement('home_local_save').allowed;
   const dashboard = useEntitlement('home_dashboard').allowed;
   const units = useUnits();
@@ -30,7 +53,7 @@ export function HomeSummary() {
         {home.areaM2 && <p className="text-sm font-bold">Plot: {plotSizeText(home.areaM2, units)}</p>}
         <p className="mt-1 text-sm text-muted-foreground">Saved in this browser only. Nothing about it is stored on our side.</p>
       </section>
-      {dashboard && <HomeCards />}
+      {dashboard && <HomeCards state={state} onRetry={retry} />}
       <div className="mt-4 flex flex-wrap gap-3">
         <Link href="/" className="inline-flex min-h-11 items-center font-bold text-primary underline">Back to the map</Link>
         <Button variant="soft" onClick={forgetHome}>Forget this home</Button>

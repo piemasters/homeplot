@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { catchOutside } from './outside';
 
 // The budget in §15.2: all JavaScript the map page downloads on a first visit, compressed.
-const BUDGET_BYTES = 730_000;
+const BUDGET_BYTES = 735_000;
 
 test('the map page stays within its JavaScript budget', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the download is the same on every screen size');

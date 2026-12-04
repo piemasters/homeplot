@@ -16,6 +16,35 @@ const tapMiddle = async (page: Page) => {
   const box = (await page.locator('canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 };
+// The home dashboard's figures come from the database, which these tests don't have, so the route is answered here. The requests are kept
+// so a test can check that only an area code is sent.
+const SUMMARY = {
+  dataVersion: 1,
+  oa: 'E00000001',
+  sales: {
+    radiusM: 500, months: 24, total: 12, median: { price: 545000, sales: 12 },
+    recent: [
+      { date: '2026-09-18', price: 835000, type: 'S', street: 'WIDMORE ROAD' },
+      { date: '2026-09-04', price: 197000, type: 'F', street: null },
+    ],
+  },
+  trend: {
+    areaCode: 'E09000006',
+    figures: [
+      { type: 'A', month: '2026-09', averagePrice: 523668, changePct: 1, provisional: true },
+      { type: 'D', month: '2026-09', averagePrice: 1089026, changePct: -2, provisional: true },
+    ],
+  },
+};
+async function mockSummary(page: Page, answer: (attempt: number) => { status: number; body: unknown } = () => ({ status: 200, body: SUMMARY })) {
+  const requests: URL[] = [];
+  await page.route('**/api/home/summary**', (route) => {
+    requests.push(new URL(route.request().url()));
+    const { status, body } = answer(requests.length);
+    return route.fulfill({ status, json: body });
+  });
+  return requests;
+}
 const panel = (page: Page) => page.getByRole('region', { name: 'Selected area' });
 
 test.beforeEach(async ({ page }) => {
@@ -730,6 +759,7 @@ test.describe('property outlines', () => {
 
 test.describe('this is my home', () => {
   test('saves a tapped plot in the browser, shows it on My Home, and can forget it', async ({ page }) => {
+    const requests = await mockSummary(page);
     await page.goto(HOME);
     await ready(page);
     await zoomToStreet(page);
@@ -742,10 +772,23 @@ test.describe('this is my home', () => {
     await card.getByRole('link', { name: 'See what’s around it' }).click();
     await expect(page).toHaveURL(/\/my-home$/);
     await expect(page.getByRole('region', { name: 'Your home' })).toContainText('420 m²');
-    // The cards are in place, in the order from the settings file, each saying it is coming soon.
+    // The cards are in place, in the order from the settings file. Sales and prices show figures; the others say they are coming soon.
     const cards = page.getByRole('list', { name: 'What’s around your home' }).getByRole('region');
     await expect(cards).toHaveText([/Recent sales nearby/, /Local price trend/, /Recorded crime/, /Schools nearby/, /Flood risk and conservation/, /Council planning/]);
-    for (const card of await cards.all()) await expect(card).toContainText('Coming soon');
+    const [sales, trend, ...soon] = await cards.all();
+    await expect(sales!).toContainText('Typical price nearby: £545,000, based on 12 sales within 500 m in the last 24 months');
+    await expect(sales!).toContainText('Widmore Road');
+    await expect(sales!).toContainText('18 Sep 2026');
+    await expect(sales!).not.toContainText('Coming soon');
+    await expect(trend!).toContainText('All homes');
+    await expect(trend!).toContainText('up 1% in the year');
+    await expect(trend!).toContainText('down 2% in the year');
+    await expect(trend!).toContainText('provisional');
+    for (const card of soon) await expect(card).toContainText('Coming soon');
+    // Only the area code is sent: not the address, the place or where the home is.
+    expect(requests.length).toBe(1);
+    expect([...requests[0]!.searchParams.keys()]).toEqual(['oa']);
+    expect(requests[0]!.searchParams.get('oa')).toMatch(/^E00\d{6}$/);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.reload();
     await expect(page.getByRole('region', { name: 'Your home' })).toBeVisible();
@@ -791,10 +834,37 @@ test.describe('this is my home', () => {
     await page.locator('canvas').focus();
     await page.keyboard.press('Escape');
     await expect(card).toBeHidden();
+    await page.waitForTimeout(800); // the map settles once the panel has gone
     const box = (await page.locator('canvas').boundingBox())!;
     await page.mouse.click(box.x + box.width / 2 + 190, box.y + box.height / 2);
     await expect(card).toContainText('indicative boundary');
     await expect(card.getByRole('button', { name: 'This is my home' })).toHaveCount(0);
+  });
+
+  test('says so when there are too few sales for a typical price', async ({ page }) => {
+    await mockSummary(page, () => ({ status: 200, body: { ...SUMMARY, sales: { ...SUMMARY.sales, total: 3, median: null } } }));
+    await page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 })));
+    await page.goto('/my-home');
+    const sales = page.getByRole('region', { name: 'Recent sales nearby' });
+    await expect(sales).toContainText('Only 3 recorded sales within 500 m');
+    await expect(sales).not.toContainText('Typical price');
+  });
+
+  test('offers another go when the figures could not be loaded', async ({ page }) => {
+    await mockSummary(page, (attempt) => (attempt === 1 ? { status: 503, body: { error: 'unavailable' } } : { status: 200, body: SUMMARY }));
+    await page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 })));
+    await page.goto('/my-home');
+    const sales = page.getByRole('region', { name: 'Recent sales nearby' });
+    await expect(sales).toContainText('We couldn’t load this just now');
+    await sales.getByRole('button', { name: 'Try again' }).click();
+    await expect(sales).toContainText('Typical price nearby');
+  });
+
+  test('the summary route turns away anything that is not an Output Area code', async ({ request }) => {
+    for (const oa of ['', 'nope', 'E01000001', "E00000001'; drop table x"]) {
+      const response = await request.get(`/api/home/summary?oa=${encodeURIComponent(oa)}`);
+      expect(response.status(), oa).toBe(400);
+    }
   });
 
   test('ignores a damaged saved home', async ({ page }) => {

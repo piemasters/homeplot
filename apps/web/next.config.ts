@@ -6,8 +6,9 @@ import type { NextConfig } from 'next';
 const root = path.resolve(__dirname, '../..');
 
 // Local settings live in one git-ignored file at the repo root. Only the names allowed here are read,
-// so the database, storage and payment secrets in that file never reach the app by accident.
-const allowed = /^(NEXT_PUBLIC_\w+|PDF_MODE|PAYMENTS_ENABLED|SIGNUP_MODE|RATE_LIMIT_ENABLED|ALERTS_ENABLED|UPSTASH_REDIS_REST_(URL|TOKEN))$/;
+// so the storage and payment secrets in that file never reach the app by accident. `DATABASE_URL` (the pooled connection, read
+// on the server only by `lib/db.ts`) is the one database setting the app needs; the direct one and the secret key stay out.
+const allowed = /^(NEXT_PUBLIC_\w+|PDF_MODE|PAYMENTS_ENABLED|SIGNUP_MODE|RATE_LIMIT_ENABLED|ALERTS_ENABLED|UPSTASH_REDIS_REST_(URL|TOKEN)|DATABASE_URL)$/;
 const local = path.join(root, '.env.local');
 if (fs.existsSync(local)) {
   for (const line of fs.readFileSync(local, 'utf8').split('\n')) {
