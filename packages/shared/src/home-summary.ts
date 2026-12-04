@@ -21,13 +21,14 @@ export interface SalesCard {
   total: number;
   /** The median of those sales, only when there are enough of them (§6.1); otherwise null. */
   median: { price: number; sales: number } | null;
-  /** The most recent few. */
-  recent: HomeSale[];
+  /** Every sale in the window within the radius, newest first (up to `SALES_KEPT`), for the chart and the full list. */
+  sales: HomeSale[];
 }
 
 export interface SaleRow { price: number; date: string; type: HouseTypeLetter; street: string | null }
 
-const SALES_LISTED = 8;
+/** The most sales sent for one home, so a very busy area can't make the answer large. The median still uses every sale. */
+export const SALES_KEPT = 300;
 
 const middle = (sorted: number[]): number => {
   const mid = Math.floor(sorted.length / 2);
@@ -47,7 +48,7 @@ export function summariseSales(rows: readonly SaleRow[]): SalesCard {
     months: metrics.prices.window_months,
     total: rows.length,
     median: enough ? { price: roundPrice(middle(prices)), sales: prices.length } : null,
-    recent: sorted.slice(0, SALES_LISTED).map(({ date, price, type, street }) => ({ date, price, type, street })),
+    sales: sorted.slice(0, SALES_KEPT).map(({ date, price, type, street }) => ({ date, price, type, street })),
   };
 }
 
@@ -69,10 +70,20 @@ export interface TrendFigure {
   provisional: boolean;
 }
 
+/** One month of a council area's index. */
+export interface TrendPoint {
+  /** yyyy-mm */
+  month: string;
+  averagePrice: number;
+  provisional: boolean;
+}
+
 export interface TrendCard {
   /** The council area the index is for. The figure is never about the home's own street. */
   areaCode: string;
   figures: TrendFigure[];
+  /** The months we hold for each type, oldest first, for the chart and the monthly figures. */
+  series: Partial<Record<HpiType, TrendPoint[]>>;
 }
 
 const TYPE_ORDER: readonly HpiType[] = ['A', 'D', 'S', 'T', 'F'];
@@ -84,9 +95,13 @@ const yearBefore = (month: string): string => `${Number(month.slice(0, 4)) - 1}$
 /** The price trend card: the latest average price for each type of home and how it compares with a year before. */
 export function summariseTrend(areaCode: string, rows: readonly HpiRow[]): TrendCard {
   const figures: TrendFigure[] = [];
+  const all: Partial<Record<HpiType, TrendPoint[]>> = {};
   for (const type of TYPE_ORDER) {
     const series = rows.filter((row) => row.type === type);
     if (!series.length) continue;
+    all[type] = [...series]
+      .sort((a, b) => (a.month < b.month ? -1 : 1))
+      .map((row) => ({ month: monthOf(row.month), averagePrice: row.averagePrice, provisional: row.provisional }));
     const latest = series.reduce((a, b) => (a.month >= b.month ? a : b));
     const before = series.find((row) => monthOf(row.month) === yearBefore(monthOf(latest.month)));
     figures.push({
@@ -97,7 +112,7 @@ export function summariseTrend(areaCode: string, rows: readonly HpiRow[]): Trend
       provisional: latest.provisional,
     });
   }
-  return { areaCode, figures };
+  return { areaCode, figures, series: all };
 }
 
 /** What `/api/home/summary` returns. Everything is public data for the area; nothing is about the visitor. */
@@ -134,4 +149,39 @@ export function changeText(changePct: number | null): string | null {
   if (changePct === null) return null;
   if (changePct === 0) return 'about the same over the year';
   return `${changePct > 0 ? 'up' : 'down'} ${Math.abs(changePct)}% in the year`;
+}
+
+// Chart scales. Pure, so the axes can be tested.
+
+/** A price axis: clean steps (£100k, £200k, £500k ...) that cover the data, starting at the first step at or below its lowest value. */
+export function niceScale(min: number, max: number, steps = 4): { min: number; max: number; ticks: number[] } {
+  if (!(max > min)) {
+    const pad = Math.max(1, Math.abs(max) * 0.1);
+    min -= pad;
+    max += pad;
+  }
+  const rough = (max - min) / steps;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * magnitude >= rough) ?? 10) * magnitude;
+  const low = Math.floor(min / step) * step;
+  const high = Math.ceil(max / step) * step;
+  const ticks: number[] = [];
+  for (let t = low; t <= high + step / 1000; t += step) ticks.push(Math.round(t * 1e6) / 1e6);
+  return { min: low, max: high, ticks };
+}
+
+/** "£520k", "£1.1m": for axis labels, where the room is short. */
+export function compactPounds(pounds: number): string {
+  if (pounds >= 1_000_000) return `£${+(pounds / 1_000_000).toFixed(2)}m`;
+  if (pounds >= 1000) return `£${+(pounds / 1000).toFixed(pounds % 1000 === 0 ? 0 : 1)}k`;
+  return `£${Math.round(pounds)}`;
+}
+
+/** The height past which a sale is drawn at the top edge of a chart, so a few very high prices don't squash the rest: three times the
+ * middle half's width above its top. With fewer than eight values nothing is cut off. */
+export function outlierCeiling(values: readonly number[]): number {
+  if (values.length < 8) return Number.POSITIVE_INFINITY;
+  const sorted = [...values].sort((a, b) => a - b);
+  const q = (fraction: number) => sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))]!;
+  return q(0.75) + 3 * (q(0.75) - q(0.25));
 }

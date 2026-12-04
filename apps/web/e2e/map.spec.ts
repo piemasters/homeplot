@@ -18,14 +18,18 @@ const tapMiddle = async (page: Page) => {
 };
 // The home dashboard's figures come from the database, which these tests don't have, so the route is answered here. The requests are kept
 // so a test can check that only an area code is sent.
+const MONTHS = ['2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
+const series = (start: number, step: number) => MONTHS.map((month, i) => ({ month, averagePrice: start + i * step, provisional: i >= MONTHS.length - 3 }));
 const SUMMARY = {
   dataVersion: 1,
   oa: 'E00000001',
   sales: {
     radiusM: 500, months: 24, total: 12, median: { price: 545000, sales: 12 },
-    recent: [
+    sales: [
       { date: '2026-09-18', price: 835000, type: 'S', street: 'WIDMORE ROAD' },
       { date: '2026-09-04', price: 197000, type: 'F', street: null },
+      { date: '2026-06-11', price: 640000, type: 'T', street: 'LIDDON ROAD' },
+      { date: '2026-02-20', price: 560000, type: 'S', street: 'CANON ROAD' },
     ],
   },
   trend: {
@@ -34,6 +38,7 @@ const SUMMARY = {
       { type: 'A', month: '2026-09', averagePrice: 523668, changePct: 1, provisional: true },
       { type: 'D', month: '2026-09', averagePrice: 1089026, changePct: -2, provisional: true },
     ],
+    series: { A: series(519000, 400), D: series(1120000, -2000) },
   },
 };
 async function mockSummary(page: Page, answer: (attempt: number) => { status: number; body: unknown } = () => ({ status: 200, body: SUMMARY })) {
@@ -772,19 +777,24 @@ test.describe('this is my home', () => {
     await card.getByRole('link', { name: 'See what’s around it' }).click();
     await expect(page).toHaveURL(/\/my-home$/);
     await expect(page.getByRole('region', { name: 'Your home' })).toContainText('420 m²');
-    // The cards are in place, in the order from the settings file. Sales and prices show figures; the others say they are coming soon.
-    const cards = page.getByRole('list', { name: 'What’s around your home' }).getByRole('region');
-    await expect(cards).toHaveText([/Recent sales nearby/, /Local price trend/, /Recorded crime/, /Schools nearby/, /Flood risk and conservation/, /Council planning/]);
-    const [sales, trend, ...soon] = await cards.all();
-    await expect(sales!).toContainText('Typical price nearby: £545,000, based on 12 sales within 500 m in the last 24 months');
-    await expect(sales!).toContainText('Widmore Road');
-    await expect(sales!).toContainText('18 Sep 2026');
-    await expect(sales!).not.toContainText('Coming soon');
-    await expect(trend!).toContainText('All homes');
-    await expect(trend!).toContainText('up 1% in the year');
-    await expect(trend!).toContainText('down 2% in the year');
-    await expect(trend!).toContainText('provisional');
-    for (const card of soon) await expect(card).toContainText('Coming soon');
+    // The sections are tabs, Summary first; the ones not built yet say so.
+    await expect(page.getByRole('tab')).toHaveText(['Summary', 'Prices', 'Safety', 'Schools', 'Property', 'Trackers · soon']);
+    await expect(page.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true');
+    const figures = page.getByRole('list', { name: 'Key figures' });
+    await expect(figures).toContainText('£545k');
+    await expect(page.getByRole('region', { name: 'Latest nearby sales' })).toContainText('Widmore Road');
+    await expect(figures.getByRole('listitem').filter({ hasText: 'Safety' })).toContainText('Coming soon');
+    // A key figure opens its tab, with a way back.
+    await figures.getByRole('button', { name: /^Prices/ }).click();
+    await expect(page.getByRole('tab', { name: 'Prices' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('region', { name: 'Local price trend' })).toContainText('up 1% in the year');
+    await expect(page.getByRole('region', { name: 'Recent sales nearby' })).toContainText('Typical price nearby: £545,000, based on 12 sales within 500 m in the last 24 months');
+    await page.getByRole('button', { name: 'Back to summary' }).click();
+    await expect(page.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true');
+    for (const [tab, card] of [['Safety', 'Recorded crime'], ['Schools', 'Schools nearby'], ['Property', 'Council planning']] as const) {
+      await page.getByRole('tab', { name: tab }).click();
+      await expect(page.getByRole('region', { name: card })).toContainText('Coming soon');
+    }
     // Only the area code is sent: not the address, the place or where the home is.
     expect(requests.length).toBe(1);
     expect([...requests[0]!.searchParams.keys()]).toEqual(['oa']);
@@ -845,6 +855,7 @@ test.describe('this is my home', () => {
     await mockSummary(page, () => ({ status: 200, body: { ...SUMMARY, sales: { ...SUMMARY.sales, total: 3, median: null } } }));
     await page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 })));
     await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Prices' }).click();
     const sales = page.getByRole('region', { name: 'Recent sales nearby' });
     await expect(sales).toContainText('Only 3 recorded sales within 500 m');
     await expect(sales).not.toContainText('Typical price');
@@ -854,10 +865,9 @@ test.describe('this is my home', () => {
     await mockSummary(page, (attempt) => (attempt === 1 ? { status: 503, body: { error: 'unavailable' } } : { status: 200, body: SUMMARY }));
     await page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 })));
     await page.goto('/my-home');
-    const sales = page.getByRole('region', { name: 'Recent sales nearby' });
-    await expect(sales).toContainText('We couldn’t load this just now');
-    await sales.getByRole('button', { name: 'Try again' }).click();
-    await expect(sales).toContainText('Typical price nearby');
+    await expect(page.getByText('We couldn’t load the figures just now')).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('list', { name: 'Key figures' })).toContainText('£545k');
   });
 
   test('the summary route turns away anything that is not an Output Area code', async ({ request }) => {
@@ -871,6 +881,139 @@ test.describe('this is my home', () => {
     await page.addInitScript(() => window.localStorage.setItem('home.v1', '{"oa":"nope"}'));
     await page.goto('/my-home');
     await expect(page.getByText('choose “This is my home”')).toBeVisible();
+  });
+});
+
+test.describe('my home tabs and charts', () => {
+  const OPEN = (page: Page) => page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0, name: 'Testville', areaM2: 420, plotId: 1 })));
+
+  test('moves between tabs with the arrow keys', async ({ page }) => {
+    await mockSummary(page);
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Summary' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Prices' })).toBeFocused();
+    await expect(page.getByRole('tab', { name: 'Prices' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('End');
+    await expect(page.getByRole('tab', { name: /Trackers/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('region', { name: 'Home trackers' })).toContainText('Planned');
+  });
+
+  test('"See all nearby sales" on the summary opens the Prices tab with the list showing', async ({ page }) => {
+    await mockSummary(page);
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('button', { name: 'See all nearby sales' }).click();
+    await expect(page.getByRole('tab', { name: 'Prices' })).toHaveAttribute('aria-selected', 'true');
+    const list = page.getByRole('region', { name: 'Nearby sales' });
+    await expect(list.getByRole('row')).toHaveCount(5); // the header and four sales
+    await expect(list).toContainText('Widmore Road');
+    await expect(list).toContainText('Liddon Road');
+  });
+
+  test('picking a dot on the sales chart picks that sale in the list, and the list picks it back', async ({ page }) => {
+    await mockSummary(page);
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Prices' }).click();
+    const card = page.getByRole('region', { name: 'Recent sales nearby' });
+    await expect(card).toContainText('4 sales. Tap a dot to see it.');
+    const dot = card.locator('svg circle').first();
+    await dot.scrollIntoViewIfNeeded();
+    const at = (await dot.boundingBox())!;
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    // The list opens by itself, with that sale picked, and the line above the chart gives its figures.
+    const picked = card.locator('button[aria-current="true"]');
+    await expect(picked).toHaveCount(1);
+    await expect(card.getByRole('region', { name: 'Nearby sales' })).toBeVisible();
+    await expect(card.locator('[aria-live="polite"]')).toContainText('£');
+    // Choosing another row moves the pick.
+    const other = card.getByRole('region', { name: 'Nearby sales' }).locator('button[aria-current="false"]').first();
+    const text = (await other.textContent())!;
+    await other.click();
+    await expect(card.locator('button[aria-current="true"]')).toHaveText(text);
+  });
+
+  test('the list scrolls to the sale that was picked on the chart', async ({ page }) => {
+    const sales = Array.from({ length: 40 }, (_, i) => ({ date: `2026-${String(9 - Math.floor(i / 5)).padStart(2, '0')}-${String(28 - (i % 5)).padStart(2, '0')}`, price: 400000 + i * 5000, type: 'T', street: `ROAD ${i}` }));
+    await mockSummary(page, () => ({ status: 200, body: { ...SUMMARY, sales: { ...SUMMARY.sales, total: 40, sales } } }));
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Prices' }).click();
+    const card = page.getByRole('region', { name: 'Recent sales nearby' });
+    // The keyboard goes to the oldest sale first, which is at the far end of the list.
+    await card.getByRole('group', { name: /Each sale of a home/ }).focus();
+    await page.keyboard.press('ArrowRight'); // which also opens the list
+    const list = card.getByRole('region', { name: 'Nearby sales' });
+    const row = list.locator('button[aria-current="true"]');
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('Road 39');
+    const [outer, inner] = [(await list.boundingBox())!, (await row.boundingBox())!];
+    expect(inner.y).toBeGreaterThanOrEqual(outer.y);
+    expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height + 1);
+  });
+
+  test('the sales chart can be used with the keyboard', async ({ page }) => {
+    await mockSummary(page);
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Prices' }).click();
+    const card = page.getByRole('region', { name: 'Recent sales nearby' });
+    await card.getByRole('group', { name: /Each sale of a home/ }).focus();
+    await page.keyboard.press('ArrowRight'); // the oldest first
+    await expect(card.locator('[aria-live="polite"]')).toContainText('£560,000');
+    await page.keyboard.press('ArrowRight');
+    await expect(card.locator('[aria-live="polite"]')).toContainText('£640,000');
+  });
+
+  test('a type of home narrows the chart and the list together', async ({ page }) => {
+    await mockSummary(page);
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Prices' }).click();
+    const card = page.getByRole('region', { name: 'Recent sales nearby' });
+    await card.getByRole('button', { name: 'Semi-detached' }).click();
+    await expect(card).toContainText('2 sales. Tap a dot to see it.');
+    await expect(card.locator('svg circle')).toHaveCount(2);
+    await card.getByRole('button', { name: /See all nearby sales \(2\)/ }).click();
+    await expect(card.getByRole('region', { name: 'Nearby sales' }).getByRole('row')).toHaveCount(3);
+    await card.getByRole('button', { name: 'Flat', exact: true }).click();
+    await expect(card).toContainText('1 sale. Tap a dot to see it.');
+  });
+
+  test('the price chart leads into the monthly figures, by pointer and by keyboard', async ({ page }) => {
+    await mockSummary(page);
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Prices' }).click();
+    const card = page.getByRole('region', { name: 'Local price trend' });
+    await expect(card.locator('[aria-live="polite"]')).toContainText('£523,800 average in Sep 2026'); // the latest month to begin with
+    await card.getByRole('button', { name: 'See monthly figures' }).click();
+    const table = card.getByRole('region', { name: 'Monthly average prices' });
+    await expect(table.getByRole('row')).toHaveCount(14); // the header and thirteen months
+    await card.getByRole('group', { name: /Average price for all homes/ }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(card.locator('[aria-live="polite"]')).toContainText('Aug 2026');
+    await expect(table.locator('button[aria-current="true"]')).toContainText('Aug 2026');
+    await table.getByRole('button', { name: /Nov 2025/ }).click();
+    await expect(card.locator('[aria-live="polite"]')).toContainText('Nov 2025');
+    await card.getByRole('button', { name: 'Detached' }).click();
+    await expect(card.locator('[aria-live="polite"]')).toContainText('average in Sep 2026');
+  });
+
+  test('has no automatically detectable accessibility problems on any tab, with the lists open', async ({ page }) => {
+    await mockSummary(page);
+    await OPEN(page);
+    await page.goto('/my-home');
+    await page.getByRole('tab', { name: 'Prices' }).click();
+    await page.getByRole('button', { name: 'See monthly figures' }).click();
+    await page.getByRole('button', { name: /See all nearby sales/ }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    for (const tab of ['Property', 'Trackers']) {
+      await page.getByRole('tab', { name: new RegExp(tab) }).click();
+      expect((await new AxeBuilder({ page }).analyze()).violations, tab).toEqual([]);
+    }
   });
 });
 

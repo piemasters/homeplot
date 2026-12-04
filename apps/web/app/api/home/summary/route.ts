@@ -36,7 +36,7 @@ export async function GET(request: Request) {
         select month, property_type, average_price, provisional
         from public.uk_hpi
         where data_version_id = ${version.id} and area_code = ${area.lad_code}
-          and month >= (select max(month) from public.uk_hpi where data_version_id = ${version.id} and area_code = ${area.lad_code}) - interval '13 months'`,
+          and month >= (select max(month) from public.uk_hpi where data_version_id = ${version.id} and area_code = ${area.lad_code}) - interval '60 months'`,
     ]);
 
     const body: HomeSummary = {
