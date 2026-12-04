@@ -93,6 +93,9 @@ def load(con, sources, keep=True):
     flood = dict(con.execute("SELECT oa_code, flood_zone FROM flood").fetchall())
     surface = dict(con.execute("SELECT oa_code, surface_water_risk FROM surface_water").fetchall())
     index = con.execute("SELECT area_code, month, property_type, index_value, average_price, sales_volume, provisional FROM hpi").fetchall()
+    trends = con.execute(f"""
+        SELECT t.oa_code, t.level, t.crimes_recent, t.crimes_before, t.residents, t.rate_recent, t.rate_before, t.gaps, CAST(t.types AS VARCHAR), CAST(t.monthly AS VARCHAR), t.lad_rate, t.england_rate, CAST(t.outcomes AS VARCHAR)
+        FROM crime_trend t JOIN areas a USING (oa_code) WHERE a.lad_code IN ({districts}) ORDER BY t.oa_code""").fetchall()
     shapes = con.execute("SELECT kind, ST_AsHEXWKB(geom) FROM flood_shapes ORDER BY kind").fetchall()
     sales = con.execute(f"""
         SELECT s.transaction_id, s.price, s.transfer_date, s.postcode, s.property_type, s.new_build, s.tenure, s.paon, s.saon,
@@ -101,7 +104,7 @@ def load(con, sources, keep=True):
     record = {key: {"version": str(s["version"]), "sha256": s["sha256"]} for key, s in sources.items() if "sha256" in s}  # sources not downloaded yet have none
     # What the uploaded flood shapes were made from: if it hasn't changed, they aren't uploaded again.
     record["ea_flood_zones"]["shape_tolerance"] = config.metrics()["measures"]["flood_zone"]["shape_tolerance_degrees"]
-    counts = {"output_areas": len(areas), "oa_metrics": len(scores), "property_sales": len(sales), "flood_shapes": len(shapes), "uk_hpi": len(index)}
+    counts = {"output_areas": len(areas), "oa_metrics": len(scores), "property_sales": len(sales), "flood_shapes": len(shapes), "uk_hpi": len(index), "crime_trend": len(trends)}
     with database() as db, db.cursor() as cur:
         cur.execute("SET search_path = public, extensions")
         cur.execute("SET LOCAL statement_timeout = '30min'")  # a large upload can take longer than the default
@@ -148,6 +151,9 @@ def load(con, sources, keep=True):
                 FROM (SELECT kind, ST_SetSRID(ST_GeomFromWKB(decode(geom, 'hex')), 4326) AS shape FROM incoming_flood) s""")
         with cur.copy("COPY uk_hpi (area_code, month, property_type, index_value, average_price, sales_volume, provisional, data_version_id) FROM STDIN") as copy:
             for row in index:
+                copy.write_row((*row, version))
+        with cur.copy("COPY crime_trend (oa_code, level, crimes_recent, crimes_before, residents, rate_recent, rate_before, gaps, types, monthly, lad_rate, england_rate, outcomes, data_version_id) FROM STDIN") as copy:
+            for row in trends:
                 copy.write_row((*row, version))
         cur.execute("SELECT count(*) FROM flood_areas")
         pieces = cur.fetchone()[0]

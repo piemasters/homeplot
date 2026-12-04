@@ -450,3 +450,31 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 - **Server distance.** Netlify free runs server code in the US while the database is in London (E7). Keep database calls per page few, and revisit before real users (D4, D5).
 - **Map speed.** Recolouring the whole coverage and testing on a mid-range Android are still unproven (E2). Check both in phase 3 with the LSOA layer, and before the demo.
 - **Estimates predate the design.** §12.2 doesn't yet include the added design features.
+
+## My Home: recorded-crime trend (phase 6b, step 4, 2026-12-04)
+
+- **Data pipeline:** `crime.trend` makes a `crime_trend` table from the crime records already loaded: the latest 12 months against the 12 before, as a rate per 1,000 residents. An area uses its own crimes only if both periods have at least 20, otherwise its neighbourhood's, then its wider neighbourhood's, otherwise there is no trend (§6.5). A force that missed months has its crimes scaled up for that period and the row is flagged. Three new pytest cases cover the periods, rolling up and the gap scaling. The gate now also fails if any published trend rests on fewer than 20 crimes in a period, or fewer than half the areas have a trend.
+- **On the real data (a copy, nothing published):** 53,304 areas use their own figures, 112,217 their neighbourhood's, 4,118 their wider neighbourhood's, and 8,966 have no trend (Greater Manchester supplies no data, plus areas with too few crimes). 10,844 have the gap flag.
+- **Decision:** the blueprint's `crime_oa_month` (by month and category, about 50 MB) is replaced by `crime_trend`, one row per area (§5 updated). The dashboard only shows the two totals, and categories are never shown.
+- **Database:** new migration `20261204155044_crime_trend.sql` (applied 2026-12-04) and the publish step loads the table with each data version.
+- **Route and screens:** `/api/home/summary` returns a `crime` card. The Safety tab shows "Higher / Same / Lower", the sentence (up or down by a percentage, within 5% counts as the same), both periods as bars from zero with rates and counts, the geography, the gap note and the police.uk caveats. Without enough crimes it says so plainly. The Safety tile on the Summary tab shows the same word.
+- **Not done yet:** a specific message for police forces that supply no data (Greater Manchester shows the general "not enough" text); the crime trend is not yet one of the "new since last visit" items.
+- **Published:** migration applied and data version 23 published on 2026-12-04 (264 MB of 400 MB; `crime_trend` 1.8 MB). Checked through the real route.
+
+### Crime types and good/bad arrows (added to the crime-trend step, 2026-12-04)
+
+- **Types of recorded crime:** a second Safety card lists the 13 counted types with their count, share and the count the 12 months before, at the same area as the trend. A change is called only where both years have at least `min_type_count` (10, draft) crimes of that type. Stored as a JSON `types` column on `crime_trend` (migration `20261204162202`).
+- **Arrows:** lower crime is a green down arrow, higher is a red up arrow, about the same is neutral, always with the word. This is an exception to the design rule that changes aren't coloured good or bad; §18 now says so.
+- **Published:** migrations `20261204162202` (applied empty by mistake, because `supabase migration new` hung when piped) and `20261204164047` (adds the column), data version 26 (274 MB of 400 MB), checked through the real route.
+- **Ideas not built:** a 24-month monthly chart, comparison with the council area and England, outcomes of crimes, crimes within 500 m (left out: locations are anonymised).
+
+### Crime: months, comparison and outcomes (2026-12-04)
+
+- **Month by month:** 24 monthly counts for the trend's area, as a line from zero with a table behind it that follows the pick (the price chart's pattern). A month in which a police force supplied nothing is a gap in the line and "Not supplied" in the table, not a zero.
+- **Comparison:** the area's rate for the latest 12 months against its council area and England (same measure, same period), with "higher than / about the same as / lower than" in words, arrow and colour. Decision: it sits **inside the Recorded crime card** (one place, one rate) rather than on every card. Per-type comparison is not built. A council area whose force supplies no data (Greater Manchester) has no rate and is left out of England's rate, and the card says so.
+- **How crimes were dealt with (outcomes):** the police's last outcome for the crimes of the **earlier** 12 months (the latest year's are mostly still under investigation), in seven plain groups defined in `metrics.yaml` (`crime.outcome_groups`, draft wording). Shown only with at least 20 crimes. Not a court result. To be reviewed by the owner: keep or drop.
+- **Fix:** the trend scaled a force's crimes by months that had crimes in them; it now uses the months the force actually supplied (`crime_coverage`), as the safety score already did. The published rates for forces with quiet months were slightly high.
+- **Migration:** `20261204172500_crime_trend_more.sql` (`monthly`, `lad_rate`, `england_rate`, `outcomes`), written by hand because `supabase migration new` hangs when its output is piped.
+- Left out by decision: crimes within 500 m (police locations are anonymised).
+- **Applied and published:** migration applied; data version 28 published (291 MB of 400 MB); checked through the real route (monthly counts, council/England comparison and outcomes all returned).
+

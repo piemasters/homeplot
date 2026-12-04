@@ -125,13 +125,25 @@ CREATE TABLE uk_hpi (
     PRIMARY KEY (lad_code, month, property_type, data_version_id)
 );
 
--- Crime is aggregated, never queried as raw points.
-CREATE TABLE crime_oa_month (
-    oa_code       VARCHAR(9) REFERENCES output_areas(oa_code),
-    month         DATE NOT NULL,         -- first of month
-    category      VARCHAR(60) NOT NULL,
-    count         INTEGER NOT NULL,
-    PRIMARY KEY (oa_code, month, category)
+-- Crime is aggregated, never queried as raw points. Stored as the home dashboard's trend (§6.5): one row per covered
+-- Output Area and data version, with the two 12-month periods. (Changed 2026-12-04 from OA × month × category: the dashboard
+-- shows only the two totals, and the monthly table would cost about 50 MB for no feature that uses it.)
+CREATE TABLE crime_trend (
+    data_version_id INTEGER REFERENCES data_versions(id) ON DELETE CASCADE,
+    oa_code         VARCHAR(9) REFERENCES output_areas(oa_code),
+    level           VARCHAR(4),          -- 'oa' | 'lsoa' | 'msoa': where both periods had enough crimes; null = no trend
+    crimes_recent   INTEGER,             -- latest 12 months, raw count at that level
+    crimes_before   INTEGER,             -- the 12 months before
+    residents       INTEGER,
+    rate_recent     REAL,                -- per 1,000 residents, scaled up if a force missed months
+    rate_before     REAL,
+    gaps            BOOLEAN,             -- a force that counts here missed months
+    types           JSONB,               -- [{category, recent, before}], biggest first, same geography
+    monthly         JSONB,               -- {first, counts[]}: crimes in each month of the window, null where a force supplied nothing
+    lad_rate        REAL,                -- rate per 1,000 in the council area over the latest 12 months, for comparison
+    england_rate    REAL,                -- the same for England (areas whose force supplies data)
+    outcomes        JSONB,               -- [{outcome, count}]: how the earlier 12 months' crimes ended up, in plain groups
+    PRIMARY KEY (data_version_id, oa_code)
 );
 
 CREATE TABLE schools (

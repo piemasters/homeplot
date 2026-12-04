@@ -2,30 +2,15 @@
 
 import type { ReactNode } from 'react';
 import { formatDistanceM, metrics } from '@app/shared';
-import { changeText, compactPounds, poundsText, roundPrice, saleDateText, streetText, type HomeSummary } from '@app/shared/home-summary';
-import { Shell } from '@/components/home-shell';
+import { changeText, compactPounds, poundsText, roundPrice, saleDateText, streetText } from '@app/shared/home-summary';
+import { CrimeChange } from '@/components/home-crime';
+import { Shell, WhenReady, type SummaryState } from '@/components/home-shell';
 import type { HomeTab } from '@/components/home-tabs';
 import { Button } from '@/components/ui/button';
 import { useUnits } from '@/lib/units';
 
 // The panels behind the My Home tabs (§6.5, §6.7), apart from Prices (`home-prices.tsx`). Cards whose figures aren't built yet say what
 // they will show and that they are coming soon, and show no made-up data.
-
-/** What the dashboard knows so far: waiting, failed, or the figures. */
-export type SummaryState = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; summary: HomeSummary };
-
-/** Shows its content once the figures are in, or says they are on the way or couldn't be loaded. */
-export function WhenReady({ state, onRetry, children }: { state: SummaryState; onRetry: () => void; children: (summary: HomeSummary) => ReactNode }) {
-  if (state.status === 'ready') return <>{children(state.summary)}</>;
-  return state.status === 'loading' ? (
-    <p role="status" className="mt-4 text-sm text-muted-foreground">Loading…</p>
-  ) : (
-    <p className="mt-4 text-sm">
-      We couldn’t load the figures just now.{' '}
-      <button type="button" onClick={onRetry} className="min-h-11 font-bold text-primary underline">Try again</button>
-    </p>
-  );
-}
 
 function SoonCard({ title, will, basis, badge = 'Coming soon' }: { title: string; will: string; basis?: string; badge?: string }) {
   return (
@@ -37,7 +22,7 @@ function SoonCard({ title, will, basis, badge = 'Coming soon' }: { title: string
 }
 
 /** A tile on the summary: the section's name, its main figure, and what the figure is. Tapping it opens the section. */
-function KeyFigure({ section, tab, value, note, soon, onOpen }: { section: string; tab: HomeTab; value: string; note: string; soon?: boolean; onOpen: (tab: HomeTab) => void }) {
+function KeyFigure({ section, tab, value, note, soon, onOpen }: { section: string; tab: HomeTab; value: ReactNode; note: string; soon?: boolean; onOpen: (tab: HomeTab) => void }) {
   return (
     <li>
       <button type="button" onClick={() => onOpen(tab)} className="flex h-full min-h-28 w-full flex-col items-start rounded-lg border border-border p-3 text-left">
@@ -55,7 +40,7 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
   const units = useUnits();
   return (
     <WhenReady state={state} onRetry={onRetry}>
-      {({ sales, trend }) => {
+      {({ sales, trend, crime }) => {
         const all = trend.figures.find((f) => f.type === 'A');
         const latest = sales.sales.slice(0, LATEST);
         return (
@@ -72,7 +57,11 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
                 value={sales.median ? compactPounds(sales.median.price) : sales.total === 0 ? 'None' : `${sales.total} ${sales.total === 1 ? 'sale' : 'sales'}`} soon={!sales.median}
                 note={sales.median ? `Typical, from ${sales.median.sales} sales within ${formatDistanceM(sales.radiusM, units)}` : `Too few within ${formatDistanceM(sales.radiusM, units)} for a typical price`}
               />
-              <KeyFigure section="Safety" tab="safety" onOpen={onOpen} value="Coming soon" note="Recorded crime trend" soon />
+              <KeyFigure
+                section="Safety" tab="safety" onOpen={onOpen}
+                value={crime.trend ? <CrimeChange direction={crime.trend.direction} /> : 'Not enough'} soon={!crime.trend}
+                note={crime.trend ? 'Recorded crime, compared with the year before' : 'Too little recorded crime here to show a trend'}
+              />
               <KeyFigure section="Schools" tab="schools" onOpen={onOpen} value="Coming soon" note="Latest inspections nearby" soon />
               <KeyFigure section="Property" tab="property" onOpen={onOpen} value="Coming soon" note="Flood zone and conservation area" soon />
               <KeyFigure section="Trackers" tab="trackers" onOpen={onOpen} value="Planned" note="Renewals and dates that matter" soon />
@@ -110,14 +99,6 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
         );
       }}
     </WhenReady>
-  );
-}
-
-export function SafetyPanel() {
-  return (
-    <ul className="mt-4 flex flex-col gap-3">
-      <SoonCard title="Recorded crime" will="Whether recorded crime in your area is higher, lower or about the same as the year before." basis="From police.uk recorded crime. Shown only when there’s enough to compare fairly." />
-    </ul>
   );
 }
 

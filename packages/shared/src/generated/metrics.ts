@@ -583,6 +583,55 @@ export const metrics = {
       "oa",
       "lsoa",
       "msoa"
+    ],
+    "outcome_groups": [
+      {
+        "label": "Charged or awaiting court",
+        "outcomes": [
+          "Awaiting court outcome",
+          "Suspect charged as part of another case"
+        ]
+      },
+      {
+        "label": "Dealt with without going to court",
+        "outcomes": [
+          "Local resolution",
+          "Offender given a caution",
+          "Offender given penalty notice",
+          "Offender given a drugs possession warning"
+        ]
+      },
+      {
+        "label": "Suspect identified but not prosecuted",
+        "outcomes": [
+          "Unable to prosecute suspect"
+        ]
+      },
+      {
+        "label": "Not pursued",
+        "outcomes": [
+          "Further investigation is not in the public interest",
+          "Further action is not in the public interest",
+          "Formal action is not in the public interest",
+          "Action to be taken by another organisation"
+        ]
+      },
+      {
+        "label": "No suspect identified",
+        "outcomes": [
+          "Investigation complete; no suspect identified"
+        ]
+      },
+      {
+        "label": "Still under investigation",
+        "outcomes": [
+          "Under investigation"
+        ]
+      },
+      {
+        "label": "Outcome not recorded",
+        "outcomes": []
+      }
     ]
   },
   "tag_measures": {
@@ -748,7 +797,8 @@ export const metrics = {
     "crime_trend": {
       "months": 12,
       "min_count": 20,
-      "about_the_same_within": 0.05
+      "about_the_same_within": 0.05,
+      "min_type_count": 10
     },
     "hpi_provisional_months": 3,
     "value_tracker": {

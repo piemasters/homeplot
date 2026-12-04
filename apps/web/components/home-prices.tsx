@@ -33,7 +33,7 @@ function Choices<T extends string>({ label, options, value, onChange }: { label:
 }
 
 /** Keeps a list's picked row in view when the pick came from somewhere else (the chart). */
-function useRowInView(container: React.RefObject<HTMLElement | null>, key: string | number | null, open: boolean) {
+export function useRowInView(container: React.RefObject<HTMLElement | null>, key: string | number | null, open: boolean) {
   useEffect(() => {
     const box = container.current;
     const row = box?.querySelector<HTMLElement>('[data-picked="true"]');
@@ -46,7 +46,7 @@ function useRowInView(container: React.RefObject<HTMLElement | null>, key: strin
   }, [container, key, open]);
 }
 
-function Reveal({ open, onToggle, shown, hidden, children }: { open: boolean; onToggle: () => void; shown: string; hidden: string; children: ReactNode }) {
+export function Reveal({ open, onToggle, shown, hidden, children }: { open: boolean; onToggle: () => void; shown: string; hidden: string; children: ReactNode }) {
   return (
     <>
       <button type="button" aria-expanded={open} onClick={onToggle} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-full bg-accent px-4 text-sm font-bold text-primary">
