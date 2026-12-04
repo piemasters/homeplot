@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { metrics } from '../src';
-import { SALES_KEPT, compactPounds, crimeAreaText, crimeDirection, crimeSentence, niceScale, outlierCeiling, roundPrice, summariseCrime, summariseSales, summariseTrend, type CrimeRow, type HpiRow, type SaleRow } from '../src/home-summary';
+import { SALES_KEPT, compactPounds, crimeAreaText, crimeDirection, crimeIsGood, crimeSentence, niceScale, outlierCeiling, roundPrice, summariseCrime, summariseSales, summariseTrend, type CrimeRow, type HpiRow, type SaleRow } from '../src/home-summary';
 
 const sale = (n: number, price = 300000): SaleRow => ({ price, date: `2026-0${(n % 9) + 1}-1${n % 9}`, type: 'S', street: `Road ${n}` });
 
@@ -151,5 +151,27 @@ describe('the recorded-crime trend', () => {
     expect(crimeSentence(summariseCrime(row()).trend!)).toBe('Higher than the 12 months before (up 20%)');
     expect(crimeSentence(summariseCrime(row({ rateRecent: 100 })).trend!)).toBe('Lower than the 12 months before (down 20%)');
     expect(crimeAreaText('lsoa')).toBe('your neighbourhood');
+  });
+
+  it('lists the types of crime with their share, and only calls a change where both periods are big enough', () => {
+    const card = summariseCrime(row({ types: [
+      { category: 'Burglary', recent: 10, before: 20 },
+      { category: 'Shoplifting', recent: 60, before: 40 },
+      { category: 'Bicycle theft', recent: 3, before: 9 },
+      { category: 'Drugs', recent: 0, before: 0 },
+    ] }));
+    const types = card.trend!.types;
+    expect(types.map((t) => t.category)).toEqual(['Shoplifting', 'Burglary', 'Bicycle theft']); // biggest first, empty ones left out
+    expect(types[0]).toMatchObject({ recent: 60, before: 40, direction: 'higher' });
+    expect(types[0]!.share).toBeCloseTo(60 / 73);
+    expect(types[1]!.direction).toBe('lower');
+    expect(types[2]!.direction).toBeNull(); // only 3 this year
+    expect(summariseCrime(row()).trend!.types).toEqual([]);
+  });
+
+  it('treats fewer crimes as good and more as bad', () => {
+    expect(crimeIsGood('lower')).toBe(true);
+    expect(crimeIsGood('higher')).toBe(false);
+    expect(crimeIsGood('same')).toBeNull();
   });
 });

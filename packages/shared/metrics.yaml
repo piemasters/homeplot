@@ -368,6 +368,7 @@ home:
     months: 12                  # latest period compared with the one before
     min_count: 20
     about_the_same_within: 0.05 # DRAFT: a change this small is "about the same"
+    min_type_count: 10          # DRAFT: a type of crime shows a change only if both periods have at least this many
   hpi_provisional_months: 3
   value_tracker:
     max_sale_age_years: 20

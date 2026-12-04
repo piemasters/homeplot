@@ -42,7 +42,12 @@ const SUMMARY = {
   },
   crime: {
     months: 12,
-    trend: { level: 'lsoa', direction: 'higher', change: 0.2, rateRecent: 150, rateBefore: 125, crimesRecent: 60, crimesBefore: 50, residents: 400, gaps: false },
+    trend: { level: 'lsoa', direction: 'higher', change: 0.2, rateRecent: 150, rateBefore: 125, crimesRecent: 60, crimesBefore: 50, residents: 400, gaps: false,
+      types: [
+        { category: 'Shoplifting', recent: 30, before: 20, share: 0.5, direction: 'higher' },
+        { category: 'Burglary', recent: 20, before: 25, share: 1 / 3, direction: 'lower' },
+        { category: 'Bicycle theft', recent: 10, before: 5, share: 1 / 6, direction: null },
+      ] },
   },
 };
 async function mockSummary(page: Page, answer: (attempt: number) => { status: number; body: unknown } = () => ({ status: 200, body: SUMMARY })) {
@@ -788,6 +793,7 @@ test.describe('this is my home', () => {
     await expect(figures).toContainText('£545k');
     await expect(page.getByRole('region', { name: 'Latest nearby sales' })).toContainText('Widmore Road');
     await expect(figures.getByRole('listitem').filter({ hasText: 'Safety' })).toContainText('Higher');
+    await expect(figures.getByText('Higher', { exact: true })).toHaveClass(/text-danger/);
     // A key figure opens its tab, with a way back.
     await figures.getByRole('button', { name: /^Prices/ }).click();
     await expect(page.getByRole('tab', { name: 'Prices' })).toHaveAttribute('aria-selected', 'true');
@@ -801,12 +807,22 @@ test.describe('this is my home', () => {
     }
     // Recorded crime shows the direction, both periods and where the figures come from.
     await page.getByRole('tab', { name: 'Safety' }).click();
-    const crimeCard = page.getByRole('region', { name: 'Recorded crime' });
+    const crimeCard = page.getByRole('region', { name: 'Recorded crime', exact: true });
     await expect(crimeCard).toContainText('Higher than the 12 months before (up 20%)');
     await expect(crimeCard).toContainText('150 per 1,000 residents');
     await expect(crimeCard).toContainText('125 per 1,000 residents');
     await expect(crimeCard).toContainText('your neighbourhood');
     await expect(crimeCard).toContainText('too few recorded crimes to compare fairly');
+    // Higher crime is bad, so it reads as red, with an arrow and the word as well.
+    await expect(crimeCard.getByText('Higher', { exact: true })).toHaveClass(/text-danger/);
+    const types = page.getByRole('region', { name: 'Types of recorded crime' });
+    await expect(types.getByRole('listitem')).toHaveCount(3);
+    await expect(types.getByRole('listitem').first()).toContainText('Shoplifting');
+    await expect(types.getByRole('listitem').first()).toContainText('50%');
+    await expect(types.getByRole('listitem').first()).toContainText('Up from 20 the 12 months before');
+    await expect(types.getByRole('listitem').nth(1)).toContainText('Down from 25');
+    await expect(types.getByRole('listitem').nth(1).getByText('Down', { exact: true })).toHaveClass(/text-success/); // fewer is good
+    await expect(types.getByRole('listitem').nth(2)).toContainText('Too few to call a change');
     // Only the area code is sent: not the address, the place or where the home is.
     expect(requests.length).toBe(1);
     expect([...requests[0]!.searchParams.keys()]).toEqual(['oa']);
@@ -869,7 +885,7 @@ test.describe('this is my home', () => {
     await page.goto('/my-home');
     await expect(page.getByRole('list', { name: 'Key figures' }).getByRole('listitem').filter({ hasText: 'Safety' })).toContainText('Not enough');
     await page.getByRole('tab', { name: 'Safety' }).click();
-    await expect(page.getByRole('region', { name: 'Recorded crime' })).toContainText('Not enough recorded crime to show a trend');
+    await expect(page.getByRole('region', { name: 'Recorded crime', exact: true })).toContainText('Not enough recorded crime to show a trend');
   });
 
   test('says so when there are too few sales for a typical price', async ({ page }) => {

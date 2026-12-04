@@ -460,3 +460,11 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 - **Route and screens:** `/api/home/summary` returns a `crime` card. The Safety tab shows "Higher / Same / Lower", the sentence (up or down by a percentage, within 5% counts as the same), both periods as bars from zero with rates and counts, the geography, the gap note and the police.uk caveats. Without enough crimes it says so plainly. The Safety tile on the Summary tab shows the same word.
 - **Not done yet:** a specific message for police forces that supply no data (Greater Manchester shows the general "not enough" text); the crime trend is not yet one of the "new since last visit" items.
 - **Published:** migration applied and data version 23 published on 2026-12-04 (264 MB of 400 MB; `crime_trend` 1.8 MB). Checked through the real route.
+
+### Crime types and good/bad arrows (added to the crime-trend step, 2026-12-04)
+
+- **Types of recorded crime:** a second Safety card lists the 13 counted types with their count, share and the count the 12 months before, at the same area as the trend. A change is called only where both years have at least `min_type_count` (10, draft) crimes of that type. Stored as a JSON `types` column on `crime_trend` (migration `20261204162202`).
+- **Arrows:** lower crime is a green down arrow, higher is a red up arrow, about the same is neutral, always with the word. This is an exception to the design rule that changes aren't coloured good or bad; §18 now says so.
+- **Published:** migrations `20261204162202` (applied empty by mistake, because `supabase migration new` hung when piped) and `20261204164047` (adds the column), data version 26 (274 MB of 400 MB), checked through the real route.
+- **Ideas not built:** a 24-month monthly chart, comparison with the council area and England, outcomes of crimes, crimes within 500 m (left out: locations are anonymised).
+

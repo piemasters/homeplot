@@ -37,8 +37,8 @@ export async function GET(request: Request) {
         from public.uk_hpi
         where data_version_id = ${version.id} and area_code = ${area.lad_code}
           and month >= (select max(month) from public.uk_hpi where data_version_id = ${version.id} and area_code = ${area.lad_code}) - interval '60 months'`,
-      sql<{ level: CrimeRow['level']; crimes_recent: number | null; crimes_before: number | null; residents: number | null; rate_recent: number | null; rate_before: number | null; gaps: boolean | null }[]>`
-        select level, crimes_recent, crimes_before, residents, rate_recent, rate_before, gaps
+      sql<{ level: CrimeRow['level']; crimes_recent: number | null; crimes_before: number | null; residents: number | null; rate_recent: number | null; rate_before: number | null; gaps: boolean | null; types: CrimeRow['types'] }[]>`
+        select level, crimes_recent, crimes_before, residents, rate_recent, rate_before, gaps, types
         from public.crime_trend where data_version_id = ${version.id} and oa_code = ${oa}`,
     ]);
 
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       trend: summariseTrend(area.lad_code, hpi.map((row) => ({ month: day(row.month), type: row.property_type, averagePrice: row.average_price, provisional: row.provisional }))),
       crime: summariseCrime(crime[0] && {
         level: crime[0].level, crimesRecent: crime[0].crimes_recent, crimesBefore: crime[0].crimes_before, residents: crime[0].residents,
-        rateRecent: crime[0].rate_recent, rateBefore: crime[0].rate_before, gaps: crime[0].gaps,
+        rateRecent: crime[0].rate_recent, rateBefore: crime[0].rate_before, gaps: crime[0].gaps, types: crime[0].types,
       }),
     };
     return Response.json(body, { headers: { 'Cache-Control': CACHE } });

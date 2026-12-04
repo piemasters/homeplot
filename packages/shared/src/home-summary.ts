@@ -120,6 +120,8 @@ export type CrimeDirection = 'lower' | 'same' | 'higher';
 
 /** A row of the crime trend table for the home's area, as the data pipeline wrote it. */
 export interface CrimeRow {
+  /** The crimes of each type in the two periods, as the pipeline wrote them (biggest first). */
+  types?: { category: string; recent: number; before: number }[] | null;
   level: CrimeLevel | null;
   crimesRecent: number | null;
   crimesBefore: number | null;
@@ -148,8 +150,22 @@ export interface CrimeCard {
     residents: number;
     /** A police force that counts here missed some months, so its crimes were scaled up. */
     gaps: boolean;
+    /** Each type of crime, biggest first. `direction` is null where a period has too few crimes of that type to compare. */
+    types: CrimeType[];
   } | null;
 }
+
+export interface CrimeType {
+  category: string;
+  recent: number;
+  before: number;
+  /** This type's share of the latest period's crimes, from 0 to 1. */
+  share: number;
+  direction: CrimeDirection | null;
+}
+
+/** Fewer crimes is better, so lower is good and higher is bad. Used for the arrow and its colour; "same" has neither. */
+export const crimeIsGood = (direction: CrimeDirection): boolean | null => (direction === 'same' ? null : direction === 'lower');
 
 /** Whether a rate went up, down or stayed about the same, within the threshold in `metrics.yaml` so noise isn't called change. */
 export function crimeDirection(before: number, recent: number, within = metrics.home.crime_trend.about_the_same_within): CrimeDirection {
@@ -157,6 +173,22 @@ export function crimeDirection(before: number, recent: number, within = metrics.
   const change = (recent - before) / before;
   if (Math.abs(change) <= within) return 'same';
   return change > 0 ? 'higher' : 'lower';
+}
+
+function summariseTypes(types: readonly { category: string; recent: number; before: number }[]): CrimeType[] {
+  const total = types.reduce((sum, t) => sum + t.recent, 0);
+  const enough = metrics.home.crime_trend.min_type_count;
+  return types
+    .filter((t) => t.recent > 0 || t.before > 0)
+    .map((t) => ({
+      category: t.category,
+      recent: t.recent,
+      before: t.before,
+      share: total > 0 ? t.recent / total : 0,
+      // A change in a small count is mostly chance, so it isn't called a direction.
+      direction: t.recent >= enough && t.before >= enough ? crimeDirection(t.before, t.recent) : null,
+    }))
+    .sort((a, b) => b.recent - a.recent || a.category.localeCompare(b.category));
 }
 
 export function summariseCrime(row: CrimeRow | null | undefined): CrimeCard {
@@ -179,6 +211,7 @@ export function summariseCrime(row: CrimeRow | null | undefined): CrimeCard {
       crimesBefore: row.crimesBefore,
       residents: row.residents,
       gaps: Boolean(row.gaps),
+      types: summariseTypes(row.types ?? []),
     },
   };
 }

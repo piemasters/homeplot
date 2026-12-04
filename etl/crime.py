@@ -1,12 +1,13 @@
 """Recorded crime (§2, §6.1): street-level police records placed in Output Areas and turned into a rate per 1,000 residents.
 
 Reads tables `areas` and `census_totals` and the street files of the latest months (data.police.uk), and writes:
-  crime_points    one row per located crime of a counted type: month, force, area, and a weight (below)
+  crime_points    one row per located crime of a counted type: month, force, area, type of crime, and a weight (below)
   crime_coverage  one row per force and month: the number of records in the files (counted types or not)
   safety          oa_code, region_code, crimes (in the window), residents, level ('oa', 'lsoa' or 'msoa'), rate (per 1,000),
                   safety_pct, safety_pct_region (higher is safer)
   crime_trend     oa_code, level, the crimes in the latest period and the one before, residents, the rate per 1,000 in each,
-                  and whether a force that counts there missed months (§6.5)
+                  the crimes of each type in both periods (as a JSON list, biggest first), and whether a force that counts there missed
+                  months (§6.5)
 
 Following §6.1, an area's rate uses its own crimes if there are at least `min_count` of them, otherwise its neighbourhood's
 (LSOA), otherwise its wider neighbourhood's (MSOA). Anti-social behaviour isn't recorded crime and is left out.
@@ -35,7 +36,7 @@ def load_points(con, files, window_months, left_out):
     kinds = ", ".join(f"'{sql_text(k)}'" for k in left_out) or "''"
     con.execute(f"""
         CREATE OR REPLACE TABLE crime_points AS
-        SELECT p.month, p.force, a.oa_code, {int(window_months)} * 1.0 / f.months AS weight
+        SELECT p.month, p.force, a.oa_code, p.kind, {int(window_months)} * 1.0 / f.months AS weight
         FROM (SELECT * FROM crime_raw WHERE x IS NOT NULL AND y IS NOT NULL AND month BETWEEN '{first}' AND '{latest}'
                     AND kind NOT IN ({kinds})) p
         JOIN (SELECT force, count(DISTINCT month) AS months FROM crime_coverage WHERE month BETWEEN '{first}' AND '{latest}'
@@ -86,11 +87,19 @@ def trend(con, months, min_count):
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE trend_points AS
         WITH cut AS (SELECT strftime(CAST(last_month || '-01' AS DATE) - INTERVAL ({span} - 1) MONTH, '%Y-%m') AS recent_first FROM crime_window),
-        tagged AS (SELECT p.oa_code, p.force, p.month >= c.recent_first AS recent FROM crime_points p, cut c),
+        tagged AS (SELECT p.oa_code, p.force, p.kind, p.month >= c.recent_first AS recent FROM crime_points p, cut c),
         supplied AS (SELECT force, p.month >= c.recent_first AS recent, count(DISTINCT p.month) AS months
                      FROM crime_points p, cut c GROUP BY 1, 2)
-        SELECT t.oa_code, t.recent, count(*) AS n, sum({span} * 1.0 / s.months) AS w, bool_or(s.months < {span}) AS gaps
-        FROM tagged t JOIN supplied s USING (force, recent) GROUP BY 1, 2""")
+        SELECT t.oa_code, t.recent, t.kind, count(*) AS n, sum({span} * 1.0 / s.months) AS w, bool_or(s.months < {span}) AS gaps
+        FROM tagged t JOIN supplied s USING (force, recent) GROUP BY 1, 2, 3""")
+    # The crimes of each type, at each geography an area might use.
+    con.execute("""
+        CREATE OR REPLACE TEMP TABLE trend_types AS
+        SELECT level, code, kind, sum(w) FILTER (WHERE recent) AS w_recent, sum(w) FILTER (WHERE NOT recent) AS w_before
+        FROM (SELECT 'oa' AS level, p.oa_code AS code, p.kind, p.recent, p.w FROM trend_points p
+              UNION ALL SELECT 'lsoa', a.lsoa_code, p.kind, p.recent, p.w FROM trend_points p JOIN areas a USING (oa_code)
+              UNION ALL SELECT 'msoa', a.msoa_code, p.kind, p.recent, p.w FROM trend_points p JOIN areas a USING (oa_code))
+        GROUP BY 1, 2, 3""")
     con.execute("""
         CREATE OR REPLACE TEMP TABLE trend_oa AS
         SELECT a.oa_code, a.lsoa_code, a.msoa_code, t.residents,
@@ -124,12 +133,18 @@ def trend(con, months, min_count):
                    CASE level WHEN 'oa' THEN o_gaps WHEN 'lsoa' THEN l_gaps WHEN 'msoa' THEN m_gaps END AS gaps
             FROM chosen
         )
-        SELECT oa_code, level, CAST(crimes_recent AS INTEGER) AS crimes_recent, CAST(crimes_before AS INTEGER) AS crimes_before,
+        SELECT p.oa_code, p.level, CAST(crimes_recent AS INTEGER) AS crimes_recent, CAST(crimes_before AS INTEGER) AS crimes_before,
                CAST(residents AS INTEGER) AS residents,
                CASE WHEN residents > 0 THEN round(1000.0 * w_recent / residents, 1) END AS rate_recent,
                CASE WHEN residents > 0 THEN round(1000.0 * w_before / residents, 1) END AS rate_before,
-               gaps
-        FROM picked""")
+               gaps,
+               (SELECT to_json(list(struct_pack(category := y.kind, recent := CAST(round(coalesce(y.w_recent, 0)) AS INTEGER),
+                                                 before := CAST(round(coalesce(y.w_before, 0)) AS INTEGER))
+                                    ORDER BY coalesce(y.w_recent, 0) DESC, y.kind))
+                FROM trend_types y JOIN trend_oa o2 ON o2.oa_code = p.oa_code
+                WHERE p.level IS NOT NULL AND y.level = p.level
+                  AND y.code = CASE p.level WHEN 'oa' THEN o2.oa_code WHEN 'lsoa' THEN o2.lsoa_code ELSE o2.msoa_code END) AS types
+        FROM picked p""")
 
 
 def build_crime(con, sources, method, settings):

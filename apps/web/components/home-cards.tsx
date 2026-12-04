@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { formatDistanceM, metrics } from '@app/shared';
-import { changeText, compactPounds, crimeAreaText, crimeSentence, crimeWord, poundsText, roundPrice, saleDateText, streetText, type CrimeCard, type HomeSummary } from '@app/shared/home-summary';
+import { changeText, compactPounds, crimeAreaText, crimeIsGood, crimeSentence, crimeWord, poundsText, roundPrice, saleDateText, streetText, type CrimeCard, type CrimeDirection, type HomeSummary } from '@app/shared/home-summary';
 import { Shell } from '@/components/home-shell';
 import type { HomeTab } from '@/components/home-tabs';
 import { Button } from '@/components/ui/button';
@@ -37,8 +37,26 @@ function SoonCard({ title, will, basis, badge = 'Coming soon' }: { title: string
   );
 }
 
+/**
+ * An arrow and a word for a change in crime: down and green is good, up and red is bad, level is neither. The word and the arrow
+ * carry the meaning too, so it never rests on colour alone.
+ */
+function CrimeChange({ direction, word = crimeWord(direction) }: { direction: CrimeDirection; word?: string }) {
+  const good = crimeIsGood(direction);
+  return (
+    <span className={cn('inline-flex items-center gap-1', good === null ? 'text-foreground' : good ? 'text-success' : 'text-danger')}>
+      <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 flex-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {direction === 'higher' && <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />}
+        {direction === 'lower' && <path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" />}
+        {direction === 'same' && <path d="M3 8h10M9 4l4 4-4 4" />}
+      </svg>
+      {word}
+    </span>
+  );
+}
+
 /** A tile on the summary: the section's name, its main figure, and what the figure is. Tapping it opens the section. */
-function KeyFigure({ section, tab, value, note, soon, onOpen }: { section: string; tab: HomeTab; value: string; note: string; soon?: boolean; onOpen: (tab: HomeTab) => void }) {
+function KeyFigure({ section, tab, value, note, soon, onOpen }: { section: string; tab: HomeTab; value: ReactNode; note: string; soon?: boolean; onOpen: (tab: HomeTab) => void }) {
   return (
     <li>
       <button type="button" onClick={() => onOpen(tab)} className="flex h-full min-h-28 w-full flex-col items-start rounded-lg border border-border p-3 text-left">
@@ -75,7 +93,7 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
               />
               <KeyFigure
                 section="Safety" tab="safety" onOpen={onOpen}
-                value={crime.trend ? crimeWord(crime.trend.direction) : 'Not enough'} soon={!crime.trend}
+                value={crime.trend ? <CrimeChange direction={crime.trend.direction} /> : 'Not enough'} soon={!crime.trend}
                 note={crime.trend ? 'Recorded crime, compared with the year before' : 'Too little recorded crime here to show a trend'}
               />
               <KeyFigure section="Schools" tab="schools" onOpen={onOpen} value="Coming soon" note="Latest inspections nearby" soon />
@@ -144,6 +162,39 @@ function CrimeBars({ trend }: { trend: NonNullable<CrimeCard['trend']> }) {
   );
 }
 
+/** One line per type of crime: its name, how many, its share of the latest period as a bar, and the change from the period before. */
+function CrimeTypes({ trend }: { trend: NonNullable<CrimeCard['trend']> }) {
+  const top = Math.max(...trend.types.map((t) => t.share), 0.01);
+  return (
+    <ul aria-label="Types of recorded crime" className="mt-3 flex flex-col gap-3">
+      {trend.types.map((type) => (
+        <li key={type.category}>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 font-bold">{type.category}</span>
+            <span className="flex-none text-right">
+              <span className="font-bold">{type.recent.toLocaleString('en-GB')}</span>{' '}
+              <span className="text-muted-foreground">({Math.round(type.share * 100)}%)</span>
+            </span>
+          </div>
+          <div aria-hidden="true" className="mt-1 h-2 rounded-r-sm bg-border">
+            <div className="h-2 rounded-r-sm bg-primary" style={{ width: `${Math.max(2, (type.share / top) * 100)}%` }} />
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {type.direction ? (
+              <>
+                <CrimeChange direction={type.direction} word={type.direction === 'same' ? 'About the same' : type.direction === 'higher' ? 'Up' : 'Down'} />{' '}
+                from {type.before.toLocaleString('en-GB')} the 12 months before
+              </>
+            ) : (
+              <>{type.before.toLocaleString('en-GB')} the 12 months before. Too few to call a change.</>
+            )}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function SafetyPanel({ state, onRetry }: { state: SummaryState; onRetry: () => void }) {
   return (
     <WhenReady state={state} onRetry={onRetry}>
@@ -152,7 +203,7 @@ export function SafetyPanel({ state, onRetry }: { state: SummaryState; onRetry: 
           <Shell title="Recorded crime">
             {crime.trend ? (
               <>
-                <p className="mt-1 text-2xl font-extrabold">{crimeWord(crime.trend.direction)}</p>
+                <p className="mt-1 text-2xl font-extrabold"><CrimeChange direction={crime.trend.direction} /></p>
                 <p className="text-sm">{crimeSentence(crime.trend)}</p>
                 <CrimeBars trend={crime.trend} />
                 <p className="mt-3 text-sm text-muted-foreground">
@@ -174,6 +225,17 @@ export function SafetyPanel({ state, onRetry }: { state: SummaryState; onRetry: 
               </>
             )}
           </Shell>
+          {crime.trend && crime.trend.types.length > 0 && (
+            <Shell title="Types of recorded crime">
+              <p className="mt-1 text-sm text-muted-foreground">
+                Crimes in the latest 12 months for {crimeAreaText(crime.trend.level)}, with each type’s share of the total. A change is only shown where both years have at least {metrics.home.crime_trend.min_type_count} crimes of that type.
+              </p>
+              <CrimeTypes trend={crime.trend} />
+              <p className="mt-3 text-sm text-muted-foreground">
+                From police.uk, as totals for the area, never places on a street. Fewer is better, but a rise can also mean more crime is being reported.
+              </p>
+            </Shell>
+          )}
         </ul>
       )}
     </WhenReady>

@@ -1,3 +1,5 @@
+import json
+
 import duckdb
 
 import crime
@@ -12,9 +14,9 @@ def database(points, forces_months=None):
     con.execute("CREATE TABLE areas (oa_code VARCHAR, lsoa_code VARCHAR, msoa_code VARCHAR, region_code VARCHAR)")
     con.execute("INSERT INTO areas VALUES ('a','L1','M1','R'), ('b','L1','M1','R'), ('c','L1','M1','R'), ('d','L2','M2','R')")
     con.execute("CREATE TABLE census_totals AS SELECT * FROM (VALUES ('a',1000), ('b',1000), ('c',1000), ('d',1000)) t(oa_code, residents)")
-    con.execute("CREATE TABLE crime_points (month VARCHAR, force VARCHAR, oa_code VARCHAR, weight DOUBLE)")
+    con.execute("CREATE TABLE crime_points (month VARCHAR, force VARCHAR, oa_code VARCHAR, kind VARCHAR DEFAULT 'Other crime', weight DOUBLE)")
     for code, count, weight in points:
-        con.execute(f"INSERT INTO crime_points SELECT '2026-01', 'F', '{code}', {weight} FROM range({count})")
+        con.execute(f"INSERT INTO crime_points (month, force, oa_code, weight) SELECT '2026-01', 'F', '{code}', {weight} FROM range({count})")
     return con
 
 
@@ -62,8 +64,8 @@ def trend_database(points, window_last="2026-04"):
     """The same areas as `database`, with crimes given as (area, month, force, count)."""
     con = database([])
     con.execute(f"CREATE OR REPLACE TABLE crime_window AS SELECT '2026-01' AS first_month, '{window_last}' AS last_month, 4 AS months")
-    for code, month, force, count in points:
-        con.execute(f"INSERT INTO crime_points SELECT '{month}', '{force}', '{code}', 1 FROM range({count})")
+    for code, month, force, count, *kind in points:
+        con.execute(f"INSERT INTO crime_points (month, force, oa_code, kind, weight) SELECT '{month}', '{force}', '{code}', '{kind[0] if kind else 'Other crime'}', 1 FROM range({count})")
     return con
 
 
@@ -91,3 +93,20 @@ def test_a_force_that_missed_months_is_scaled_up_and_flagged():
     con = trend_database([("a", "2026-01", "G", 10), ("a", "2026-02", "G", 10), ("a", "2026-03", "G", 15)])
     crime.trend(con, 2, 10)
     assert trend_row(con, "a") == ("oa", 15, 20, 30.0, 20.0, True)
+
+
+def test_the_trend_lists_the_crimes_of_each_type_biggest_first():
+    con = trend_database([("a", "2026-01", "F", 20, "Burglary"), ("a", "2026-01", "F", 5, "Shoplifting"),
+                          ("a", "2026-03", "F", 10, "Burglary"), ("a", "2026-03", "F", 30, "Shoplifting")])
+    crime.trend(con, 2, 20)
+    types = con.execute("SELECT types FROM crime_trend WHERE oa_code = 'a'").fetchone()[0]
+    # The force supplied one month of each two-month period, so its counts are doubled.
+    assert json.loads(types) == [{"category": "Shoplifting", "recent": 60, "before": 10}, {"category": "Burglary", "recent": 20, "before": 40}]
+    assert con.execute("SELECT types FROM crime_trend WHERE oa_code = 'd'").fetchone()[0] is None  # no trend, so no types
+
+
+def test_types_follow_the_geography_the_trend_uses():
+    con = trend_database([("a", "2026-01", "F", 30, "Burglary"), ("a", "2026-03", "F", 5, "Burglary"), ("b", "2026-03", "F", 30, "Shoplifting")])
+    crime.trend(con, 2, 20)
+    assert trend_row(con, "a")[0] == "lsoa"
+    assert {t["category"]: t["recent"] for t in json.loads(con.execute("SELECT types FROM crime_trend WHERE oa_code = 'a'").fetchone()[0])} == {"Burglary": 10, "Shoplifting": 60}  # doubled, as above

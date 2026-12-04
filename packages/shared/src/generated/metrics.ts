@@ -748,7 +748,8 @@ export const metrics = {
     "crime_trend": {
       "months": 12,
       "min_count": 20,
-      "about_the_same_within": 0.05
+      "about_the_same_within": 0.05,
+      "min_type_count": 10
     },
     "hpi_provisional_months": 3,
     "value_tracker": {
