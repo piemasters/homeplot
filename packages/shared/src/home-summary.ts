@@ -115,6 +115,74 @@ export function summariseTrend(areaCode: string, rows: readonly HpiRow[]): Trend
   return { areaCode, figures, series: all };
 }
 
+export type CrimeLevel = 'oa' | 'lsoa' | 'msoa';
+export type CrimeDirection = 'lower' | 'same' | 'higher';
+
+/** A row of the crime trend table for the home's area, as the data pipeline wrote it. */
+export interface CrimeRow {
+  level: CrimeLevel | null;
+  crimesRecent: number | null;
+  crimesBefore: number | null;
+  residents: number | null;
+  rateRecent: number | null;
+  rateBefore: number | null;
+  gaps: boolean | null;
+}
+
+/**
+ * The recorded-crime trend (§6.5): the latest period against the one before, as a rate per 1,000 residents and a direction.
+ * `trend` is null where there isn't enough to compare fairly; the card then says so.
+ */
+export interface CrimeCard {
+  months: number;
+  trend: {
+    /** The geography the figures are for: the home's own area, its neighbourhood or its wider neighbourhood. */
+    level: CrimeLevel;
+    direction: CrimeDirection;
+    /** Change in the rate between the periods, as a fraction (0.08 is 8% higher). */
+    change: number;
+    rateRecent: number;
+    rateBefore: number;
+    crimesRecent: number;
+    crimesBefore: number;
+    residents: number;
+    /** A police force that counts here missed some months, so its crimes were scaled up. */
+    gaps: boolean;
+  } | null;
+}
+
+/** Whether a rate went up, down or stayed about the same, within the threshold in `metrics.yaml` so noise isn't called change. */
+export function crimeDirection(before: number, recent: number, within = metrics.home.crime_trend.about_the_same_within): CrimeDirection {
+  if (before <= 0) return recent > 0 ? 'higher' : 'same';
+  const change = (recent - before) / before;
+  if (Math.abs(change) <= within) return 'same';
+  return change > 0 ? 'higher' : 'lower';
+}
+
+export function summariseCrime(row: CrimeRow | null | undefined): CrimeCard {
+  const months = metrics.home.crime_trend.months;
+  if (!row || !row.level || row.rateRecent == null || row.rateBefore == null || row.crimesRecent == null || row.crimesBefore == null || !row.residents) {
+    return { months, trend: null };
+  }
+  // The pipeline only gives a level when both periods have enough crimes; check again so a bad row can't show a trend.
+  const enough = metrics.home.crime_trend.min_count;
+  if (row.crimesRecent < enough || row.crimesBefore < enough) return { months, trend: null };
+  return {
+    months,
+    trend: {
+      level: row.level,
+      direction: crimeDirection(row.rateBefore, row.rateRecent),
+      change: row.rateBefore > 0 ? (row.rateRecent - row.rateBefore) / row.rateBefore : 0,
+      rateRecent: row.rateRecent,
+      rateBefore: row.rateBefore,
+      crimesRecent: row.crimesRecent,
+      crimesBefore: row.crimesBefore,
+      residents: row.residents,
+      gaps: Boolean(row.gaps),
+    },
+  };
+}
+
 /** What `/api/home/summary` returns. Everything is public data for the area; nothing is about the visitor. */
 export interface HomeSummary {
   /** The data version the figures come from, so a cache can be keyed to it. */
@@ -122,6 +190,7 @@ export interface HomeSummary {
   oa: string;
   sales: SalesCard;
   trend: TrendCard;
+  crime: CrimeCard;
 }
 
 // How the figures are written on a card.
@@ -184,4 +253,18 @@ export function outlierCeiling(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const q = (fraction: number) => sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))]!;
   return q(0.75) + 3 * (q(0.75) - q(0.25));
+}
+
+const CRIME_AREAS: Record<CrimeLevel, string> = { oa: 'your area', lsoa: 'your neighbourhood', msoa: 'your wider neighbourhood' };
+export const crimeAreaText = (level: CrimeLevel): string => CRIME_AREAS[level];
+
+const CRIME_WORDS: Record<CrimeDirection, string> = { lower: 'Lower', same: 'Same', higher: 'Higher' };
+/** "Same", "Higher" or "Lower": the short word for a tile. */
+export const crimeWord = (direction: CrimeDirection): string => CRIME_WORDS[direction];
+
+/** "About the same as the year before", "Lower than the year before (down 12%)". */
+export function crimeSentence(trend: NonNullable<CrimeCard['trend']>): string {
+  if (trend.direction === 'same') return 'About the same as the 12 months before';
+  const percent = Math.round(Math.abs(trend.change) * 100);
+  return `${crimeWord(trend.direction)} than the 12 months before (${trend.direction === 'higher' ? 'up' : 'down'} ${percent}%)`;
 }

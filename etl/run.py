@@ -39,7 +39,8 @@ def main(argv):
     print("surface water checks passed", flush=True)
     settings_schools = config.metrics()["metrics"]["schools"]["method"]
     crime_settings = config.metrics()["crime"]
-    fail(gate.check_crime(con, cover["districts"], crime_settings["window_months"], crime_settings["min_forces"]))
+    fail(gate.check_crime(con, cover["districts"], crime_settings["window_months"], crime_settings["min_forces"],
+                          config.metrics()["home"]["crime_trend"]["min_count"]))
     print("crime checks passed", flush=True)
     fail(gate.check_schools(con, settings_schools["min_schools"], settings_schools["max_distance_only_share"]))
     print("school checks passed", flush=True)

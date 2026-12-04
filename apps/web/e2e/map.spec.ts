@@ -40,6 +40,10 @@ const SUMMARY = {
     ],
     series: { A: series(519000, 400), D: series(1120000, -2000) },
   },
+  crime: {
+    months: 12,
+    trend: { level: 'lsoa', direction: 'higher', change: 0.2, rateRecent: 150, rateBefore: 125, crimesRecent: 60, crimesBefore: 50, residents: 400, gaps: false },
+  },
 };
 async function mockSummary(page: Page, answer: (attempt: number) => { status: number; body: unknown } = () => ({ status: 200, body: SUMMARY })) {
   const requests: URL[] = [];
@@ -783,7 +787,7 @@ test.describe('this is my home', () => {
     const figures = page.getByRole('list', { name: 'Key figures' });
     await expect(figures).toContainText('£545k');
     await expect(page.getByRole('region', { name: 'Latest nearby sales' })).toContainText('Widmore Road');
-    await expect(figures.getByRole('listitem').filter({ hasText: 'Safety' })).toContainText('Coming soon');
+    await expect(figures.getByRole('listitem').filter({ hasText: 'Safety' })).toContainText('Higher');
     // A key figure opens its tab, with a way back.
     await figures.getByRole('button', { name: /^Prices/ }).click();
     await expect(page.getByRole('tab', { name: 'Prices' })).toHaveAttribute('aria-selected', 'true');
@@ -791,10 +795,18 @@ test.describe('this is my home', () => {
     await expect(page.getByRole('region', { name: 'Recent sales nearby' })).toContainText('Typical price nearby: £545,000, based on 12 sales within 500 m in the last 24 months');
     await page.getByRole('button', { name: 'Back to summary' }).click();
     await expect(page.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true');
-    for (const [tab, card] of [['Safety', 'Recorded crime'], ['Schools', 'Schools nearby'], ['Property', 'Council planning']] as const) {
+    for (const [tab, card] of [['Schools', 'Schools nearby'], ['Property', 'Council planning']] as const) {
       await page.getByRole('tab', { name: tab }).click();
       await expect(page.getByRole('region', { name: card })).toContainText('Coming soon');
     }
+    // Recorded crime shows the direction, both periods and where the figures come from.
+    await page.getByRole('tab', { name: 'Safety' }).click();
+    const crimeCard = page.getByRole('region', { name: 'Recorded crime' });
+    await expect(crimeCard).toContainText('Higher than the 12 months before (up 20%)');
+    await expect(crimeCard).toContainText('150 per 1,000 residents');
+    await expect(crimeCard).toContainText('125 per 1,000 residents');
+    await expect(crimeCard).toContainText('your neighbourhood');
+    await expect(crimeCard).toContainText('too few recorded crimes to compare fairly');
     // Only the area code is sent: not the address, the place or where the home is.
     expect(requests.length).toBe(1);
     expect([...requests[0]!.searchParams.keys()]).toEqual(['oa']);
@@ -849,6 +861,15 @@ test.describe('this is my home', () => {
     await page.mouse.click(box.x + box.width / 2 + 190, box.y + box.height / 2);
     await expect(card).toContainText('indicative boundary');
     await expect(card.getByRole('button', { name: 'This is my home' })).toHaveCount(0);
+  });
+
+  test('says so plainly when there is not enough recorded crime for a trend', async ({ page }) => {
+    await mockSummary(page, () => ({ status: 200, body: { ...SUMMARY, crime: { months: 12, trend: null } } }));
+    await page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 })));
+    await page.goto('/my-home');
+    await expect(page.getByRole('list', { name: 'Key figures' }).getByRole('listitem').filter({ hasText: 'Safety' })).toContainText('Not enough');
+    await page.getByRole('tab', { name: 'Safety' }).click();
+    await expect(page.getByRole('region', { name: 'Recorded crime' })).toContainText('Not enough recorded crime to show a trend');
   });
 
   test('says so when there are too few sales for a typical price', async ({ page }) => {

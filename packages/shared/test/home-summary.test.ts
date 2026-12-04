@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { metrics } from '../src';
-import { SALES_KEPT, compactPounds, niceScale, outlierCeiling, roundPrice, summariseSales, summariseTrend, type HpiRow, type SaleRow } from '../src/home-summary';
+import { SALES_KEPT, compactPounds, crimeAreaText, crimeDirection, crimeSentence, niceScale, outlierCeiling, roundPrice, summariseCrime, summariseSales, summariseTrend, type CrimeRow, type HpiRow, type SaleRow } from '../src/home-summary';
 
 const sale = (n: number, price = 300000): SaleRow => ({ price, date: `2026-0${(n % 9) + 1}-1${n % 9}`, type: 'S', street: `Road ${n}` });
 
@@ -115,5 +115,41 @@ describe('outlier ceiling', () => {
   });
   it('cuts nothing off when there are few sales', () => {
     expect(outlierCeiling([100, 200, 9_000_000])).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+describe('the recorded-crime trend', () => {
+  const row = (over: Partial<CrimeRow> = {}): CrimeRow => ({
+    level: 'oa', crimesRecent: 60, crimesBefore: 50, residents: 400, rateRecent: 150, rateBefore: 125, gaps: false, ...over,
+  });
+
+  it('says higher, lower or about the same, with a margin so noise is not called change', () => {
+    expect(crimeDirection(100, 104)).toBe('same');
+    expect(crimeDirection(100, 96)).toBe('same');
+    expect(crimeDirection(100, 106)).toBe('higher');
+    expect(crimeDirection(100, 90)).toBe('lower');
+    expect(crimeDirection(0, 0)).toBe('same');
+  });
+
+  it('works out the change and keeps the basis', () => {
+    const card = summariseCrime(row());
+    expect(card.trend).toMatchObject({ level: 'oa', direction: 'higher', change: 0.2, crimesRecent: 60, crimesBefore: 50, gaps: false });
+  });
+
+  it('shows no trend where the data pipeline found too little, or the row is missing', () => {
+    expect(summariseCrime(undefined).trend).toBeNull();
+    expect(summariseCrime(row({ level: null, rateRecent: null, rateBefore: null, crimesRecent: null, crimesBefore: null })).trend).toBeNull();
+  });
+
+  it('refuses a trend that rests on too few crimes in a period', () => {
+    expect(summariseCrime(row({ crimesBefore: 19 })).trend).toBeNull();
+    expect(summariseCrime(row({ crimesRecent: 19 })).trend).toBeNull();
+  });
+
+  it('writes the result in plain words', () => {
+    expect(crimeSentence(summariseCrime(row({ rateRecent: 126 })).trend!)).toBe('About the same as the 12 months before');
+    expect(crimeSentence(summariseCrime(row()).trend!)).toBe('Higher than the 12 months before (up 20%)');
+    expect(crimeSentence(summariseCrime(row({ rateRecent: 100 })).trend!)).toBe('Lower than the 12 months before (down 20%)');
+    expect(crimeAreaText('lsoa')).toBe('your neighbourhood');
   });
 });

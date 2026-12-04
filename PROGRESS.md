@@ -450,3 +450,13 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 - **Server distance.** Netlify free runs server code in the US while the database is in London (E7). Keep database calls per page few, and revisit before real users (D4, D5).
 - **Map speed.** Recolouring the whole coverage and testing on a mid-range Android are still unproven (E2). Check both in phase 3 with the LSOA layer, and before the demo.
 - **Estimates predate the design.** §12.2 doesn't yet include the added design features.
+
+## My Home: recorded-crime trend (phase 6b, step 4, 2026-12-04)
+
+- **Data pipeline:** `crime.trend` makes a `crime_trend` table from the crime records already loaded: the latest 12 months against the 12 before, as a rate per 1,000 residents. An area uses its own crimes only if both periods have at least 20, otherwise its neighbourhood's, then its wider neighbourhood's, otherwise there is no trend (§6.5). A force that missed months has its crimes scaled up for that period and the row is flagged. Three new pytest cases cover the periods, rolling up and the gap scaling. The gate now also fails if any published trend rests on fewer than 20 crimes in a period, or fewer than half the areas have a trend.
+- **On the real data (a copy, nothing published):** 53,304 areas use their own figures, 112,217 their neighbourhood's, 4,118 their wider neighbourhood's, and 8,966 have no trend (Greater Manchester supplies no data, plus areas with too few crimes). 10,844 have the gap flag.
+- **Decision:** the blueprint's `crime_oa_month` (by month and category, about 50 MB) is replaced by `crime_trend`, one row per area (§5 updated). The dashboard only shows the two totals, and categories are never shown.
+- **Database:** new migration `20261204155044_crime_trend.sql` (not yet applied) and the publish step loads the table with each data version.
+- **Route and screens:** `/api/home/summary` returns a `crime` card. The Safety tab shows "Higher / Same / Lower", the sentence (up or down by a percentage, within 5% counts as the same), both periods as bars from zero with rates and counts, the geography, the gap note and the police.uk caveats. Without enough crimes it says so plainly. The Safety tile on the Summary tab shows the same word.
+- **Not done yet:** a specific message for police forces that supply no data (Greater Manchester shows the general "not enough" text); the crime trend is not yet one of the "new since last visit" items.
+- **To publish:** apply the migration, rebuild the crime tables and publish a new data version.

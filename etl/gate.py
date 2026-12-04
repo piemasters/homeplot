@@ -43,7 +43,7 @@ def check_scores(con, expected_england, districts, metric_ids=("greenspace",), a
     return problems
 
 
-def check_crime(con, districts, months, min_forces):
+def check_crime(con, districts, months, min_forces, trend_min_count=None):
     """Checks tables `crime_window`, `crime_coverage`, `crime_points` and `safety` (§4): a full window of months, nearly all
     the forces in the latest month, and every covered district scored."""
     problems = []
@@ -61,6 +61,14 @@ def check_crime(con, districts, months, min_forces):
     small = con.execute("SELECT count(*) FROM safety WHERE level = 'msoa' AND crimes < 1").fetchone()[0]
     if small:
         problems.append(f"crime: {small} rates rest on no crimes")
+    if trend_min_count is not None:  # the small-numbers rule for the trend: both periods need enough crimes (§6.5)
+        thin = con.execute("SELECT count(*) FROM crime_trend WHERE level IS NOT NULL AND (crimes_recent < ? OR crimes_before < ?)",
+                           [trend_min_count, trend_min_count]).fetchone()[0]
+        if thin:
+            problems.append(f"crime: {thin} trends rest on fewer than {trend_min_count} crimes in a period")
+        areas, shown = con.execute("SELECT count(*), count(*) FILTER (WHERE level IS NOT NULL) FROM crime_trend").fetchone()
+        if not areas or shown / areas < 0.5:
+            problems.append(f"crime: only {shown} of {areas} areas have a trend")
     return problems
 
 

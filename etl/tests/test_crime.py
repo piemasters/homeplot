@@ -56,3 +56,38 @@ def test_the_crime_gate():
     con = database([("a", 30, 1)])
     crime.rates(con, 20)
     assert any("no safety score" in p for p in checks(con))
+
+
+def trend_database(points, window_last="2026-04"):
+    """The same areas as `database`, with crimes given as (area, month, force, count)."""
+    con = database([])
+    con.execute(f"CREATE OR REPLACE TABLE crime_window AS SELECT '2026-01' AS first_month, '{window_last}' AS last_month, 4 AS months")
+    for code, month, force, count in points:
+        con.execute(f"INSERT INTO crime_points SELECT '{month}', '{force}', '{code}', 1 FROM range({count})")
+    return con
+
+
+def trend_row(con, code):
+    return con.execute("SELECT level, crimes_recent, crimes_before, rate_recent, rate_before, gaps FROM crime_trend WHERE oa_code = ?", [code]).fetchone()
+
+
+def test_the_trend_compares_the_latest_months_with_the_ones_before():
+    # Two-month periods: Jan-Feb before, Mar-Apr latest.
+    con = trend_database([("a", "2026-01", "F", 10), ("a", "2026-02", "F", 10), ("a", "2026-03", "F", 15), ("a", "2026-04", "F", 15),
+                          ("d", "2026-02", "F", 1)])
+    crime.trend(con, 2, 20)
+    assert trend_row(con, "a") == ("oa", 30, 20, 30.0, 20.0, False)
+
+
+def test_an_area_short_of_crimes_in_either_period_rolls_up():
+    con = trend_database([("a", "2026-01", "F", 30), ("a", "2026-03", "F", 5), ("b", "2026-03", "F", 30), ("c", "2026-02", "F", 1)])
+    crime.trend(con, 2, 20)
+    assert trend_row(con, "a")[:3] == ("lsoa", 35, 31)  # a's latest period has only 5, so its neighbourhood (a, b, c) is used
+    assert trend_row(con, "d") == (None, None, None, None, None, None)  # too few crimes at every level
+
+
+def test_a_force_that_missed_months_is_scaled_up_and_flagged():
+    # One month of the latest period is missing for force G: its 15 crimes count as 30.
+    con = trend_database([("a", "2026-01", "G", 10), ("a", "2026-02", "G", 10), ("a", "2026-03", "G", 15)])
+    crime.trend(con, 2, 10)
+    assert trend_row(con, "a") == ("oa", 15, 20, 30.0, 20.0, True)

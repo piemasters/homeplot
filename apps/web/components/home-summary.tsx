@@ -79,7 +79,7 @@ export function HomeSummary() {
             )}
             {tab === 'summary' && <SummaryPanel state={state} onRetry={retry} onOpen={open} onOpenSales={openSales} />}
             {tab === 'prices' && <WhenReady state={state} onRetry={retry}>{(summary) => <PricesPanel summary={summary} openSales={salesOpen} />}</WhenReady>}
-            {tab === 'safety' && <SafetyPanel />}
+            {tab === 'safety' && <SafetyPanel state={state} onRetry={retry} />}
             {tab === 'schools' && <SchoolsPanel />}
             {tab === 'property' && <PropertyPanel />}
             {tab === 'trackers' && <TrackersPanel />}

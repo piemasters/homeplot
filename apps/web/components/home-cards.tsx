@@ -2,11 +2,12 @@
 
 import type { ReactNode } from 'react';
 import { formatDistanceM, metrics } from '@app/shared';
-import { changeText, compactPounds, poundsText, roundPrice, saleDateText, streetText, type HomeSummary } from '@app/shared/home-summary';
+import { changeText, compactPounds, crimeAreaText, crimeSentence, crimeWord, poundsText, roundPrice, saleDateText, streetText, type CrimeCard, type HomeSummary } from '@app/shared/home-summary';
 import { Shell } from '@/components/home-shell';
 import type { HomeTab } from '@/components/home-tabs';
 import { Button } from '@/components/ui/button';
 import { useUnits } from '@/lib/units';
+import { cn } from '@/lib/utils';
 
 // The panels behind the My Home tabs (§6.5, §6.7), apart from Prices (`home-prices.tsx`). Cards whose figures aren't built yet say what
 // they will show and that they are coming soon, and show no made-up data.
@@ -55,7 +56,7 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
   const units = useUnits();
   return (
     <WhenReady state={state} onRetry={onRetry}>
-      {({ sales, trend }) => {
+      {({ sales, trend, crime }) => {
         const all = trend.figures.find((f) => f.type === 'A');
         const latest = sales.sales.slice(0, LATEST);
         return (
@@ -72,7 +73,11 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
                 value={sales.median ? compactPounds(sales.median.price) : sales.total === 0 ? 'None' : `${sales.total} ${sales.total === 1 ? 'sale' : 'sales'}`} soon={!sales.median}
                 note={sales.median ? `Typical, from ${sales.median.sales} sales within ${formatDistanceM(sales.radiusM, units)}` : `Too few within ${formatDistanceM(sales.radiusM, units)} for a typical price`}
               />
-              <KeyFigure section="Safety" tab="safety" onOpen={onOpen} value="Coming soon" note="Recorded crime trend" soon />
+              <KeyFigure
+                section="Safety" tab="safety" onOpen={onOpen}
+                value={crime.trend ? crimeWord(crime.trend.direction) : 'Not enough'} soon={!crime.trend}
+                note={crime.trend ? 'Recorded crime, compared with the year before' : 'Too little recorded crime here to show a trend'}
+              />
               <KeyFigure section="Schools" tab="schools" onOpen={onOpen} value="Coming soon" note="Latest inspections nearby" soon />
               <KeyFigure section="Property" tab="property" onOpen={onOpen} value="Coming soon" note="Flood zone and conservation area" soon />
               <KeyFigure section="Trackers" tab="trackers" onOpen={onOpen} value="Planned" note="Renewals and dates that matter" soon />
@@ -113,11 +118,65 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
   );
 }
 
-export function SafetyPanel() {
+const per1000 = (rate: number): string => `${rate.toLocaleString('en-GB', { maximumFractionDigits: 1 })} per 1,000 residents`;
+
+/** The two periods side by side as bars from zero, so the difference is the size it really is. */
+function CrimeBars({ trend }: { trend: NonNullable<CrimeCard['trend']> }) {
+  const top = Math.max(trend.rateRecent, trend.rateBefore) || 1;
+  const rows = [
+    { label: 'Latest 12 months', rate: trend.rateRecent, crimes: trend.crimesRecent, strong: true },
+    { label: 'The 12 months before', rate: trend.rateBefore, crimes: trend.crimesBefore, strong: false },
+  ];
   return (
-    <ul className="mt-4 flex flex-col gap-3">
-      <SoonCard title="Recorded crime" will="Whether recorded crime in your area is higher, lower or about the same as the year before." basis="From police.uk recorded crime. Shown only when there’s enough to compare fairly." />
+    <ul aria-label="Recorded crime in the two periods" className="mt-3 flex flex-col gap-3">
+      {rows.map((row) => (
+        <li key={row.label}>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="font-bold">{row.label}</span>
+            <span><span className="font-bold">{per1000(row.rate)}</span> <span className="text-muted-foreground">· {row.crimes.toLocaleString('en-GB')} crimes</span></span>
+          </div>
+          <div aria-hidden="true" className="mt-1 h-2 rounded-r-sm bg-border" style={{ width: '100%' }}>
+            <div className={cn('h-2 rounded-r-sm', row.strong ? 'bg-primary' : 'bg-muted-foreground')} style={{ width: `${Math.max(2, (row.rate / top) * 100)}%` }} />
+          </div>
+        </li>
+      ))}
     </ul>
+  );
+}
+
+export function SafetyPanel({ state, onRetry }: { state: SummaryState; onRetry: () => void }) {
+  return (
+    <WhenReady state={state} onRetry={onRetry}>
+      {({ crime }) => (
+        <ul className="mt-4 flex flex-col gap-3">
+          <Shell title="Recorded crime">
+            {crime.trend ? (
+              <>
+                <p className="mt-1 text-2xl font-extrabold">{crimeWord(crime.trend.direction)}</p>
+                <p className="text-sm">{crimeSentence(crime.trend)}</p>
+                <CrimeBars trend={crime.trend} />
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Recorded crime for {crimeAreaText(crime.trend.level)}, about {crime.trend.residents.toLocaleString('en-GB')} residents.
+                  {crime.trend.level !== 'oa' && ' Your own area has too few recorded crimes to compare fairly, so the larger area is used.'}
+                  {crime.trend.gaps && ' A police force here didn’t report every month, so its figures are scaled up to a full year.'}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  From police.uk. Crimes are placed on or near a street to protect privacy, and anti-social behaviour isn’t counted. A small change isn’t shown as higher or lower.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-sm">Not enough recorded crime to show a trend here.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  A trend needs at least {metrics.home.crime_trend.min_count} recorded crimes in each of the two 12-month periods, in your area or a larger one around it.
+                  Some police forces don’t supply data to police.uk.
+                </p>
+              </>
+            )}
+          </Shell>
+        </ul>
+      )}
+    </WhenReady>
   );
 }
 

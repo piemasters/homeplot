@@ -5,6 +5,8 @@ Reads tables `areas` and `census_totals` and the street files of the latest mont
   crime_coverage  one row per force and month: the number of records in the files (counted types or not)
   safety          oa_code, region_code, crimes (in the window), residents, level ('oa', 'lsoa' or 'msoa'), rate (per 1,000),
                   safety_pct, safety_pct_region (higher is safer)
+  crime_trend     oa_code, level, the crimes in the latest period and the one before, residents, the rate per 1,000 in each,
+                  and whether a force that counts there missed months (§6.5)
 
 Following §6.1, an area's rate uses its own crimes if there are at least `min_count` of them, otherwise its neighbourhood's
 (LSOA), otherwise its wider neighbourhood's (MSOA). Anti-social behaviour isn't recorded crime and is left out.
@@ -73,10 +75,68 @@ def rates(con, min_count):
         FROM rated""")
 
 
+def trend(con, months, min_count):
+    """Table `crime_trend` from tables `crime_points`, `crime_window`, `areas` and `census_totals` (§6.5).
+
+    Compares the latest `months` with the `months` before. An area uses its own crimes only if both periods have at least
+    `min_count`, otherwise its neighbourhood's, then its wider neighbourhood's; with none, `level` is empty. A force's crimes
+    in a period are scaled up if it supplied only some of that period's months, and `gaps` says that happened."""
+    enough = int(min_count)
+    span = int(months)
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE trend_points AS
+        WITH cut AS (SELECT strftime(CAST(last_month || '-01' AS DATE) - INTERVAL ({span} - 1) MONTH, '%Y-%m') AS recent_first FROM crime_window),
+        tagged AS (SELECT p.oa_code, p.force, p.month >= c.recent_first AS recent FROM crime_points p, cut c),
+        supplied AS (SELECT force, p.month >= c.recent_first AS recent, count(DISTINCT p.month) AS months
+                     FROM crime_points p, cut c GROUP BY 1, 2)
+        SELECT t.oa_code, t.recent, count(*) AS n, sum({span} * 1.0 / s.months) AS w, bool_or(s.months < {span}) AS gaps
+        FROM tagged t JOIN supplied s USING (force, recent) GROUP BY 1, 2""")
+    con.execute("""
+        CREATE OR REPLACE TEMP TABLE trend_oa AS
+        SELECT a.oa_code, a.lsoa_code, a.msoa_code, t.residents,
+               coalesce(sum(p.n) FILTER (WHERE p.recent), 0) AS n_recent, coalesce(sum(p.n) FILTER (WHERE NOT p.recent), 0) AS n_before,
+               coalesce(sum(p.w) FILTER (WHERE p.recent), 0) AS w_recent, coalesce(sum(p.w) FILTER (WHERE NOT p.recent), 0) AS w_before,
+               coalesce(bool_or(p.gaps), false) AS gaps
+        FROM areas a JOIN census_totals t USING (oa_code) LEFT JOIN trend_points p USING (oa_code) GROUP BY ALL""")
+    for level in ("lsoa", "msoa"):
+        con.execute(f"""
+            CREATE OR REPLACE TEMP TABLE trend_{level} AS
+            SELECT {level}_code AS code, sum(n_recent) AS n_recent, sum(n_before) AS n_before, sum(w_recent) AS w_recent,
+                   sum(w_before) AS w_before, sum(residents) AS residents, bool_or(gaps) AS gaps FROM trend_oa GROUP BY 1""")
+    con.execute(f"""
+        CREATE OR REPLACE TABLE crime_trend AS
+        WITH chosen AS (
+            SELECT o.oa_code,
+                   CASE WHEN o.n_recent >= {enough} AND o.n_before >= {enough} THEN 'oa'
+                        WHEN l.n_recent >= {enough} AND l.n_before >= {enough} THEN 'lsoa'
+                        WHEN m.n_recent >= {enough} AND m.n_before >= {enough} THEN 'msoa' END AS level,
+                   o.n_recent AS o_recent, o.n_before AS o_before, o.w_recent AS ow_recent, o.w_before AS ow_before, o.residents AS o_res, o.gaps AS o_gaps,
+                   l.n_recent AS l_recent, l.n_before AS l_before, l.w_recent AS lw_recent, l.w_before AS lw_before, l.residents AS l_res, l.gaps AS l_gaps,
+                   m.n_recent AS m_recent, m.n_before AS m_before, m.w_recent AS mw_recent, m.w_before AS mw_before, m.residents AS m_res, m.gaps AS m_gaps
+            FROM trend_oa o JOIN trend_lsoa l ON l.code = o.lsoa_code JOIN trend_msoa m ON m.code = o.msoa_code
+        ), picked AS (
+            SELECT oa_code, level,
+                   CASE level WHEN 'oa' THEN o_recent WHEN 'lsoa' THEN l_recent WHEN 'msoa' THEN m_recent END AS crimes_recent,
+                   CASE level WHEN 'oa' THEN o_before WHEN 'lsoa' THEN l_before WHEN 'msoa' THEN m_before END AS crimes_before,
+                   CASE level WHEN 'oa' THEN ow_recent WHEN 'lsoa' THEN lw_recent WHEN 'msoa' THEN mw_recent END AS w_recent,
+                   CASE level WHEN 'oa' THEN ow_before WHEN 'lsoa' THEN lw_before WHEN 'msoa' THEN mw_before END AS w_before,
+                   CASE level WHEN 'oa' THEN o_res WHEN 'lsoa' THEN l_res WHEN 'msoa' THEN m_res END AS residents,
+                   CASE level WHEN 'oa' THEN o_gaps WHEN 'lsoa' THEN l_gaps WHEN 'msoa' THEN m_gaps END AS gaps
+            FROM chosen
+        )
+        SELECT oa_code, level, CAST(crimes_recent AS INTEGER) AS crimes_recent, CAST(crimes_before AS INTEGER) AS crimes_before,
+               CAST(residents AS INTEGER) AS residents,
+               CASE WHEN residents > 0 THEN round(1000.0 * w_recent / residents, 1) END AS rate_recent,
+               CASE WHEN residents > 0 THEN round(1000.0 * w_before / residents, 1) END AS rate_before,
+               gaps
+        FROM picked""")
+
+
 def build_crime(con, sources, method, settings):
     path = download.target("police", sources["police"])
     load_points(con, f"{path}/*/*-street.csv", method["months"], settings["left_out"])
     rates(con, settings["min_count"])
+    trend(con, config.metrics()["home"]["crime_trend"]["months"], config.metrics()["home"]["crime_trend"]["min_count"])
 
 
 def main():

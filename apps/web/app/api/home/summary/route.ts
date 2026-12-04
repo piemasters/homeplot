@@ -1,5 +1,5 @@
 import { isOutputAreaCode, metrics } from '@app/shared';
-import { summariseSales, summariseTrend, type HomeSummary, type HpiRow, type SaleRow } from '@app/shared/home-summary';
+import { summariseCrime, summariseSales, summariseTrend, type CrimeRow, type HomeSummary, type HpiRow, type SaleRow } from '@app/shared/home-summary';
 import { db } from '@/lib/db';
 
 // The home dashboard's figures for an Output Area (§7). Called with an area code, never an address, so a saved home's address
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     const centre = sql`extensions.st_setsrid(extensions.st_makepoint(${area.lng}, ${area.lat}), 4326)`;
     // The box first (it uses the spatial index), then the exact distance in metres.
     const degrees = (metrics.home.sales_radius_m / 111_000) * 2;
-    const [sales, hpi] = await Promise.all([
+    const [sales, hpi, crime] = await Promise.all([
       sql<{ price: number; transfer_date: Date; property_type: SaleRow['type']; street: string | null }[]>`
         select price, transfer_date, property_type, street
         from public.property_sales
@@ -37,6 +37,9 @@ export async function GET(request: Request) {
         from public.uk_hpi
         where data_version_id = ${version.id} and area_code = ${area.lad_code}
           and month >= (select max(month) from public.uk_hpi where data_version_id = ${version.id} and area_code = ${area.lad_code}) - interval '60 months'`,
+      sql<{ level: CrimeRow['level']; crimes_recent: number | null; crimes_before: number | null; residents: number | null; rate_recent: number | null; rate_before: number | null; gaps: boolean | null }[]>`
+        select level, crimes_recent, crimes_before, residents, rate_recent, rate_before, gaps
+        from public.crime_trend where data_version_id = ${version.id} and oa_code = ${oa}`,
     ]);
 
     const body: HomeSummary = {
@@ -44,6 +47,10 @@ export async function GET(request: Request) {
       oa,
       sales: summariseSales(sales.map((row) => ({ price: row.price, date: day(row.transfer_date), type: row.property_type, street: row.street }))),
       trend: summariseTrend(area.lad_code, hpi.map((row) => ({ month: day(row.month), type: row.property_type, averagePrice: row.average_price, provisional: row.provisional }))),
+      crime: summariseCrime(crime[0] && {
+        level: crime[0].level, crimesRecent: crime[0].crimes_recent, crimesBefore: crime[0].crimes_before, residents: crime[0].residents,
+        rateRecent: crime[0].rate_recent, rateBefore: crime[0].rate_before, gaps: crime[0].gaps,
+      }),
     };
     return Response.json(body, { headers: { 'Cache-Control': CACHE } });
   } catch (error) {
