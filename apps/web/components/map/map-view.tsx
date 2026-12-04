@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { areaFigures, matchArea, metrics, plotFigures, stateOf, type AreaFigures, type Criteria, type PaletteName, type PlotFigures, type Scheme, type TilesManifest, type Units } from '@app/shared';
 import type { GeoJSONSource, IControl, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
-import { buildStyle, failId, failOpacity, fillColour, MATCH_STATE, noUser, PINS_SOURCE, pinsGeoJson, PLOTS_FILL, PLOTS_SELECTED, plotFilter, USER_SOURCE, userPoint, fillId, hatchImage, HATCH_NAME, OVERLAYS, overlayId, selectedId, type OverlayId, type Shading } from '@/lib/map-style';
+import { buildStyle, HOME_ICON, HOME_MARKER, HOME_SOURCE, homeGeoJson, homeIconImage, setHomePlot, failId, failOpacity, fillColour, MATCH_STATE, noUser, PINS_SOURCE, pinsGeoJson, PLOTS_FILL, PLOTS_SELECTED, plotFilter, USER_SOURCE, userPoint, fillId, hatchImage, HATCH_NAME, OVERLAYS, overlayId, selectedId, type OverlayId, type Shading } from '@/lib/map-style';
 import { reportError } from '@/lib/errors';
 import { useUnits } from '@/lib/units';
 
@@ -46,6 +46,10 @@ interface Props {
   onPlot: (plot: TappedPlot | null) => void;
   /** While true a tap puts a pin down instead of opening an area. */
   placing: boolean;
+  /** The home saved in this browser: its marker and outline stay on the map. */
+  home: { lng: number; lat: number; plotId: number | null } | null;
+  /** Called when the visitor taps the home marker. */
+  onHome: () => void;
   onPlace: (pin: PlacedPin) => void;
   flyTo: FlyTarget | null;
   /** Where the visitor is, once they've asked for it. */
@@ -105,6 +109,11 @@ function setPlot(map: MapLibreMap, id: number | null) {
   for (const layer of [PLOTS_SELECTED, `${PLOTS_SELECTED}-fill`]) if (map.getLayer(layer)) map.setFilter(layer, plotFilter(id));
 }
 
+function showHome(map: MapLibreMap, home: { lng: number; lat: number; plotId: number | null } | null) {
+  (map.getSource(HOME_SOURCE) as GeoJSONSource | undefined)?.setData(homeGeoJson(home));
+  setHomePlot(map, home?.plotId ?? null);
+}
+
 function showPins(map: MapLibreMap, criteria: Criteria | null, units: Units) {
   (map.getSource(PINS_SOURCE) as GeoJSONSource | undefined)?.setData(pinsGeoJson(criteria?.filters.pins ?? [], units));
 }
@@ -114,13 +123,13 @@ function showUser(map: MapLibreMap, location: { lng: number; lat: number } | nul
 }
 
 /** The map itself: draws the basemap and the areas, and reports taps. Everything it shows comes from its props. */
-export function MapView({ manifest, tilesBase, shading, overlays, criteria, palette, scheme, selectedCode, plotsOn, selectedPlot, onPlot, placing, onPlace, flyTo, userLocation, bottomOffset, onLocate, onReady, onFailed, onSelect, onAreas }: Props) {
+export function MapView({ manifest, tilesBase, shading, overlays, criteria, palette, scheme, selectedCode, plotsOn, selectedPlot, onPlot, placing, onPlace, home, onHome, flyTo, userLocation, bottomOffset, onLocate, onReady, onFailed, onSelect, onAreas }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const units = useUnits();
-  const latest = useRef({ units, shading, overlays, criteria, palette, scheme, selectedCode, selectedPlot, placing, onPlot, onPlace, onReady, onFailed, onSelect, onLocate, onAreas, userLocation });
+  const latest = useRef({ units, shading, overlays, criteria, palette, scheme, selectedCode, selectedPlot, placing, home, onHome, onPlot, onPlace, onReady, onFailed, onSelect, onLocate, onAreas, userLocation });
   useEffect(() => {
-    latest.current = { units, shading, overlays, criteria, palette, scheme, selectedCode, selectedPlot, placing, onPlot, onPlace, onReady, onFailed, onSelect, onLocate, onAreas, userLocation };
+    latest.current = { units, shading, overlays, criteria, palette, scheme, selectedCode, selectedPlot, placing, home, onHome, onPlot, onPlace, onReady, onFailed, onSelect, onLocate, onAreas, userLocation };
   });
   // Each area's figures as read from its tile, and the state last stored on it, so nothing is worked out or set twice.
   const figures = useRef(new Map<string, AreaFigures>());
@@ -150,7 +159,7 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
         dragRotate: false,
         pitchWithRotate: false,
         attributionControl: false,
-        style: buildStyle(manifest, tilesBase, window.location.origin, latest.current.shading, latest.current.overlays, latest.current.palette, latest.current.criteria?.filters.pins ?? [], latest.current.scheme, plotsOn, latest.current.units),
+        style: buildStyle(manifest, tilesBase, window.location.origin, latest.current.shading, latest.current.overlays, latest.current.palette, latest.current.criteria?.filters.pins ?? [], latest.current.scheme, plotsOn, latest.current.units, latest.current.home),
       });
       map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: [...manifest.attribution, ...(plotsOn ? manifest.plots?.attribution ?? [] : [])].join(' · ') }), 'bottom-right');
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -160,6 +169,8 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
       mapRef.current = map;
 
       // The flood stripe pattern is drawn when a layer first asks for it.
+      // The marker's picture is added as soon as the style is ready, before anything uses it.
+      map.once('style.load', () => { if (!map.hasImage(HOME_ICON)) map.addImage(HOME_ICON, homeIconImage(latest.current.scheme), { pixelRatio: 2 }); });
       map.on('styleimagemissing', (event) => {
         if (event.id === HATCH_NAME && !map.hasImage(event.id)) map.addImage(event.id, hatchImage());
       });
@@ -218,6 +229,20 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
           latest.current.onPlace({ ...at, near: typeof name === 'string' && name ? name : null });
           return;
         }
+        // Tapping the home marker opens the home's plot card, from any zoom.
+        if (map.getLayer(HOME_MARKER) && map.queryRenderedFeatures(point, { layers: [HOME_MARKER] }).length) {
+          latest.current.onHome();
+          // Close in, the area under the home is picked once the map has arrived, so the panel shows the home's own area.
+          const home = latest.current.home;
+          if (home) {
+            map.once('moveend', () => map.once('idle', () => {
+              const at = map.project([home.lng, home.lat]);
+              select([at.x, at.y]);
+            }));
+            map.flyTo({ center: [home.lng, home.lat], zoom: Math.max(map.getZoom(), 17), essential: false });
+          } else select(point);
+          return;
+        }
         const [plot] = map.getLayer(PLOTS_FILL) ? map.queryRenderedFeatures(point, { layers: [PLOTS_FILL] }) : [];
         const figures = plot ? plotFigures(plot.properties) : null;
         latest.current.onPlot(figures ? { ...figures, ...at } : null);
@@ -234,6 +259,9 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
           latest.current.onSelect(null);
         }
       });
+      map.on('styleimagemissing', (event) => {
+        if (event.id === HOME_ICON && !map.hasImage(HOME_ICON)) map.addImage(HOME_ICON, homeIconImage(latest.current.scheme), { pixelRatio: 2 });
+      });
       map.on('error', (event) => {
         reportError(event.error);
         // A failed tile after the first draw shouldn't replace a working map.
@@ -244,6 +272,7 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
         applyState(map, manifest, latest.current); // catches changes made while the map was loading
         showUser(map, latest.current.userLocation);
         showPins(map, latest.current.criteria, latest.current.units);
+        showHome(map, latest.current.home);
         painter.current?.paint();
         // The credits start folded behind an info button, so they don't cover the search box. They're one tap away.
         container.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
@@ -265,7 +294,8 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.isStyleLoaded()) setPlot(map, selectedPlot);
+    // Not gated on the tiles having loaded (setPlot checks the layer exists), or clearing a plot while tiles arrive would leave its outline.
+    if (map) setPlot(map, selectedPlot);
   }, [selectedPlot]);
 
   useEffect(() => {
@@ -280,6 +310,13 @@ export function MapView({ manifest, tilesBase, shading, overlays, criteria, pale
     const map = mapRef.current;
     if (map?.isStyleLoaded()) showPins(map, criteria, units);
   }, [criteria, units]);
+
+  const homeLng = home?.lng, homeLat = home?.lat, homePlot = home?.plotId;
+  useEffect(() => {
+    const map = mapRef.current;
+    // Not gated on the tiles having loaded: the source exists from the start, and a save happens while tiles are still arriving.
+    if (map?.getSource(HOME_SOURCE)) showHome(map, homeLng === undefined || homeLat === undefined ? null : { lng: homeLng, lat: homeLat, plotId: homePlot ?? null });
+  }, [homeLng, homeLat, homePlot]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -38,7 +38,7 @@ describe('the real registry', () => {
     plain_english_search: [0, 30, 100, 0, 0],
     moving_plan_local: [1, 1, 1, 1, 1],
     moving_plans: [0, 1, 3, 0, 0],
-    home_local_save: [X, X, X, X, X],
+    home_local_save: [1, 1, 1, 1, 1],
     home_dashboard: [X, X, X, X, X],
     home_relationship: [X, X, X, X, X],
     home_whats_new: [X, X, X, X, X],

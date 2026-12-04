@@ -97,6 +97,20 @@ function dataLayers(manifest: TilesManifest, shading: Shading, overlays: readonl
 
 export const PINS_SOURCE = 'pins';
 
+export const HOME_SOURCE = 'home';
+export const HOME_MARKER = 'home-marker';
+export const HOME_ICON = 'home-icon';
+const HOME_PLOT_LAYERS = ['home-plot-fill', 'home-plot-line'];
+/** The saved home as a point, or nothing. */
+export const homeGeoJson = (home: { lng: number; lat: number } | null) => ({
+  type: 'FeatureCollection' as const,
+  features: home ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: [home.lng, home.lat] } }] : [],
+});
+/** Keeps the saved home's own outline highlighted, whether or not it is the one selected. */
+export function setHomePlot(map: { getLayer: (id: string) => unknown; setFilter: (id: string, filter: FilterSpecification) => unknown }, id: number | null) {
+  for (const layer of HOME_PLOT_LAYERS) if (map.getLayer(layer)) map.setFilter(layer, plotFilter(id));
+}
+
 export const PLOTS_SOURCE = 'plots';
 export const PLOTS_FILL = 'plots-fill';
 export const PLOTS_SELECTED = 'plots-selected';
@@ -113,6 +127,9 @@ function plotLayers(manifest: TilesManifest, scheme: Scheme): LayerSpecification
   return [
     { id: PLOTS_FILL, type: 'fill', ...common, paint: { 'fill-color': '#000000', 'fill-opacity': 0 } },
     { id: 'plots-line', type: 'line', ...common, paint: { 'line-color': dark ? '#d4dad6' : '#3a403d', 'line-width': 1, 'line-opacity': 0.85 } },
+    // The saved home keeps its own colour (orange, like the marker, and unlike the green match colours and the plum selection), so it stands out from a plot that is merely selected.
+    { id: 'home-plot-fill', type: 'fill', ...common, filter: noPlot, paint: { 'fill-color': dark ? '#fb923c' : '#c2410c', 'fill-opacity': 0.3 } },
+    { id: 'home-plot-line', type: 'line', ...common, filter: noPlot, paint: { 'line-color': dark ? '#fb923c' : '#c2410c', 'line-width': 3.5 } },
     { id: PLOTS_SELECTED + '-fill', type: 'fill', ...common, filter: noPlot, paint: { 'fill-color': dark ? '#cf86b8' : '#74355f', 'fill-opacity': 0.22 } },
     { id: PLOTS_SELECTED, type: 'line', ...common, filter: noPlot, paint: { 'line-color': dark ? '#cf86b8' : '#74355f', 'line-width': 3 } },
   ];
@@ -152,7 +169,7 @@ export const userPoint = (lng: number, lat: number) => ({
   features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: [lng, lat] } }],
 });
 
-export function buildStyle(manifest: TilesManifest, base: URL, origin: string, shading: Shading, overlays: readonly OverlayId[], palette: PaletteName, pins: readonly Pin[], scheme: Scheme, plots = false, units: Units = 'metric'): StyleSpecification {
+export function buildStyle(manifest: TilesManifest, base: URL, origin: string, shading: Shading, overlays: readonly OverlayId[], palette: PaletteName, pins: readonly Pin[], scheme: Scheme, plots = false, units: Units = 'metric', home: { lng: number; lat: number } | null = null): StyleSpecification {
   const tiles = (file: string) => `pmtiles://${new URL(file, base).href}`;
   const dark = scheme === 'dark';
   // On the dark map the data colours stay bright, so the flavour's soft grey labels sink into them: labels are drawn pale with a dark edge.
@@ -180,6 +197,10 @@ export function buildStyle(manifest: TilesManifest, base: URL, origin: string, s
       paint: { 'text-color': dark ? '#ecefec' : '#1f2421', 'text-halo-color': dark ? '#151917' : '#ffffff', 'text-halo-width': 2 },
     },
   ];
+  // The saved home: a house marker that stays visible at every zoom, drawn above the pins so it can be tapped.
+  const homeLayers: LayerSpecification[] = [
+    { id: HOME_MARKER, type: 'symbol', source: HOME_SOURCE, layout: { 'icon-image': HOME_ICON, 'icon-size': 1, 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
+  ];
   // Where the visitor is, if they asked for it: a blue dot with a white ring, above everything.
   const you: LayerSpecification[] = [
     { id: 'user-ring', type: 'circle', source: USER_SOURCE, paint: { 'circle-radius': 11, 'circle-color': '#ffffff', 'circle-opacity': 0.95 } },
@@ -195,11 +216,30 @@ export function buildStyle(manifest: TilesManifest, base: URL, origin: string, s
       coverage: { type: 'geojson', data: maskGeoJson(manifest.areas.bounds) },
       [USER_SOURCE]: { type: 'geojson', data: noUser },
       [PINS_SOURCE]: { type: 'geojson', data: pinsGeoJson(pins, units) },
+      [HOME_SOURCE]: { type: 'geojson', data: homeGeoJson(home) },
       ...(plots && manifest.plots ? { [PLOTS_SOURCE]: { type: 'vector' as const, url: tiles(manifest.plots.file), minzoom: manifest.plots.minZoom, maxzoom: manifest.plots.maxZoom } } : {}),
     },
     // Outlines sit above the roads but under the labels, so street names stay readable.
-    layers: [...basemap.slice(0, index), ...dataLayers(manifest, shading, overlays, palette, scheme), ...basemap.slice(index, labels), ...(plots ? plotLayers(manifest, scheme) : []), ...basemap.slice(labels), ...mask, ...pinLayers, ...you],
+    layers: [...basemap.slice(0, index), ...dataLayers(manifest, shading, overlays, palette, scheme), ...basemap.slice(index, labels), ...(plots ? plotLayers(manifest, scheme) : []), ...basemap.slice(labels), ...mask, ...pinLayers, ...homeLayers, ...you],
   };
+}
+
+/** The home marker: a green disc with a white ring and a white house, drawn when the map first asks for it. 28 px on screen, drawn at twice that. */
+export function homeIconImage(scheme: Scheme): ImageData {
+  const size = 56;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const c = canvas.getContext('2d')!;
+  const mid = size / 2;
+  c.fillStyle = '#ffffff';
+  c.beginPath(); c.arc(mid, mid, 26, 0, Math.PI * 2); c.fill();
+  c.fillStyle = scheme === 'dark' ? '#ea6a1a' : '#c2410c';
+  c.beginPath(); c.arc(mid, mid, 22, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#ffffff';
+  c.beginPath(); // roof and walls
+  c.moveTo(mid, 14); c.lineTo(42, 28); c.lineTo(38, 28); c.lineTo(38, 41); c.lineTo(31, 41); c.lineTo(31, 32); c.lineTo(25, 32); c.lineTo(25, 41); c.lineTo(18, 41); c.lineTo(18, 28); c.lineTo(14, 28);
+  c.closePath(); c.fill();
+  return c.getImageData(0, 0, size, size);
 }
 
 /** The flood-zone stripe pattern, drawn when a layer first asks for it: a white line with a blue one on top. */

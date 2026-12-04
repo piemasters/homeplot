@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LayersIcon, SlidersIcon } from '@/components/icons';
 import { AreaPanel } from '@/components/map/area-panel';
 import { BottomSheet, SHEET_HEIGHT, type SheetState } from '@/components/map/bottom-sheet';
+import { useHome } from '@/lib/home';
 import { PlotCard } from '@/components/map/plot-card';
 import { LayerPanel } from '@/components/map/layer-panel';
 import { Legend } from '@/components/map/legend';
@@ -60,6 +61,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
   const [plot, setPlot] = useState<TappedPlot | null>(null);
   const [placing, setPlacing] = useState(false);
   const plotsOn = useEntitlement('plot_boundaries').allowed;
+  const home = useHome();
   const [userLocation, setUserLocation] = useState<{ lng: number; lat: number } | null>(null);
   const layers = useRef<HTMLDialogElement>(null);
   const criteriaDialog = useRef<HTMLDialogElement>(null);
@@ -110,6 +112,11 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
       void track('area_opened', { source: from, oa_code: area.code, ...(area.level && { level: area.level }), ...(result.match !== null && { match_pct: result.match }), ...(rankInList ? { rank: rankInList } : {}) });
     }
   }, [active]);
+
+  // The home marker: selects the home's plot (the map then brings itself in close and picks the area under it).
+  function openHome() {
+    if (home && home.plotId !== null && home.areaM2 !== null) setPlot({ id: home.plotId, areaM2: home.areaM2, lng: home.lng, lat: home.lat });
+  }
 
   function choosePlot(next: TappedPlot | null) {
     setPlot(next);
@@ -270,7 +277,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
         {loaded && (
           <MapView manifest={loaded.manifest} tilesBase={loaded.base}
             shading={shading} overlays={overlays} criteria={active} palette={palette} scheme={scheme} selectedCode={selected?.code ?? null} plotsOn={plotsOn && !!loaded.manifest.plots} selectedPlot={plot?.id ?? null} onPlot={choosePlot}
-            placing={placing} onPlace={placePin} flyTo={flyTo}
+            placing={placing} onPlace={placePin} home={home} onHome={openHome} flyTo={flyTo}
             userLocation={userLocation} onLocate={locate} bottomOffset={desktop ? '0px' : `calc(${SHEET_HEIGHT[sheet]} + 0.25rem)`}
             onReady={() => setStatus((s) => (s === 'loading' ? 'ready' : s))} onFailed={() => setStatus('error')} onSelect={(area) => choose(area)}
             onAreas={(inView, loadedAreas) => setAreas({ inView, loaded: loadedAreas })} />
@@ -325,7 +332,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
 
         {!desktop && (
           <BottomSheet state={sheet} onState={setSheet} title="Area details">
-            {plot && <PlotCard plot={plot} onClose={() => setPlot(null)} />}
+            {plot && <PlotCard plot={plot} area={selected} onClose={() => setPlot(null)} />}
             {selected ? areaPanel(selected) : (
               <p className="px-4 pb-4 text-sm text-muted-foreground">Tap an area on the map to see its figures.</p>
             )}
@@ -335,7 +342,7 @@ export function MapShell({ tilesBaseUrl }: { tilesBaseUrl: string }) {
 
       {desktop && (selected || plot) && (
         <aside aria-label="Selected area" className="w-96 flex-none overflow-y-auto border-l border-border bg-background">
-          {plot && <PlotCard plot={plot} onClose={() => setPlot(null)} />}
+          {plot && <PlotCard plot={plot} area={selected} onClose={() => setPlot(null)} />}
           {selected && areaPanel(selected)}
         </aside>
       )}
