@@ -476,4 +476,5 @@ Slow 4G and a 4x slower processor (§15.1), five cold loads each, headless Chrom
 - **Fix:** the trend scaled a force's crimes by months that had crimes in them; it now uses the months the force actually supplied (`crime_coverage`), as the safety score already did. The published rates for forces with quiet months were slightly high.
 - **Migration:** `20261204172500_crime_trend_more.sql` (`monthly`, `lad_rate`, `england_rate`, `outcomes`), written by hand because `supabase migration new` hangs when its output is piped.
 - Left out by decision: crimes within 500 m (police locations are anonymised).
+- **Applied and published:** migration applied; data version 28 published (291 MB of 400 MB); checked through the real route (monthly counts, council/England comparison and outcomes all returned).
 
