@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { metrics } from '../src';
-import { SALES_KEPT, compactPounds, crimeAreaText, crimeDirection, crimeIsGood, crimeSentence, niceScale, outlierCeiling, roundPrice, summariseCrime, summariseSales, summariseTrend, type CrimeRow, type HpiRow, type SaleRow } from '../src/home-summary';
+import { SALES_KEPT, compactPounds, crimeAreaText, crimeDirection, crimeIsGood, crimeSentence, niceScale, outlierCeiling, roundPrice, parseVisit, snapshotOf, summariseCrime, summariseSales, summariseTrend, type CrimeRow, type HomeSummary, type HpiRow, type SaleRow, type VisitSnapshot, whatsNew } from '../src/home-summary';
 
 const sale = (n: number, price = 300000): SaleRow => ({ price, date: `2026-0${(n % 9) + 1}-1${n % 9}`, type: 'S', street: `Road ${n}` });
 
@@ -195,5 +195,66 @@ describe('the recorded-crime trend', () => {
     expect(outcomes.groups).toEqual([{ label: 'A', count: 15, share: 0.75 }, { label: 'C', count: 5, share: 0.25 }]);
     expect(summariseCrime(row({ outcomes: [{ outcome: 'A', count: 19 }] })).trend!.outcomes).toBeNull();
     expect(summariseCrime(row({ outcomes: null })).trend!.outcomes).toBeNull();
+  });
+});
+
+describe('a police force that supplies no data', () => {
+  it('says so, rather than that there is too little crime', () => {
+    expect(summariseCrime(undefined, false).noForceData).toBe(true);
+    expect(summariseCrime(undefined, false).trend).toBeNull();
+    expect(summariseCrime(undefined).noForceData).toBe(false);
+  });
+  it('never says so where a trend is shown', () => {
+    const row: CrimeRow = { level: 'oa', crimesRecent: 60, crimesBefore: 50, residents: 400, rateRecent: 150, rateBefore: 125, gaps: false };
+    expect(summariseCrime(row, false).noForceData).toBe(false);
+  });
+});
+
+describe('new since the last visit', () => {
+  const summary = (over: { sales?: SaleRow[]; lastPriceMonth?: string; crimeLast?: string; crimeRecent?: number } = {}): HomeSummary => {
+    const months = ['2026-08', '2026-09', '2026-10'].map((month) => ({ month, count: 4 }));
+    const last = over.crimeLast ?? '2026-10';
+    const crime = summariseCrime({
+      level: 'oa', crimesRecent: 60, crimesBefore: 50, residents: 400, rateRecent: over.crimeRecent ?? 150, rateBefore: 125, gaps: false,
+      monthly: { first: '2026-08', counts: months.map((m) => m.count).concat(last > '2026-10' ? [3] : []) },
+    });
+    return {
+      dataVersion: 1, oa: 'E00000001',
+      sales: summariseSales(over.sales ?? [{ price: 300000, date: '2026-09-10', type: 'S', street: 'A Road' }]),
+      trend: summariseTrend('E09000008', [{ month: over.lastPriceMonth ?? '2026-09-01', type: 'A', averagePrice: 500000, provisional: false }]),
+      crime,
+    };
+  };
+  const before = (): VisitSnapshot => snapshotOf(summary(), '2026-11-01');
+
+  it('has nothing to say when nothing changed', () => {
+    expect(whatsNew(summary(), before())).toEqual([]);
+  });
+  it('counts sales dated after the newest one seen', () => {
+    const sales: SaleRow[] = [
+      { price: 1, date: '2026-11-20', type: 'S', street: null }, { price: 2, date: '2026-11-02', type: 'D', street: null },
+      { price: 3, date: '2026-09-10', type: 'S', street: null },
+    ];
+    expect(whatsNew(summary({ sales }), before())[0]).toEqual({ tab: 'prices', text: '2 new recorded sales nearby, the latest on 20 Nov 2026' });
+  });
+  it('notes a newer month of prices and of crime', () => {
+    const items = whatsNew(summary({ lastPriceMonth: '2026-10-01', crimeLast: '2026-11' }), before());
+    expect(items.map((i) => i.text)).toEqual(['Council area prices now go up to Oct 2026', 'Recorded crime now goes up to Nov 2026']);
+  });
+  it('notes a changed crime trend', () => {
+    const items = whatsNew(summary({ crimeRecent: 100 }), before());
+    expect(items).toHaveLength(1);
+    expect(items[0]!.text).toContain('lower than the year before, it was higher than');
+  });
+  it('says nothing about a figure it had not seen before', () => {
+    const first: VisitSnapshot = { visited: '2026-11-01', latestSale: null, priceMonth: null, crimeMonth: null, crimeDirection: null };
+    expect(whatsNew(summary(), first)).toEqual([]);
+  });
+  it('reads back what it stored, and ignores anything else', () => {
+    const snapshot = before();
+    expect(parseVisit(JSON.stringify({ oa: 'E00000001', snapshot }))).toEqual({ oa: 'E00000001', snapshot });
+    expect(parseVisit('{"oa":"E00000001","snapshot":{"visited":"yesterday"}}')).toBeNull();
+    expect(parseVisit('not json')).toBeNull();
+    expect(parseVisit(null)).toBeNull();
   });
 });

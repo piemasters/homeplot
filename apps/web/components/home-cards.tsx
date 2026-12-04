@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { formatDistanceM, metrics } from '@app/shared';
 import { changeText, compactPounds, poundsText, roundPrice, saleDateText, streetText } from '@app/shared/home-summary';
+import type { WhatsNew } from '@/lib/home-visit';
 import { CrimeChange } from '@/components/home-crime';
 import { Shell, WhenReady, type SummaryState } from '@/components/home-shell';
 import type { HomeTab } from '@/components/home-tabs';
@@ -36,7 +37,29 @@ function KeyFigure({ section, tab, value, note, soon, onOpen }: { section: strin
 
 const LATEST = 3;
 
-export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: SummaryState; onRetry: () => void; onOpen: (tab: HomeTab) => void; onOpenSales: () => void }) {
+/** What's changed since the last visit, or that nothing has. Nothing is shown on the first visit, when there is nothing to compare with. */
+function WhatsNewCard({ whatsNew, onOpen }: { whatsNew: WhatsNew | null; onOpen: (tab: HomeTab) => void }) {
+  if (!whatsNew?.since) return null;
+  return (
+    <section aria-label="New since your last visit" className="mt-4 rounded-lg bg-accent p-4">
+      <h2 className="text-base font-extrabold">New since your last visit</h2>
+      <p className="text-xs text-muted-foreground">Last looked on {saleDateText(whatsNew.since)}</p>
+      {whatsNew.items.length ? (
+        <ul className="mt-2 flex flex-col gap-1">
+          {whatsNew.items.map((item) => (
+            <li key={item.text}>
+              <button type="button" onClick={() => onOpen(item.tab)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-1 text-left text-sm font-bold text-primary">
+                {item.text} <span aria-hidden="true">›</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-1 text-sm">Nothing new since then.</p>}
+    </section>
+  );
+}
+
+export function SummaryPanel({ state, onRetry, onOpen, onOpenSales, whatsNew }: { state: SummaryState; onRetry: () => void; onOpen: (tab: HomeTab) => void; onOpenSales: () => void; whatsNew: WhatsNew | null }) {
   const units = useUnits();
   return (
     <WhenReady state={state} onRetry={onRetry}>
@@ -45,6 +68,7 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
         const latest = sales.sales.slice(0, LATEST);
         return (
           <>
+            <WhatsNewCard whatsNew={whatsNew} onOpen={onOpen} />
             <h2 className="mt-4 text-base font-extrabold">At a glance</h2>
             <ul aria-label="Key figures" className="mt-2 grid grid-cols-2 gap-3">
               <KeyFigure
@@ -59,8 +83,8 @@ export function SummaryPanel({ state, onRetry, onOpen, onOpenSales }: { state: S
               />
               <KeyFigure
                 section="Safety" tab="safety" onOpen={onOpen}
-                value={crime.trend ? <CrimeChange direction={crime.trend.direction} /> : 'Not enough'} soon={!crime.trend}
-                note={crime.trend ? 'Recorded crime, compared with the year before' : 'Too little recorded crime here to show a trend'}
+                value={crime.trend ? <CrimeChange direction={crime.trend.direction} /> : crime.noForceData ? 'No data' : 'Not enough'} soon={!crime.trend}
+                note={crime.trend ? 'Recorded crime, compared with the year before' : crime.noForceData ? 'The police force here doesn’t supply crime data' : 'Too little recorded crime here to show a trend'}
               />
               <KeyFigure section="Schools" tab="schools" onOpen={onOpen} value="Coming soon" note="Latest inspections nearby" soon />
               <KeyFigure section="Property" tab="property" onOpen={onOpen} value="Coming soon" note="Flood zone and conservation area" soon />

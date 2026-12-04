@@ -4,11 +4,16 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { featuresDocument, validate } from '../src/registry.ts';
+import { internalNotes, publicLog } from '../src/release-notes.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => parse(fs.readFileSync(`${root}${file}`, 'utf8'));
-const names = ['brand', 'metrics', 'features', 'plans'];
+const names = ['brand', 'metrics', 'features', 'plans', 'versions'];
 const data = Object.fromEntries(names.map((name) => [name, read(`${name}.yaml`)]));
+
+// The version log has two outputs: the public log (only what shows in the app) as TypeScript, and the full internal notes as Markdown.
+const notes = data.versions.entries;
+data.versions = publicLog(notes);
 
 const problems = validate(data.features, data.plans);
 if (problems.length) {
@@ -21,6 +26,7 @@ const outputs = names.map((name) => [
   `// Generated from ${name}.yaml by scripts/generate.mjs. Do not edit.\nexport const ${name} = ${JSON.stringify(data[name], null, 2)} as const;\n`,
 ]);
 outputs.push([`${root}../../docs/features.md`, featuresDocument(data.features, data.plans)]);
+outputs.push([`${root}../../docs/release-notes.md`, internalNotes(notes)]);
 
 let stale = false;
 for (const [target, text] of outputs) {

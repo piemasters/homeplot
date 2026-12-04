@@ -144,6 +144,8 @@ export interface CrimeRow {
  */
 export interface CrimeCard {
   months: number;
+  /** True where no area in the home's council area has any recorded crime, because the police force doesn't supply data (Greater Manchester Police, for one). */
+  noForceData: boolean;
   trend: {
     /** The geography the figures are for: the home's own area, its neighbourhood or its wider neighbourhood. */
     level: CrimeLevel;
@@ -232,16 +234,18 @@ function summariseTypes(types: readonly { category: string; recent: number; befo
     .sort((a, b) => b.recent - a.recent || a.category.localeCompare(b.category));
 }
 
-export function summariseCrime(row: CrimeRow | null | undefined): CrimeCard {
+export function summariseCrime(row: CrimeRow | null | undefined, councilHasData = true): CrimeCard {
   const months = metrics.home.crime_trend.months;
+  const noForceData = !councilHasData;
   if (!row || !row.level || row.rateRecent == null || row.rateBefore == null || row.crimesRecent == null || row.crimesBefore == null || !row.residents) {
-    return { months, trend: null };
+    return { months, noForceData, trend: null };
   }
   // The pipeline only gives a level when both periods have enough crimes; check again so a bad row can't show a trend.
   const enough = metrics.home.crime_trend.min_count;
-  if (row.crimesRecent < enough || row.crimesBefore < enough) return { months, trend: null };
+  if (row.crimesRecent < enough || row.crimesBefore < enough) return { months, noForceData, trend: null };
   return {
     months,
+    noForceData: false,
     trend: {
       level: row.level,
       direction: crimeDirection(row.rateBefore, row.rateRecent),
@@ -344,4 +348,77 @@ export function crimeSentence(trend: NonNullable<CrimeCard['trend']>): string {
   if (trend.direction === 'same') return 'About the same as the 12 months before';
   const percent = Math.round(Math.abs(trend.change) * 100);
   return `${crimeWord(trend.direction)} than the 12 months before (${trend.direction === 'higher' ? 'up' : 'down'} ${percent}%)`;
+}
+
+// "New since your last visit" (§6.5): what the browser remembers of the last look at the dashboard, and what has changed since.
+// Nothing here leaves the device. The newest figures are compared, so a sale that reaches the register late still counts as new.
+
+export interface VisitSnapshot {
+  /** The day of the last visit, "2026-12-04". */
+  visited: string;
+  latestSale: string | null;
+  priceMonth: string | null;
+  crimeMonth: string | null;
+  crimeDirection: CrimeDirection | null;
+}
+
+export interface WhatsNewItem {
+  tab: 'prices' | 'safety';
+  text: string;
+}
+
+const latestCrimeMonth = (crime: CrimeCard): string | null => {
+  const months = crime.trend?.months ?? [];
+  for (let i = months.length - 1; i >= 0; i--) if (months[i]!.count !== null) return months[i]!.month;
+  return null;
+};
+
+/** What the dashboard showed, to compare against next time. */
+export function snapshotOf(summary: HomeSummary, today: string): VisitSnapshot {
+  const all = summary.trend.series.A ?? [];
+  return {
+    visited: today,
+    latestSale: summary.sales.sales[0]?.date ?? null,
+    priceMonth: all[all.length - 1]?.month ?? null,
+    crimeMonth: latestCrimeMonth(summary.crime),
+    crimeDirection: summary.crime.trend?.direction ?? null,
+  };
+}
+
+const DIRECTION_WORDS: Record<CrimeDirection, string> = { lower: 'lower than', same: 'about the same as', higher: 'higher than' };
+
+/** The changes since `before`, in the order they appear on the tabs. Empty when nothing is new. */
+export function whatsNew(summary: HomeSummary, before: VisitSnapshot): WhatsNewItem[] {
+  const now = snapshotOf(summary, before.visited);
+  const items: WhatsNewItem[] = [];
+  if (before.latestSale && now.latestSale && now.latestSale > before.latestSale) {
+    const fresh = summary.sales.sales.filter((sale) => sale.date > before.latestSale!).length;
+    items.push({ tab: 'prices', text: `${fresh} new recorded ${fresh === 1 ? 'sale' : 'sales'} nearby, the latest on ${saleDateText(now.latestSale)}` });
+  }
+  if (before.priceMonth && now.priceMonth && now.priceMonth > before.priceMonth) {
+    items.push({ tab: 'prices', text: `Council area prices now go up to ${monthText(now.priceMonth)}` });
+  }
+  if (before.crimeMonth && now.crimeMonth && now.crimeMonth > before.crimeMonth) {
+    items.push({ tab: 'safety', text: `Recorded crime now goes up to ${monthText(now.crimeMonth)}` });
+  }
+  if (before.crimeDirection && now.crimeDirection && now.crimeDirection !== before.crimeDirection) {
+    items.push({ tab: 'safety', text: `The crime trend is now ${DIRECTION_WORDS[now.crimeDirection]} the year before, it was ${DIRECTION_WORDS[before.crimeDirection]}` });
+  }
+  return items;
+}
+
+/** Reads what was stored; anything that isn't a whole snapshot is treated as no previous visit. */
+export function parseVisit(text: string | null): { oa: string; snapshot: VisitSnapshot } | null {
+  if (!text) return null;
+  try {
+    const value = JSON.parse(text) as { oa?: unknown; snapshot?: Partial<VisitSnapshot> };
+    const s = value.snapshot;
+    const text_ = (v: unknown) => v === null || (typeof v === 'string' && v.length <= 10);
+    if (typeof value.oa !== 'string' || !s || typeof s.visited !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.visited)) return null;
+    if (!text_(s.latestSale) || !text_(s.priceMonth) || !text_(s.crimeMonth)) return null;
+    if (s.crimeDirection !== null && s.crimeDirection !== 'lower' && s.crimeDirection !== 'same' && s.crimeDirection !== 'higher') return null;
+    return { oa: value.oa, snapshot: s as VisitSnapshot };
+  } catch {
+    return null;
+  }
 }

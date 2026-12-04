@@ -235,6 +235,14 @@ export function SafetyPanel({ state, onRetry }: { state: SummaryState; onRetry: 
               {crime.trend.types.length > 0 && <TypesCard trend={crime.trend} />}
               <OutcomesCard trend={crime.trend} />
             </>
+          ) : crime.noForceData ? (
+            <Shell title="Recorded crime">
+              <p className="mt-1 text-sm">The police force for your area doesn’t supply street-level crime data, so we can’t show recorded crime here.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                This is down to the force, not your area. Crime is published nationally on police.uk, and a few forces don’t send their records.
+                Areas covered by such a force have no safety score on the map either.
+              </p>
+            </Shell>
           ) : (
             <Shell title="Recorded crime">
               <p className="mt-1 text-sm">Not enough recorded crime to show a trend here.</p>

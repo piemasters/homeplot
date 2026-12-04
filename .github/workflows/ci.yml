@@ -26,6 +26,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Every pull request adds a version log entry with a higher version than main (CLAUDE.md, Versioning).
+      - name: Version bumped
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          node scripts/check-version-bump.mjs "origin/$BASE"
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

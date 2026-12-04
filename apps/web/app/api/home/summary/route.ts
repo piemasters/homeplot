@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     const centre = sql`extensions.st_setsrid(extensions.st_makepoint(${area.lng}, ${area.lat}), 4326)`;
     // The box first (it uses the spatial index), then the exact distance in metres.
     const degrees = (metrics.home.sales_radius_m / 111_000) * 2;
-    const [sales, hpi, crime] = await Promise.all([
+    const [sales, hpi, crime, [council]] = await Promise.all([
       sql<{ price: number; transfer_date: Date; property_type: SaleRow['type']; street: string | null }[]>`
         select price, transfer_date, property_type, street
         from public.property_sales
@@ -40,6 +40,12 @@ export async function GET(request: Request) {
       sql<{ level: CrimeRow['level']; crimes_recent: number | null; crimes_before: number | null; residents: number | null; rate_recent: number | null; rate_before: number | null; gaps: boolean | null; types: CrimeRow['types']; monthly: CrimeRow['monthly']; lad_rate: number | null; england_rate: number | null; outcomes: CrimeRow['outcomes'] }[]>`
         select level, crimes_recent, crimes_before, residents, rate_recent, rate_before, gaps, types, monthly, lad_rate, england_rate, outcomes
         from public.crime_trend where data_version_id = ${version.id} and oa_code = ${oa}`,
+      // Whether any area in the council area has a trend: if none does, the police force there supplies no data.
+      sql<{ has_data: boolean }[]>`
+        select exists (
+          select 1 from public.crime_trend t join public.output_areas o using (oa_code)
+          where t.data_version_id = ${version.id} and o.lad_code = ${area.lad_code} and t.level is not null
+        ) as has_data`,
     ]);
 
     const body: HomeSummary = {
@@ -51,7 +57,7 @@ export async function GET(request: Request) {
         level: crime[0].level, crimesRecent: crime[0].crimes_recent, crimesBefore: crime[0].crimes_before, residents: crime[0].residents,
         rateRecent: crime[0].rate_recent, rateBefore: crime[0].rate_before, gaps: crime[0].gaps, types: crime[0].types,
         monthly: crime[0].monthly, ladRate: crime[0].lad_rate, englandRate: crime[0].england_rate, outcomes: crime[0].outcomes,
-      }),
+      }, council?.has_data ?? true),
     };
     return Response.json(body, { headers: { 'Cache-Control': CACHE } });
   } catch (error) {
