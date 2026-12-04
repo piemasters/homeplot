@@ -11,6 +11,7 @@ WhereRoost (working name) is a mobile-first map for finding where to live in Eng
   - Never commit directly to `main`.
   - One branch per phase step (e.g. `phase-4/ranked-list`), small pull requests, CI green before merge, squash merge with `feat:` / `fix:` / `docs:` / `chore:` messages.
   - Never force-push to `main`.
+- **Versioning:** every pull request merged to `main` bumps the version and adds an entry at the top of `packages/shared/versions.yaml` (version, date, PR number, a short title, and plain-language bullets on what changed). Set `version` in the root `package.json` to match, and run `pnpm generate`. The major version stays `0` while in alpha; a new feature or visible change bumps the minor (`0.N.0`), and a fix, a docs-only change or behind-the-scenes work bumps the patch (`0.N.P`). CI fails a pull request whose top version isn't higher than `main`'s. The log is shown at `/versions`, linked from More, and the version is in the header.
 - Maintain `PROGRESS.md` in the repo root as a checklist. Record experiment results (phase 0b) and any new decisions there, and add the decisions to §16.
 - **The product name will probably change (D1).** Read it from `packages/shared/brand.yaml` (§18.1). Never write it literally in code, and keep it out of identifiers (package names, tables, variables, storage keys, events).
 - **Follow the design (§18).** Use theme tokens; the data palette comes from `packages/shared`. Brand colours never stand in for match bands.

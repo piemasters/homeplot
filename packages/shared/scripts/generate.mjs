@@ -7,7 +7,7 @@ import { featuresDocument, validate } from '../src/registry.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => parse(fs.readFileSync(`${root}${file}`, 'utf8'));
-const names = ['brand', 'metrics', 'features', 'plans'];
+const names = ['brand', 'metrics', 'features', 'plans', 'versions'];
 const data = Object.fromEntries(names.map((name) => [name, read(`${name}.yaml`)]));
 
 const problems = validate(data.features, data.plans);

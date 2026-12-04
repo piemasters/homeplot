@@ -38,7 +38,7 @@ Generated from `packages/shared/features.yaml` and `plans.yaml`. Do not edit: ru
 | **Save a home in this browser** `home_local_save` | Keep a home in this browser. Nothing about it is stored on our side. | live | none | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | **Home dashboard** `home_dashboard` | What has changed on and around a saved home. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **A dashboard that fits you** `home_relationship` | Cards suited to whether you own, rent, let or keep an eye on a home. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **New since your last visit** `home_whats_new` | Changes since you last looked are highlighted. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **New since your last visit** `home_whats_new` | Changes since you last looked are highlighted. | live | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Council planning link** `home_council_link` | A link to your council’s planning search. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Areas like yours** `areas_like_mine` | Start a new search from your home’s area. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **More dashboard cards** `home_extra_cards` | Flood warnings, new food businesses, road collisions, local restrictions, policing and rent trends. | planned | none | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

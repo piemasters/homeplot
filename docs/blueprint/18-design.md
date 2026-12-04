@@ -61,6 +61,7 @@ These add to §8.
 
 - Thumb-reachable primary actions (bottom of the screen on mobile). Tap targets ≥ 44 px.
 - The map is always visible behind the bottom sheet at peek and half height; the criteria sheet covers it fully.
+- **Version:** the top bar shows the version (`v0.N.P`, linking to the version log at `/versions`, which More also links to) in place of a "Preview" badge. The log is `packages/shared/versions.yaml`; every merged pull request adds an entry (CLAUDE.md, Versioning).
 - **Navigation:** a bottom bar on mobile (Map, Matches, My Home, More) and a top bar on desktop (Map, My Home, How it works, Pricing, sign-in).
 - **Mobile map:** search at the top, active filters as removable chips, the legend and a small bottom sheet, leaving most of the map visible.
 - **Desktop:** a left panel switching between Matches, Criteria and Layers, and a right panel for the selected area. Filters are shown in the panel, not over the map.

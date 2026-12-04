@@ -137,7 +137,7 @@ Estimates are in **focused weeks** (about 30–40 productive hours using Claude 
    - The first-visit explainer of the two parts, and a plain `/help` page with an FAQ and a support contact (§18).
    - The `home` section of `metrics.yaml` (radius, crime-trend thresholds, HPI labelling).
    - Pricing page shows Find, My Home and the bundle (display only).
-   - No relationship setting, "new since last visit", account-saved homes, value tracker, timeline, notification list, digests, alerts or home PDFs. `ALERTS_ENABLED=false`.
+   - No relationship setting, account-saved homes, value tracker, timeline, notification list, digests, alerts or home PDFs. `ALERTS_ENABLED=false`.
    - **Check:**
      - pytest covers the crime-trend minimum samples and HPI labelling.
      - Vitest covers the "areas like mine" criteria and confirms the map, list and "why this colour?" agree on the result.

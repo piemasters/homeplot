@@ -272,7 +272,7 @@ export const features = {
     "category": "home",
     "type": "boolean",
     "cost": "none",
-    "status": "planned"
+    "status": "live"
   },
   "home_council_link": {
     "name": "Council planning link",

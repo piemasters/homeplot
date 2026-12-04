@@ -1,9 +1,9 @@
 import { brand } from '@app/shared';
+import { currentVersion } from '@app/shared/versions';
 import Link from 'next/link';
 import { AccountLink } from '@/components/account-link';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { HomeIcon, ListIcon, MapIcon, MoreIcon } from '@/components/icons';
-import { stage } from '@/lib/config';
 
 type Page = 'map' | 'matches' | 'my-home' | 'more';
 
@@ -18,10 +18,10 @@ const ITEMS = [
 export function TopBar({ current }: { current: Page }) {
   return (
     <header className="hidden items-center gap-6 border-b border-border bg-card px-4 py-2 md:flex">
-      <Link href="/" className="flex items-center gap-2 text-lg font-extrabold">
-        {brand.name}
-        {stage.appStage === 'prototype' && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-primary">Preview</span>}
-      </Link>
+      <div className="flex items-center gap-2">
+        <Link href="/" className="text-lg font-extrabold">{brand.name}</Link>
+        <Link href="/versions" prefetch={false} aria-label={`v${currentVersion}, version log`} className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-primary">v{currentVersion}</Link>
+      </div>
       <nav aria-label="Main" className="flex gap-1">
         {ITEMS.filter((item) => item.id !== 'more').map(({ id, href, label }) => (
           <Link key={id} href={href} prefetch={false} aria-current={current === id ? 'page' : undefined}

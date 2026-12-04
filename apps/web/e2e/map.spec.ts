@@ -893,6 +893,68 @@ test.describe('this is my home', () => {
     await expect(page.getByRole('region', { name: 'Recorded crime', exact: true })).toContainText('Not enough recorded crime to show a trend');
   });
 
+  test('says the police force supplies no data, rather than that there is too little crime', async ({ page }) => {
+    await mockSummary(page, () => ({ status: 200, body: { ...SUMMARY, crime: { months: 12, noForceData: true, trend: null } } }));
+    await page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 })));
+    await page.goto('/my-home');
+    const safety = page.getByRole('list', { name: 'Key figures' }).getByRole('listitem').filter({ hasText: 'Safety' });
+    await expect(safety).toContainText('No data');
+    await expect(safety).toContainText('The police force here doesn’t supply crime data');
+    await page.getByRole('tab', { name: 'Safety' }).click();
+    const card = page.getByRole('region', { name: 'Recorded crime', exact: true });
+    await expect(card).toContainText('doesn’t supply street-level crime data');
+    await expect(card).not.toContainText('Not enough recorded crime');
+  });
+
+  test.describe('new since your last visit', () => {
+    const OLD = { oa: 'E00000001', snapshot: { visited: '2026-11-01', latestSale: '2026-09-04', priceMonth: '2026-08', crimeMonth: '2026-08', crimeDirection: 'lower' } };
+
+    test('says nothing on a first visit, then remembers it for the next', async ({ page }) => {
+      await mockSummary(page);
+      await page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 })));
+      await page.goto('/my-home');
+      await expect(page.getByRole('list', { name: 'Key figures' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'New since your last visit' })).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => window.localStorage.getItem('home.visit.v1'))).toContain('"latestSale":"2026-09-18"');
+      await page.reload();
+      const card = page.getByRole('region', { name: 'New since your last visit' });
+      await expect(card).toContainText('Nothing new since then');
+    });
+
+    test('lists what is new and opens the tab it is on, and keeps it while you move around', async ({ page }) => {
+      await mockSummary(page);
+      await page.addInitScript((old) => {
+        window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 }));
+        if (!window.sessionStorage.getItem('seeded')) {
+          window.sessionStorage.setItem('seeded', '1');
+          window.localStorage.setItem('home.visit.v1', JSON.stringify(old));
+        }
+      }, OLD);
+      await page.goto('/my-home');
+      const card = page.getByRole('region', { name: 'New since your last visit' });
+      await expect(card).toContainText('Last looked on 1 Nov 2026');
+      await expect(card).toContainText('1 new recorded sale nearby, the latest on 18 Sep 2026');
+      await expect(card).toContainText('Council area prices now go up to Sep 2026');
+      await expect(card).toContainText('Recorded crime now goes up to Sep 2026');
+      await expect(card).toContainText('The crime trend is now higher than the year before, it was lower than');
+      await card.getByRole('button', { name: /Recorded crime now goes up/ }).click();
+      await expect(page.getByRole('region', { name: 'Recorded crime', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Back to summary' }).click();
+      await expect(page.getByRole('region', { name: 'New since your last visit' })).toContainText('1 new recorded sale nearby');
+    });
+
+    test('starts again when the saved home is a different area', async ({ page }) => {
+      await mockSummary(page);
+      await page.addInitScript((old) => {
+        window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 }));
+        window.localStorage.setItem('home.visit.v1', JSON.stringify({ ...old, oa: 'E00000002' }));
+      }, OLD);
+      await page.goto('/my-home');
+      await expect(page.getByRole('list', { name: 'Key figures' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'New since your last visit' })).toHaveCount(0);
+    });
+  });
+
   test('says so when there are too few sales for a typical price', async ({ page }) => {
     await mockSummary(page, () => ({ status: 200, body: { ...SUMMARY, sales: { ...SUMMARY.sales, total: 3, median: null } } }));
     await page.addInitScript(() => window.localStorage.setItem('home.v1', JSON.stringify({ oa: 'E00000001', lat: 51.3, lng: 0 })));

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { useEntitlement } from '@/lib/entitlements';
 import { track } from '@/lib/analytics';
 import { forgetHome, useHome } from '@/lib/home';
+import { useWhatsNew } from '@/lib/home-visit';
 import { useUnits } from '@/lib/units';
 
 /** The My Home page's content: the saved home and its tabs, with figures where we have them and "coming soon" where we don't yet. */
@@ -52,6 +53,7 @@ export function HomeSummary() {
     setAttempt((n) => n + 1);
   }, []);
   const canSave = useEntitlement('home_local_save').allowed;
+  const whatsNew = useWhatsNew(oa, state.status === 'ready' ? state.summary : null, useEntitlement('home_whats_new').allowed);
   const dashboard = useEntitlement('home_dashboard').allowed;
   const units = useUnits();
   if (!canSave) return <p className="mt-2">Saving a home isn’t available yet.</p>;
@@ -79,7 +81,7 @@ export function HomeSummary() {
                 <span aria-hidden="true">‹</span> Back to summary
               </button>
             )}
-            {tab === 'summary' && <SummaryPanel state={state} onRetry={retry} onOpen={open} onOpenSales={openSales} />}
+            {tab === 'summary' && <SummaryPanel state={state} onRetry={retry} onOpen={open} onOpenSales={openSales} whatsNew={whatsNew} />}
             {tab === 'prices' && <WhenReady state={state} onRetry={retry}>{(summary) => <PricesPanel summary={summary} openSales={salesOpen} />}</WhenReady>}
             {tab === 'safety' && <SafetyPanel state={state} onRetry={retry} />}
             {tab === 'schools' && <SchoolsPanel />}

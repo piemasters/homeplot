@@ -48,7 +48,7 @@ Everything that differs between stages is controlled by environment variables (�
 
 | Variable | Stage 0 | Stage 1 |
 |---|---|---|
-| `NEXT_PUBLIC_APP_STAGE` | `prototype` (shows a small "Preview" badge) | `launch` |
+| `NEXT_PUBLIC_APP_STAGE` | `prototype` | `launch` |
 | `NEXT_PUBLIC_COVERAGE_BBOX` | Prototype coverage bbox | unset (England) |
 | `NEXT_PUBLIC_TILES_BASE_URL` | Public R2 bucket URL (direct `.pmtiles`) | PMTiles Worker URL |
 | `PDF_MODE` | `browser` (print-to-PDF button) | `worker` |
@@ -109,7 +109,6 @@ Steps are listed in order. Each one is a plan upgrade or a configuration change 
 9. **Open the doors:**
    - Set `SIGNUP_MODE=open`.
    - Move tester overrides either to an expiry date or to permanent grandfathered Premium (`entitlement_overrides.reason = 'prototype tester'`).
-   - Remove the "Preview" badge (`NEXT_PUBLIC_APP_STAGE=launch`).
 10. **Growth:** SEO stage 1 (§9.8), PWA (phase 8), then My Home in full (phase 10, which sets `ALERTS_ENABLED=true`), then the Capacitor apps (phase 11).
 
 Build phase 7 starts after steps 0–6.
@@ -154,7 +153,7 @@ The demo comes first; Stage 0 builds what it shows. It runs about 5 minutes on a
 | Plot boundaries and plot tap | Entitlements: resolver + overrides + gates; no account page beyond sign-out |
 | Street report + browser PDF | Accounts: email-code sign-in, invite-only |
 | Methodology page (generated) | Search: postcodes + places (streets in Stage 1) |
-| Pricing page (display only) with previews, and register interest (§14.3) | **My Home preview:** "this is my home" saved in the browser, and the home dashboard (`/api/home/summary`) with the v1 cards only: recent sales, price trend (UK HPI), crime trend, school inspections, designations, and the council planning link. "Areas like mine". Data-issue reporting on cards and the methodology page's My Home section. No relationship setting, "new since last visit", account-saved homes, notification list, home trackers, moving plan, value tracker, timeline, digests, alerts or home PDFs. These are registered in `features.yaml` as `planned` behind their feature gates, sending stays off with `ALERTS_ENABLED=false`, and they're built in phase 10 |
+| Pricing page (display only) with previews, and register interest (§14.3) | **My Home preview:** "this is my home" saved in the browser, and the home dashboard (`/api/home/summary`) with the v1 cards only: recent sales, price trend (UK HPI), crime trend, school inspections, designations, and the council planning link, with "new since last visit" highlights kept in the browser (free, no account). "Areas like mine". Data-issue reporting on cards and the methodology page's My Home section. No relationship setting, account-saved homes, notification list, home trackers, moving plan, value tracker, timeline, digests, alerts or home PDFs. These are registered in `features.yaml` as `planned` behind their feature gates, sending stays off with `ALERTS_ENABLED=false`, and they're built in phase 10 |
 
 Rehearse the script against the deployed prototype before every investor meeting, with Supabase confirmed awake.
 
